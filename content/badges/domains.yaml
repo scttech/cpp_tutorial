@@ -73,3 +73,10 @@
       - { type: lesson-count, where: { module: domain.networking, status: complete }, atLeast: 1 }
       - { type: lesson-count, where: { module: domain.graphics, status: complete }, atLeast: 1 }
       - { type: lesson-count, where: { module: domain.tooling, status: complete }, atLeast: 1 }
+
+- id: interview-ready
+  name: "Interview Ready"
+  category: domain
+  icon: "🎤"
+  description: "Reach the Works tier on every Coding Interview problem."
+  rule: { type: track-complete, module: domain.interview, tier: works }

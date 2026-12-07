@@ -1,0 +1,17 @@
+ladder:
+  - level: 1
+    text: "The brute force tries every pair (O(n²)). Instead, walk the array once. For nums[j], the number you need is target - nums[j]. Keep the numbers you have already passed in a std::unordered_map so you can ask 'have I seen it?' in O(1)."
+  - level: 2
+    text: "two_sum: map from value to the position where it FIRST appeared. For each j: compute need = target - nums[j] as a long long; if need is in the map, return {map[need], j}; otherwise add nums[j] -> j, but only if it is not there yet (emplace does exactly that). Look up BEFORE inserting, or a number pairs with itself."
+  - level: 3
+    text: "count_pairs: map from value to how many times it has been seen so far. For each x: if target - x is in the map, add its count to the answer (each earlier copy makes one pair with this x); then increment the count of x. The answer can be about n²/2, so keep it in a long long. Call reserve(nums.size()) on the maps."
+  - level: 4
+    text: |
+      std::unordered_map<long long, std::size_t> first_seen;
+      first_seen.reserve(nums.size());
+      for (std::size_t j = 0; j < nums.size(); ++j) {
+          const long long need = target - nums[j];
+          if (const auto it = first_seen.find(need); it != first_seen.end()) return std::pair{it->second, j};
+          first_seen.emplace(nums[j], j);
+      }
+      return std::nullopt;

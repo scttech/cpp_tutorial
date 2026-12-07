@@ -1,0 +1,60 @@
+look-up-before-you-insert:
+  title: "Look up the complement before inserting the current number"
+  text: "Insert `nums[j]` first and then look for `target - nums[j]`, and a 3 with target 6 finds itself: a pair made of one position. Ask \"have I seen the complement *before* this number?\", then record the number."
+keep-the-first-position:
+  title: "`map[x] = j` overwrites the earlier position"
+  text: "With repeated values, `operator[]` assignment keeps the *last* position, so the pair you return is not the first one. `emplace` and `insert` do nothing when the key is already there, which keeps the first position."
+  demo:
+    bad:
+      code: |
+        #include <iostream>
+        #include <unordered_map>
+
+        int main() {
+            std::unordered_map<int, int> first;
+            int values[] = {5, 5, 1};
+            for (int j = 0; j < 3; ++j) first[values[j]] = j;
+            std::cout << "5 first seen at " << first[5] << "\n";
+        }
+      out: "5 first seen at 1\n"
+    fix:
+      code: |
+        #include <iostream>
+        #include <unordered_map>
+
+        int main() {
+            std::unordered_map<int, int> first;
+            int values[] = {5, 5, 1};
+            for (int j = 0; j < 3; ++j) first.emplace(values[j], j);
+            std::cout << "5 first seen at " << first[5] << "\n";
+        }
+      out: "5 first seen at 0\n"
+key-type-must-hold-the-complement:
+  title: "The complement may not fit in an `int`"
+  text: "With a `long long` target, `target - nums[j]` can be far outside the `int` range. Storing or looking it up as an `int` silently wraps it around, and the wrapped value can match a number that is really there: a pair that does not add up. Keep the arithmetic and the map's key in `long long`."
+  demo:
+    bad:
+      code: |
+        #include <iostream>
+
+        int main() {
+            long long target = 4294967298LL;  // 2^32 + 2
+            int x = 1;
+            int need = static_cast<int>(target - x);
+            std::cout << "need " << need << "\n";
+        }
+      out: "need 1\n"
+    fix:
+      code: |
+        #include <iostream>
+
+        int main() {
+            long long target = 4294967298LL;  // 2^32 + 2
+            int x = 1;
+            long long need = target - x;
+            std::cout << "need " << need << "\n";
+        }
+      out: "need 4294967297\n"
+count-with-multiplicity:
+  title: "Counting pairs: add how many times the complement was seen"
+  text: "`{2, 2, 2}` with target 4 has three pairs: (0,1), (0,2), (1,2). Adding 1 per match finds only two; the third 2 pairs with *both* earlier 2s. Keep a count per value and add the complement's count, and keep the total in a `long long`: a million equal values make about 5 × 10¹¹ pairs."

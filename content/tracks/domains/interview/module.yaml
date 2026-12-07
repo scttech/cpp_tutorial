@@ -1,0 +1,6 @@
+id: domain.interview
+title: "Coding Interview Problems"
+track: interview
+order: 109
+summary: "Classic whiteboard problems solved for real, each with tests and a Fast tier only the intended complexity passes: two-sum with a hash map, balanced brackets with a stack, linked-list reversal and cycle detection, merging intervals, top-k with a heap, BFS on a grid, and sliding windows."
+recommends: "Modules 1 to 6 (up to the Standard Library)"

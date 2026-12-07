@@ -1,0 +1,220 @@
+# Interview prep: networking. Asked on the Interview page, and (unless turned off in Settings) in the daily warm-up.
+- id: iv-net-tcp-ip-layers
+  topic: "Networking"
+  question: "In the TCP/IP model, which layer is responsible for getting a packet from one machine to another across networks?"
+  choices: ["Application layer (HTTP, DNS)", "Internet layer (IP)", "Transport layer (TCP, UDP)", "Link layer (Ethernet, Wi-Fi)"]
+  answer: 1
+  explain: "Link moves frames on one local network; IP routes packets between networks by address; TCP/UDP deliver to the right process (ports) and TCP adds reliability; the application layer defines what the bytes mean."
+  worked: |
+    1. **Link**: Ethernet or Wi-Fi frames between neighbours, by MAC address.
+    2. **Internet**: IP packets routed hop by hop toward an IP address, across many networks.
+    3. **Transport**: TCP (reliable ordered stream) or UDP (datagrams), to a port on that machine.
+    4. **Application**: HTTP, DNS, SMTP and so on. (The 7-layer OSI model splits the top layer into session, presentation and application.)
+
+- id: iv-net-handshake
+  topic: "Networking"
+  question: "What is the TCP three-way handshake?"
+  choices: ["SYN, SYN-ACK, ACK: the client and server agree on starting sequence numbers before data flows", "Three retries before a connection fails", "Encrypting, signing and sending", "HELLO, DATA, BYE"]
+  answer: 0
+  explain: "The client sends SYN with its initial sequence number; the server replies SYN-ACK with its own and acknowledges the client's; the client ACKs. Now both sides can number and acknowledge bytes. It costs one round trip before the first request."
+  worked: |
+    1. Client → server: SYN, seq = x.
+    2. Server → client: SYN-ACK, seq = y, ack = x + 1.
+    3. Client → server: ACK, ack = y + 1. The connection is established.
+    4. That is a full round trip before any data, which is why connection reuse (keep-alive) matters.
+
+- id: iv-net-tcp-reliability
+  topic: "Networking"
+  question: "How does TCP make delivery reliable over an unreliable network?"
+  choices: ["It sends every packet three times", "It reserves a dedicated wire", "It cannot: TCP is unreliable", "Sequence numbers, acknowledgements and retransmission of unacknowledged data, plus checksums; flow and congestion control pace the sender"]
+  answer: 3
+  explain: "Each byte has a sequence number; the receiver acknowledges what arrived in order; the sender retransmits what is not acknowledged in time. The receiver reorders and drops duplicates. Congestion control slows down when packets are lost."
+  worked: |
+    1. The sender numbers bytes and keeps a copy until they are acknowledged.
+    2. The receiver ACKs the highest in-order byte; out-of-order data waits in a buffer.
+    3. A timeout (or three duplicate ACKs) triggers retransmission.
+    4. The window limits unacknowledged bytes: flow control (the receiver's space) and congestion control (the network's).
+
+- id: iv-net-udp-use
+  topic: "Networking"
+  question: "Why do games, voice calls and DNS often use UDP?"
+  choices: ["UDP is encrypted", "UDP guarantees order", "Low latency matters more than perfect delivery: a late packet is useless, and UDP never stalls the stream waiting for a retransmission; DNS queries fit in one packet", "TCP is not supported on phones"]
+  answer: 2
+  explain: "TCP's in-order guarantee means one lost packet delays everything after it (head-of-line blocking). For a position update or a voice sample, the next packet is better than a late one. Applications add just the reliability they need."
+  worked: |
+    1. Voice at 50 packets a second: one lost packet means 20 ms of silence or interpolation.
+    2. Over TCP, the lost packet blocks the next ones until it is resent: a stall of a round trip or more.
+    3. Over UDP, the app plays the next packet on time.
+    4. DNS: one small question, one small answer; a whole handshake would double the time.
+
+- id: iv-net-http-https
+  topic: "Networking"
+  question: "What does HTTPS add to HTTP?"
+  choices: ["Faster downloads", "TLS: encryption (eavesdroppers cannot read it), integrity (it cannot be altered unnoticed) and authentication of the server through its certificate", "Support for images", "A different port only"]
+  answer: 1
+  explain: "HTTPS is HTTP inside a TLS connection. The server proves its identity with a certificate signed by a trusted authority; the two sides agree on session keys; all traffic is encrypted and authenticated."
+  worked: |
+    1. TCP connection to port 443.
+    2. TLS handshake: the server sends its certificate; the client checks the signature chain and that the name matches.
+    3. Key exchange (ephemeral Diffie-Hellman) gives both sides a shared secret no observer can compute.
+    4. HTTP requests and responses then flow encrypted and integrity-protected.
+
+- id: iv-net-url-flow
+  topic: "Networking"
+  question: "You type a URL and press Enter. What happens first?"
+  choices: ["The browser resolves the host name to an IP address (DNS), unless it is cached", "The browser renders the page", "The server sends the HTML", "The TLS handshake"]
+  answer: 0
+  explain: "Order: DNS lookup → TCP connection (handshake) → TLS handshake for HTTPS → HTTP request → response → parse HTML, fetch sub-resources, render. Caches can skip steps (DNS cache, a kept-alive connection)."
+  worked: |
+    1. Parse the URL: scheme, host, port, path.
+    2. **DNS**: host name → IP address (browser cache, OS cache, resolver).
+    3. TCP handshake to that IP and port; TLS handshake for https.
+    4. Send `GET /path`, receive the response, parse and render, fetching CSS, scripts and images the same way.
+  lesson: domain.networking.urls
+
+- id: iv-net-status-codes
+  topic: "Networking"
+  question: "Which HTTP status code means the server failed while handling a valid request?"
+  choices: ["200", "301", "404", "500"]
+  answer: 3
+  explain: "2xx success, 3xx redirection, 4xx the client got something wrong (404 not found, 401 unauthenticated, 403 forbidden), 5xx the server failed (500 internal error, 503 unavailable)."
+  worked: |
+    1. 200 OK: success.
+    2. 301 Moved Permanently: go to the URL in `Location`.
+    3. 404 Not Found: a client-side problem (wrong path).
+    4. 500 Internal Server Error: the server crashed or threw while handling it.
+
+- id: iv-net-get-post
+  topic: "Networking"
+  question: "GET versus POST:"
+  choices: ["GET is encrypted, POST is not", "POST is faster", "GET retrieves a resource and should have no side effects (safe, cacheable, idempotent); POST submits data to be processed and may change state", "GET can only return HTML"]
+  answer: 2
+  explain: "Browsers and proxies may repeat or cache GETs freely, so a GET must not change anything. PUT and DELETE are idempotent (repeating them has the same effect); POST is not."
+  worked: |
+    1. `GET /items/7`: read item 7. Repeat it a thousand times: no change.
+    2. `POST /items`: create a new item. Repeat it: several items.
+    3. `PUT /items/7`: replace item 7. Repeat it: same final state (idempotent).
+    4. Never use GET for actions like delete: a crawler or prefetcher will trigger them.
+
+- id: iv-net-ip-port
+  topic: "Networking"
+  question: "What identifies a TCP connection?"
+  choices: ["The server's IP address", "The 4-tuple: source IP, source port, destination IP, destination port", "The MAC address", "The domain name"]
+  answer: 1
+  explain: "The IP address gets packets to a machine; the port gets them to a socket on it. Many clients can connect to the same server port because each connection differs in the client's IP or port."
+  worked: |
+    1. A server listens on 203.0.113.5:443.
+    2. Client A connects from 198.51.100.7:51000; client B from 198.51.100.7:51001.
+    3. The two connections differ in the source port, so the server keeps them apart.
+    4. That is how one web server port serves thousands of clients.
+
+- id: iv-net-nat
+  topic: "Networking"
+  question: "What does NAT on a home router do?"
+  choices: ["Lets many devices with private addresses (192.168.x.x) share one public IP by rewriting addresses and ports on outgoing packets and mapping replies back", "Encrypts Wi-Fi", "Speeds up downloads", "Blocks all incoming traffic by design"]
+  answer: 0
+  explain: "The router keeps a table of (private IP, port) ↔ (public port). Replies to that public port are forwarded to the right device. Unsolicited incoming connections have no entry, which is why hosting a server at home needs port forwarding."
+  worked: |
+    1. Laptop 192.168.1.10:5000 sends to a web server.
+    2. The router rewrites the source to its public IP, port 40001, and records 40001 → 192.168.1.10:5000.
+    3. The reply comes back to public:40001; the router rewrites it to the laptop.
+    4. IPv4 has only ~4 billion addresses; NAT is a big reason it has not run out entirely.
+
+- id: iv-net-latency-bandwidth
+  topic: "Networking"
+  question: "Latency versus bandwidth:"
+  choices: ["They are the same thing", "Bandwidth is measured in milliseconds", "Latency only matters for large files", "Latency is how long one bit takes to arrive (delay); bandwidth is how many bits per second can flow"]
+  answer: 3
+  explain: "A truck full of hard drives has huge bandwidth and terrible latency. Chatty protocols with many round trips are limited by latency, which you cannot buy away (the speed of light); bulk transfers by bandwidth."
+  worked: |
+    1. Latency: time for a message to cross (e.g. 80 ms round trip New York ↔ London).
+    2. Bandwidth: rate once flowing (e.g. 1 Gbit/s).
+    3. 100 sequential small requests at 80 ms each take 8 seconds regardless of bandwidth.
+    4. Fix latency-bound work by batching, pipelining or moving closer (a CDN); bandwidth-bound work by compressing or a bigger pipe.
+
+- id: iv-net-load-balancer
+  topic: "Networking"
+  question: "What does a load balancer do?"
+  choices: ["Balances the electrical load of servers", "Compresses responses", "Spreads incoming requests over several servers, and stops sending to ones that fail health checks", "Stores the database"]
+  answer: 2
+  explain: "It gives scalability (add servers behind it) and fault tolerance (a failed server is taken out of rotation). Strategies include round robin, least connections and hashing on the client or key so requests go to the same server."
+  worked: |
+    1. Clients connect to one address: the load balancer.
+    2. It forwards each request (or connection) to one of N backend servers.
+    3. Health checks remove broken backends automatically.
+    4. Consistent hashing keeps the same key on the same server when servers come and go.
+  lesson: domain.systems.consistent-hashing
+
+- id: iv-net-socket-calls
+  topic: "Networking"
+  question: "In what order does a TCP server call the socket API?"
+  choices: ["connect, send, close", "socket, bind, listen, accept (then recv/send on the accepted socket)", "accept, bind, socket, listen", "listen, socket, connect, accept"]
+  answer: 1
+  explain: "`socket` creates it, `bind` attaches a local address and port, `listen` marks it passive, and `accept` blocks until a client connects, returning a new socket for that conversation. A client calls `socket` then `connect`."
+  worked: |
+    1. `int s = socket(AF_INET, SOCK_STREAM, 0);`
+    2. `bind(s, {0.0.0.0, port 8080})`: claim the port.
+    3. `listen(s, backlog)`: start queueing incoming connections.
+    4. `int c = accept(s, ...)`: one connected client; talk on `c`, keep accepting on `s`.
+
+- id: iv-net-dns-records
+  topic: "Networking"
+  question: "Which DNS record maps a host name to an IPv4 address?"
+  choices: ["A", "MX", "CNAME", "TXT"]
+  answer: 0
+  explain: "A maps to IPv4, AAAA to IPv6, CNAME aliases one name to another, MX names the mail servers, TXT holds text (used for domain verification and email policies). Answers are cached for their TTL."
+  worked: |
+    1. `A` example.com → 203.0.113.10 (IPv4).
+    2. `AAAA` → an IPv6 address.
+    3. `CNAME` www.example.com → example.com (an alias, resolved again).
+    4. `MX` → the mail servers for the domain, with priorities.
+  lesson: domain.networking.dns
+
+- id: iv-net-rest
+  topic: "Networking"
+  question: "What does it mean for a REST API to be stateless?"
+  choices: ["It has no database", "It never returns errors", "It only supports GET", "Each request carries everything the server needs to handle it (such as an auth token); the server keeps no per-client session between requests"]
+  answer: 3
+  explain: "Statelessness lets any server behind a load balancer handle any request and makes scaling out easy. State lives in the resources (the database) and in the request, not in a server's memory of the conversation."
+  worked: |
+    1. Stateful: login stores a session in server A's memory; the next request must also go to A.
+    2. Stateless: each request carries a token the server can verify on its own.
+    3. Any server can handle any request: add servers freely, survive one dying.
+    4. Resources are named by URLs and changed with the HTTP verbs.
+
+- id: iv-net-cdn
+  topic: "Networking"
+  question: "How does a CDN make a site faster?"
+  choices: ["It compresses the database", "It makes the HTML smaller", "It caches content on servers close to users, cutting round-trip latency and load on the origin server", "It upgrades the user's internet connection"]
+  answer: 2
+  explain: "Distance is latency. A CDN serves cached static files (and sometimes dynamic responses) from a nearby edge location. Cache headers (`Cache-Control`, ETags) decide what may be cached and for how long."
+  worked: |
+    1. Origin server in Virginia; user in Sydney: ~200 ms round trip.
+    2. A CDN edge in Sydney has a cached copy: ~10 ms.
+    3. The origin only sees cache misses, so it handles far less traffic.
+    4. Versioned file names (app.3f2a.js) let you cache forever and still update instantly.
+
+- id: iv-net-websocket
+  topic: "Networking"
+  question: "Why would a chat app use WebSockets instead of plain HTTP requests?"
+  choices: ["WebSockets are encrypted and HTTP is not", "A WebSocket keeps one connection open both ways, so the server can push new messages immediately instead of the client polling", "HTTP cannot send text", "WebSockets do not use TCP"]
+  answer: 1
+  explain: "HTTP is request/response: the server cannot speak first. Polling wastes requests and adds delay. A WebSocket upgrades an HTTP connection into a full-duplex message channel."
+  worked: |
+    1. Polling: ask every 2 seconds "anything new?" Most answers are "no"; messages arrive up to 2 s late.
+    2. WebSocket: one HTTP request with `Upgrade: websocket`, then the connection stays open.
+    3. Either side sends messages whenever it wants.
+    4. Server-Sent Events are a simpler one-way alternative for server → client pushes.
+
+- id: iv-net-checksum-crc
+  topic: "Networking"
+  question: "What does a CRC on a network frame protect against?"
+  choices: ["Accidental corruption (flipped bits) in transit; it is not a defence against deliberate tampering", "Attackers changing the data", "Lost packets", "Eavesdropping"]
+  answer: 0
+  explain: "A CRC detects random errors very well, but anyone can recompute it after changing the data. Integrity against attackers needs a MAC or signature (as TLS provides)."
+  worked: |
+    1. The sender computes a CRC over the frame and appends it.
+    2. Noise flips a bit; the receiver's CRC does not match, so the frame is dropped.
+    3. An attacker who changes the data simply recomputes the CRC: still matches.
+    4. For tampering, use a keyed MAC (HMAC) or a digital signature.
+  lesson: domain.embedded.crc

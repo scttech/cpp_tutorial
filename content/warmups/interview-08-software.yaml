@@ -1,0 +1,171 @@
+# Interview prep: software engineering. Asked on the Interview page, and (unless turned off in Settings) in the daily warm-up.
+- id: iv-se-solid
+  topic: "Software engineering"
+  question: "What does the S in SOLID stand for?"
+  choices: ["Static typing", "Single responsibility: a class should have one reason to change", "Separation of data", "Simple inheritance"]
+  answer: 1
+  explain: "SOLID: Single responsibility, Open/closed (open for extension, closed for modification), Liskov substitution (subtypes usable wherever the base is), Interface segregation (small focused interfaces), Dependency inversion (depend on abstractions)."
+  worked: |
+    1. **S**ingle responsibility: a `Report` class that also emails itself has two reasons to change; split them.
+    2. **O**pen/closed: add a new shape by adding a class, not by editing a switch.
+    3. **L**iskov: a `Square` that breaks `Rectangle`'s behaviour should not derive from it.
+    4. **I**nterface segregation and **D**ependency inversion: small interfaces, and high-level code depends on an interface, not on a concrete database.
+
+- id: iv-se-liskov
+  topic: "Software engineering"
+  question: "A `Square` class derives from `Rectangle` and overrides `set_width` to also set the height. Which principle does this break?"
+  choices: ["Liskov substitution: code that works with a Rectangle (set width 5, height 4, expect area 20) breaks when handed a Square", "Single responsibility", "Dependency inversion", "DRY"]
+  answer: 0
+  explain: "A derived class must honour the base's contract. If callers of `Rectangle` may set width and height independently, `Square` cannot keep that promise, so it should not be a `Rectangle` subtype."
+  worked: |
+    1. `void stretch(Rectangle& r) { r.set_width(5); r.set_height(4); assert(r.area() == 20); }`
+    2. Pass a `Square`: `set_height(4)` also sets width to 4: area 16.
+    3. The caller's reasonable expectation fails: substitution is broken.
+    4. Fix: no inheritance between them (both can implement a read-only `Shape`).
+
+- id: iv-se-dependency-inversion
+  topic: "Software engineering"
+  question: "How does dependency inversion make code easier to test?"
+  choices: ["It removes the need for tests", "It makes all functions static", "It inlines dependencies", "Business logic depends on an interface (say `Clock` or `Storage`) passed in, so a test can pass a fake instead of the real clock or database"]
+  answer: 3
+  explain: "If `Scheduler` creates its own `SystemClock`, tests must wait for real time. If it takes a `Clock&`, a test passes a `FakeClock` it can advance instantly. That is also dependency injection."
+  worked: |
+    1. Before: `class Billing { PostgresDb db_; ... }`: tests need a real database.
+    2. After: `class Billing { Storage& store_; ... }` with `Storage` an interface.
+    3. Production passes the Postgres implementation; tests pass an in-memory fake.
+    4. The high-level policy no longer depends on a low-level detail.
+  lesson: core.testing.mocks
+
+- id: iv-se-unit-vs-integration
+  topic: "Software engineering"
+  question: "Unit tests versus integration tests:"
+  choices: ["Unit tests are written by users", "Integration tests are only for UIs", "Unit tests check one small piece in isolation (fast, precise failures); integration tests check that pieces work together with real dependencies (slower, catch wiring bugs)", "They are the same"]
+  answer: 2
+  explain: "The testing pyramid: many fast unit tests, fewer integration tests, few end-to-end tests. Each level catches bugs the others miss: units can all pass while the configuration that connects them is wrong."
+  worked: |
+    1. Unit: `parse_price("12.50") == 1250`. Milliseconds, no I/O.
+    2. Integration: the order service writes to a real (test) database and reads it back.
+    3. End-to-end: a browser places an order through the UI.
+    4. Many units, fewer integrations, few end-to-end: fast feedback and real coverage.
+
+- id: iv-se-tdd
+  topic: "Software engineering"
+  question: "What is the test-driven development cycle?"
+  choices: ["Write all the code, then all the tests", "Red, green, refactor: write a failing test, write the simplest code that passes it, then clean up with the test as a safety net", "Test only in production", "Write tests only for bugs"]
+  answer: 1
+  explain: "Writing the test first forces you to define the behaviour and the interface before the implementation, and proves the test can fail. The refactor step keeps the design clean while tests stay green."
+  worked: |
+    1. **Red**: write a test for the next small behaviour; run it; see it fail.
+    2. **Green**: write just enough code to pass.
+    3. **Refactor**: improve names and structure; tests stay green.
+    4. Repeat in small steps.
+
+- id: iv-se-git-merge-rebase
+  topic: "Software engineering"
+  question: "`git merge` versus `git rebase` to bring main's changes into your branch:"
+  choices: ["Merge adds a merge commit and keeps history as it happened; rebase replays your commits on top of main, giving a linear history but rewriting your commits (do not rebase commits others already use)", "They produce identical history", "Rebase deletes main's commits", "Merge only works on one file"]
+  answer: 0
+  explain: "Rebasing gives new commit ids to your commits. That is fine on a private branch, but if others built on the old ones they now have diverging history. Merging never rewrites."
+  worked: |
+    1. main: A–B–C; your branch from B: B–X–Y.
+    2. Merge: a new commit M with parents C and Y. History shows the branch.
+    3. Rebase: X′ and Y′ replayed on C: A–B–C–X′–Y′. Linear, but X′ ≠ X.
+    4. Rule: rebase your own unpublished work; merge shared branches.
+
+- id: iv-se-ci-cd
+  topic: "Software engineering"
+  question: "What is continuous integration?"
+  choices: ["Deploying once a year", "Integrating with every third-party API", "Running tests by hand before a release", "Developers merge small changes into the main branch often, and every change is automatically built and tested, so breakages are caught within minutes"]
+  answer: 3
+  explain: "CI keeps main always buildable and tested. Continuous delivery goes further: every passing change is ready to release (continuous deployment releases it automatically). Small, frequent merges make conflicts and bugs small too."
+  worked: |
+    1. A developer pushes a small change.
+    2. The CI server builds it and runs the test suite (and linters, sanitizers).
+    3. Red build: the author fixes it now, while the change is fresh.
+    4. CD: a green build produces a deployable artifact, and the release is a button (or automatic).
+  lesson: core.testing.format-and-build
+
+- id: iv-se-agile-waterfall
+  topic: "Software engineering"
+  question: "Agile versus waterfall:"
+  choices: ["Waterfall delivers in short iterations", "Agile has no planning", "Waterfall runs requirements, design, build, test and release as sequential phases; agile delivers working software in short iterations and adapts the plan from feedback", "They differ only in tools"]
+  answer: 2
+  explain: "Waterfall suits stable, well-understood requirements (and regulated work needing up-front sign-off). Agile (Scrum, Kanban) suits uncertainty: deliver something small, learn, adjust. Most teams blend the two."
+  worked: |
+    1. Waterfall: months of requirements and design, then build, then test, then ship once.
+    2. A misunderstanding found in testing is expensive to fix.
+    3. Agile: two-week iterations, each ending with working software and feedback.
+    4. Misunderstandings surface early and cheaply; the cost is less up-front predictability.
+
+- id: iv-se-sdlc
+  topic: "Software engineering"
+  question: "Which is the usual order of the software development life cycle?"
+  choices: ["Deploy, test, design, gather requirements", "Requirements, design, implementation, testing, deployment, maintenance", "Implementation, requirements, maintenance, design", "Testing, implementation, design, requirements"]
+  answer: 1
+  explain: "Every model (waterfall, iterative, agile) covers the same activities; they differ in how long each phase is and whether the cycle repeats. Maintenance usually costs more over a product's life than the first build."
+  worked: |
+    1. **Requirements**: what problem, for whom, and how we know it is solved.
+    2. **Design**: architecture, interfaces, data.
+    3. **Implementation** and **testing**.
+    4. **Deployment** and **maintenance** (bug fixes, updates). Agile runs the whole loop in each iteration.
+
+- id: iv-se-monolith-microservices
+  topic: "Software engineering"
+  question: "What is a main cost of splitting a monolith into microservices?"
+  choices: ["Calls between services become network calls that can fail or be slow, and you need distributed tracing, versioned APIs and deployment tooling", "Services cannot be written in C++", "The code always becomes slower to compile", "You can no longer use a database"]
+  answer: 0
+  explain: "Microservices let teams deploy and scale parts independently, but turn function calls into remote calls with latency, partial failures and data consistency problems. A well-structured monolith is often the right start."
+  worked: |
+    1. Monolith: one deployable; calls between modules are function calls; one database transaction can cover everything.
+    2. Microservices: each service deploys and scales alone, owned by one team.
+    3. But every cross-service call can time out, transactions across services need sagas, and debugging needs tracing.
+    4. Split when team size or scaling needs justify that operational cost.
+
+- id: iv-se-code-review
+  topic: "Software engineering"
+  question: "What is the most valuable focus of a code review?"
+  choices: ["Formatting and brace style", "Counting lines of code", "Making the author rewrite it your way", "Correctness, design and clarity: bugs, missed edge cases, unclear names, missing tests (leave formatting to automated tools)"]
+  answer: 3
+  explain: "Formatters and linters settle style automatically. Human attention is best spent on whether the change is right, readable and tested, and on sharing knowledge. Review small changes; be specific and kind."
+  worked: |
+    1. Let `clang-format` and the CI linters handle style.
+    2. Read for correctness: edge cases, error paths, concurrency, resource ownership.
+    3. Check tests cover the change, and names explain intent.
+    4. Phrase comments as questions or suggestions with a reason.
+
+- id: iv-se-technical-debt
+  topic: "Software engineering"
+  question: "What is technical debt?"
+  choices: ["Money owed for software licences", "Bugs reported by users", "The future cost of shortcuts taken now (quick fixes, missing tests, unclear design), paid as slower and riskier changes until it is cleaned up", "Old hardware"]
+  answer: 2
+  explain: "Like financial debt, it can be a sensible trade (ship now, fix later), but it accrues interest: every change in that area costs more. Track it, and pay it down where you work most."
+  worked: |
+    1. A deadline: copy-paste a function instead of generalizing it.
+    2. Later, a bug fix must be made in both copies; one is missed.
+    3. That extra effort and risk is the interest.
+    4. Refactor when you next touch the code, with tests as a safety net.
+
+- id: iv-se-debugging
+  topic: "Software engineering"
+  question: "A bug appeared somewhere in the last 200 commits. What is the fastest systematic way to find the commit?"
+  choices: ["Read all 200 diffs", "`git bisect`: binary search over the commits, testing the midpoint each time: about 8 steps", "Revert the last commit and hope", "Rewrite the feature"]
+  answer: 1
+  explain: "Mark one known-good and one known-bad commit; bisect checks out the middle; you test and mark it; it halves the range each time. log₂ 200 ≈ 8 tests. `git bisect run <script>` automates it."
+  worked: |
+    1. `git bisect start`, `git bisect bad` (HEAD), `git bisect good v1.4`.
+    2. Git checks out the commit halfway between.
+    3. Test: `git bisect good` or `git bisect bad`. The range halves.
+    4. After ~log₂ 200 ≈ 8 steps, git names the first bad commit.
+  lesson: core.data-and-memory.big-o
+
+- id: iv-se-dry-yagni
+  topic: "Software engineering"
+  question: "What does YAGNI warn against?"
+  choices: ["Building features or abstractions for needs you predict but do not have yet (\"You Aren't Gonna Need It\")", "Repeating code", "Writing tests", "Using version control"]
+  answer: 0
+  explain: "Speculative generality costs time now and complexity forever, and the predicted need often never comes (or comes in a different shape). Build for today's requirements, keep the code easy to change. Its sibling DRY says don't repeat knowledge."
+  worked: |
+    1. Asked for CSV export, you build a plugin system for 12 export formats.
+    2. Only CSV is ever used; the plugin system is now code everyone must understand.
+    3. YAGNI: build CSV export, cleanly.
+    4. If a second format arrives, then generalize, knowing the real shape of the need.

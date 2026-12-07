@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 
 const DIR = resolve(fileURLToPath(new URL("../../content/warmups", import.meta.url)));
-/** Banks where the point is to work it out: every question shows the working. */
+/** Banks where the point is to work it out: every question shows the working (so does every interview deck, interview-*.yaml). */
 const WORKED_FILES = new Set(["complexity.yaml", "bits-and-numbers.yaml", "boolean-logic.yaml", "data-structures.yaml", "systems-basics.yaml"]);
 
 /** Every lesson id, so a question's `lesson:` link can be checked. */
@@ -60,7 +60,7 @@ for (const f of (await readdir(DIR)).filter((n) => n.endsWith(".yaml")).sort()) 
     }
     if (typeof q.explain === "string" && q.explain.length > 600) at("explain is too long (600 characters at most)");
     // the topics where working it out step by step is the point must show the working
-    if (WORKED_FILES.has(f) && (typeof q.worked !== "string" || q.worked.trim().length < 40)) at("needs a worked solution (`worked:`, at least 40 characters)");
+    if ((WORKED_FILES.has(f) || f.startsWith("interview-")) && (typeof q.worked !== "string" || q.worked.trim().length < 40)) at("needs a worked solution (`worked:`, at least 40 characters)");
     if (q.worked !== undefined && (typeof q.worked !== "string" || q.worked.length > 2000)) at("worked must be a string of at most 2000 characters");
     if (q.lesson !== undefined && !lessonIds.has(q.lesson)) at(`lesson ${q.lesson} does not exist`);
     if (typeof q.question === "string") {

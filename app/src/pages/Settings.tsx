@@ -7,7 +7,7 @@ import type { Flag } from "../state/flags";
 import { cardById } from "../warmup/bank";
 import { EDITOR_FONT, TEXT_SCALE, resetPrefs, savePrefs, usePrefs } from "../prefs/prefs";
 import type { KeyMode, LayoutPref, ThemePref } from "../prefs/prefs";
-import { applyImport, clearFlags, exportProgress, parseImport, removeFlag, resetAll, setPace, setWeakClear, summarize, useAllProgress, useStorageKind } from "../state/store";
+import { applyImport, clearFlags, exportProgress, parseImport, removeFlag, resetAll, setPace, setInterviewDaily, setWeakClear, summarize, useAllProgress, useStorageKind } from "../state/store";
 import type { ImportSummary } from "../state/store";
 import type { Progress } from "../state/model";
 import { MODELS, MAX_TOKENS_LIMIT, clearApiKey, clearLeaks, looksLikeKey, readLeaks, saveTutorSettings, useTutorSettings } from "../tutor/settings";
@@ -315,6 +315,14 @@ export function Settings() {
           Clear a weak spot after {state.settings.weakClear} right answer{state.settings.weakClear === 1 ? "" : "s"} in a row
           <input type="range" min={CLEAR_RANGE.min} max={CLEAR_RANGE.max} step={1} value={state.settings.weakClear} onChange={(e) => setWeakClear(Number(e.target.value))} />
         </label>
+      </section>
+
+      <section>
+        <h2>Interview prep</h2>
+        <label className="radio">
+          <input type="checkbox" checked={state.settings.interviewDaily} onChange={(e) => setInterviewDaily(e.target.checked)} /> Include interview questions in the daily warm-up
+        </label>
+        <p className="muted small">They join the general questions, at the usual mix of one general card for every two gotcha cards. The Interview prep page always has them.</p>
       </section>
 
       <TutorSettingsSection />

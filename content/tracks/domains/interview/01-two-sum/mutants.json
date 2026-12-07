@@ -1,0 +1,95 @@
+[
+  {
+    "name": "insert-before-lookup",
+    "why": "the current number is recorded before its complement is looked up, so it can pair with itself",
+    "edits": [
+      {
+        "file": "two_sum.hpp",
+        "old": "        const long long need = target - nums[j];\n        if (const auto it = first_seen.find(need); it != first_seen.end()) return std::pair{it->second, j};\n        first_seen.emplace(nums[j], j);  // does nothing if the value was seen before: keeps its first position\n",
+        "new": "        first_seen.emplace(nums[j], j);\n        const long long need = target - nums[j];\n        if (const auto it = first_seen.find(need); it != first_seen.end()) return std::pair{it->second, j};\n"
+      }
+    ]
+  },
+  {
+    "name": "keeps-last-position",
+    "why": "a repeated value overwrites its first position",
+    "edits": [
+      {
+        "file": "two_sum.hpp",
+        "old": "        first_seen.emplace(nums[j], j);  // does nothing if the value was seen before: keeps its first position\n",
+        "new": "        first_seen[nums[j]] = j;\n"
+      }
+    ]
+  },
+  {
+    "name": "int-complement",
+    "why": "the complement is computed as an int and wraps around",
+    "edits": [
+      {
+        "file": "two_sum.hpp",
+        "old": "        const long long need = target - nums[j];\n",
+        "new": "        const long long need = static_cast<int>(target - nums[j]);\n"
+      }
+    ]
+  },
+  {
+    "name": "brute-force",
+    "why": "every pair is tried: O(n^2)",
+    "edits": [
+      {
+        "file": "two_sum.hpp",
+        "old": "    std::unordered_map<long long, std::size_t> first_seen;  // value -> the first position it appeared at\n    first_seen.reserve(nums.size());\n    for (std::size_t j = 0; j < nums.size(); ++j) {\n        const long long need = target - nums[j];\n        if (const auto it = first_seen.find(need); it != first_seen.end()) return std::pair{it->second, j};\n        first_seen.emplace(nums[j], j);  // does nothing if the value was seen before: keeps its first position\n    }\n",
+        "new": "    for (std::size_t j = 0; j < nums.size(); ++j)\n        for (std::size_t i = 0; i < j; ++i)\n            if (static_cast<long long>(nums[i]) + nums[j] == target) return std::pair{i, j};\n"
+      }
+    ]
+  },
+  {
+    "name": "count-adds-one",
+    "why": "a match adds 1 instead of how many times the complement was seen",
+    "edits": [
+      {
+        "file": "two_sum.hpp",
+        "old": "pairs += it->second;",
+        "new": "pairs += 1;"
+      }
+    ]
+  },
+  {
+    "name": "count-self-pairs",
+    "why": "the number is counted before its complement is looked up, so it pairs with itself",
+    "edits": [
+      {
+        "file": "two_sum.hpp",
+        "old": "        if (const auto it = seen.find(target - x); it != seen.end()) pairs += it->second;\n        ++seen[x];\n",
+        "new": "        ++seen[x];\n        if (const auto it = seen.find(target - x); it != seen.end()) pairs += it->second;\n"
+      }
+    ]
+  },
+  {
+    "name": "count-in-int",
+    "why": "the number of pairs is kept in an int and overflows",
+    "edits": [
+      {
+        "file": "two_sum.hpp",
+        "old": "    long long pairs = 0;\n",
+        "new": "    int pairs = 0;\n"
+      }
+    ]
+  },
+  {
+    "name": "count-int-keys",
+    "why": "the counting map is keyed by int, so a complement beyond the int range wraps around",
+    "edits": [
+      {
+        "file": "two_sum.hpp",
+        "old": "    std::unordered_map<long long, long long> seen;  // value -> how many times it appeared so far\n",
+        "new": "    std::unordered_map<int, long long> seen;  // value -> how many times it appeared so far\n"
+      },
+      {
+        "file": "two_sum.hpp",
+        "old": "seen.find(target - x)",
+        "new": "seen.find(static_cast<int>(target - x))"
+      }
+    ]
+  }
+]

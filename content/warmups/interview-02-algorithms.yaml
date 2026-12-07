@@ -1,0 +1,227 @@
+# Interview prep: algorithms compared and contrasted. Asked on the Interview page, and (unless turned off in Settings) in the daily warm-up.
+- id: iv-alg-merge-vs-quick
+  topic: "Algorithms compared"
+  question: "Merge sort versus quicksort: which statement is right?"
+  choices: ["Quicksort is always O(n log n); merge sort can be O(n²)", "Merge sort is O(n log n) in every case and stable, but needs O(n) extra memory; quicksort is O(n log n) on average, in place, usually faster in practice, but O(n²) in the worst case", "Both are stable", "Merge sort cannot sort linked lists"]
+  answer: 1
+  explain: "Merge sort guarantees n log n and keeps equal elements in order, at the cost of a buffer. Quicksort partitions in place and has great cache behaviour, but a bad pivot sequence makes it quadratic. `std::sort` uses introsort to cap that worst case."
+  worked: |
+    1. **Merge sort**: split in half, sort each half, merge. Always log n levels of O(n) merging: O(n log n). The merge needs a buffer: O(n) extra space. Equal elements keep their order: **stable**.
+    2. **Quicksort**: pick a pivot, partition into smaller and larger, recurse. Good pivots give O(n log n); a pivot that is always the smallest gives n levels: **O(n²)**.
+    3. Quicksort partitions in place (O(log n) stack) and walks memory sequentially, so it is often faster.
+    4. `std::sort` is introsort (quicksort that switches to heapsort when recursion gets too deep); `std::stable_sort` is a merge sort.
+  lesson: core.stdlib.algorithms
+
+- id: iv-alg-stable-sort
+  topic: "Algorithms compared"
+  question: "What does it mean for a sort to be stable?"
+  choices: ["Elements that compare equal keep their original relative order", "It never crashes", "It always takes the same time", "It works on any container"]
+  answer: 0
+  explain: "Sort people by city with a stable sort after sorting by name, and each city's people stay in name order. That is how multi-key sorts are built. `std::stable_sort` is stable; `std::sort` is not."
+  worked: |
+    1. Input (name, city): (Ann, Oslo), (Bob, Rome), (Cid, Oslo).
+    2. Stable sort by city: (Ann, Oslo), (Cid, Oslo), (Bob, Rome). Ann still comes before Cid.
+    3. An unstable sort may give (Cid, Oslo), (Ann, Oslo), (Bob, Rome).
+    4. Use: sort by the secondary key first, then stable-sort by the primary key.
+  lesson: core.stdlib.algorithms
+
+- id: iv-alg-bfs-vs-dfs
+  topic: "Algorithms compared"
+  question: "You need the fewest moves from start to goal in an unweighted graph. BFS or DFS?"
+  choices: ["DFS, because it goes deep first", "Either: both find the shortest path", "Neither works on graphs", "BFS: it visits nodes in order of distance, so the first time it reaches the goal is by a shortest path"]
+  answer: 3
+  explain: "BFS explores everything at distance 1, then 2, and so on (a queue). DFS (a stack or recursion) dives down one path and may find a long route first. DFS is the tool for reachability, cycle detection and topological order."
+  worked: |
+    1. BFS uses a **queue**: all nodes at distance d are processed before any at distance d+1.
+    2. So the first time BFS dequeues the goal, no shorter path exists.
+    3. DFS uses a **stack** (or recursion) and follows one branch to the end before backtracking, so its first path to the goal can be long.
+    4. Use DFS for: is it reachable, are there cycles, topological sort, connected components. Both are O(V + E).
+  lesson: domain.games.astar
+
+- id: iv-alg-dijkstra-vs-bfs
+  topic: "Algorithms compared"
+  question: "When do you need Dijkstra's algorithm instead of BFS for shortest paths?"
+  choices: ["When the graph has more than 100 nodes", "When the graph is a tree", "When edges have different non-negative weights: BFS counts edges, Dijkstra adds up weights using a priority queue", "When edges have negative weights"]
+  answer: 2
+  explain: "BFS is correct only when every edge costs the same. With weights, Dijkstra repeatedly takes the closest unfinished node from a min-heap: O((V + E) log V). Negative edges break Dijkstra; Bellman-Ford handles them."
+  worked: |
+    1. Unweighted (all edges cost 1): BFS, O(V + E).
+    2. Non-negative weights: Dijkstra. A min-heap gives the unfinished node with the smallest known distance; relax its edges.
+    3. With a binary heap it costs O((V + E) log V).
+    4. Negative weights: Dijkstra can finalize a node too early. Use Bellman-Ford, O(V·E), which also detects negative cycles.
+  lesson: domain.games.astar
+
+- id: iv-alg-greedy-vs-dp
+  topic: "Algorithms compared"
+  question: "What separates a greedy algorithm from dynamic programming?"
+  choices: ["Greedy algorithms use more memory", "Greedy takes the locally best choice at each step and never reconsiders; DP solves overlapping subproblems once each and combines their answers, considering all choices", "Dynamic programming is always faster", "They are the same idea with different names"]
+  answer: 1
+  explain: "Greedy works only when local best choices provably lead to the global best (interval scheduling, Huffman coding, Dijkstra). DP works when the best solution is built from best solutions of subproblems that repeat (edit distance, knapsack, coin change with odd denominations)."
+  worked: |
+    1. Coins {1, 3, 4}, make 6. Greedy takes 4, then 1, then 1: three coins.
+    2. DP computes best(k) for every k up to 6: best(6) = min(best(5), best(3), best(2)) + 1 = 2 (3 + 3).
+    3. Greedy was fast but wrong here; DP tried every last coin and reused the subanswers.
+    4. Greedy is right when an exchange argument proves the local choice safe; otherwise reach for DP.
+
+- id: iv-alg-memo-vs-tabulation
+  topic: "Algorithms compared"
+  question: "Memoization versus tabulation in dynamic programming:"
+  choices: ["Memoization is top-down recursion that caches answers; tabulation fills a table bottom-up in a loop", "Memoization stores answers on disk", "Tabulation can only be used for strings", "Memoization never uses recursion"]
+  answer: 0
+  explain: "Both compute each subproblem once. Memoization keeps the natural recursive shape and computes only subproblems actually reached, but uses the call stack. Tabulation needs an order of subproblems but has no recursion and often lets you keep only the last row."
+  worked: |
+    1. Memoized Fibonacci: `fib(n)` checks the cache, else computes `fib(n-1) + fib(n-2)` and stores it.
+    2. Tabulated Fibonacci: `f[0]=0, f[1]=1`, then a loop `f[i] = f[i-1] + f[i-2]`.
+    3. Both are O(n) instead of the naive O(2ⁿ).
+    4. Tabulation needs no deep recursion (no stack overflow for large n) and here needs only two variables.
+
+- id: iv-alg-recursion-vs-iteration
+  topic: "Algorithms compared"
+  question: "What is the main risk of a deeply recursive function in C++?"
+  choices: ["It cannot return a value", "The compiler rejects functions that call themselves", "Recursive functions cannot use local variables", "Each call uses a stack frame, so very deep recursion can overflow the stack (and calls cost more than loop iterations)"]
+  answer: 3
+  explain: "The default stack is often 1 to 8 MB. Recursing a million levels deep (say, DFS on a long path) can crash. Convert to a loop with an explicit stack, or bound the depth. C++ compilers may optimize tail calls, but the standard does not require it."
+  worked: |
+    1. Every call pushes a frame: return address, saved registers, locals.
+    2. A recursive DFS on a path of 1,000,000 nodes makes 1,000,000 nested calls.
+    3. At ~100 bytes a frame that is ~100 MB: far past a typical stack, so the program crashes.
+    4. Rewrite with `std::vector<Node*> stack;` and a loop: the explicit stack lives on the heap.
+
+- id: iv-alg-linear-vs-binary-search
+  topic: "Algorithms compared"
+  question: "When is linear search a better choice than binary search?"
+  choices: ["Never", "When the data is sorted", "When the data is unsorted and searched only once or twice (sorting first costs O(n log n)), or when the array is tiny", "When the array has more than a million elements"]
+  answer: 2
+  explain: "Binary search needs sorted data. Sorting to search once costs more than one O(n) scan. For a handful of elements a linear scan is also faster in practice: it is branch-predictable and stays in cache."
+  worked: |
+    1. Binary search: O(log n) per search, but only on sorted data.
+    2. Sorting costs O(n log n) once.
+    3. For k searches: sort + binary is O(n log n + k log n); linear is O(k·n). Sorting pays off once k is more than about log n.
+    4. One search on unsorted data: just scan.
+  lesson: core.data-and-memory.big-o
+
+- id: iv-alg-hash-vs-tree-map
+  topic: "Algorithms compared"
+  question: "`std::unordered_map` versus `std::map`: when is `std::map` the better choice?"
+  choices: ["Never: unordered is always faster", "When you need the keys in order (range queries, smallest key, iterate sorted) or guaranteed O(log n) without hash worst cases", "When keys are integers", "When the map is empty"]
+  answer: 1
+  explain: "A hash map gives O(1) average lookups with no order. A balanced tree (`std::map`) keeps keys sorted, so you get `lower_bound`, ranges and ordered iteration, all O(log n) in the worst case."
+  worked: |
+    1. Need "all events between 10:00 and 11:00"? `map.lower_bound(10:00)` then iterate: easy with a tree, impossible to do efficiently with a hash.
+    2. Need only exact-key lookups, as fast as possible? `unordered_map`, O(1) average.
+    3. Adversarial keys can make a hash map degrade to O(n) per lookup; a tree never does.
+    4. For small maps, a sorted `std::vector` is often fastest of all.
+  lesson: core.stdlib.containers
+
+- id: iv-alg-array-vs-linked-list
+  topic: "Algorithms compared"
+  question: "Why is a `std::vector` usually faster than a `std::list` even for many insertions?"
+  choices: ["Vector elements are contiguous, so scans are cache-friendly; a list chases a pointer to a separate allocation per node, and finding the insertion point is O(n) anyway", "Lists cannot insert", "Vectors use less code", "Lists are always sorted"]
+  answer: 0
+  explain: "A list's O(1) insert assumes you already hold an iterator to the spot. Finding it is a linear walk through scattered nodes, each a likely cache miss. A vector's O(n) shift is a fast memmove over contiguous memory."
+  worked: |
+    1. Insert in the middle of a list: walk n/2 nodes (cache misses), then O(1) relinking.
+    2. Insert in the middle of a vector: walk or binary-search (contiguous, fast), then shift n/2 elements with one memmove.
+    3. Memory bandwidth makes the shift cheap; pointer chasing makes the walk expensive.
+    4. Measure, but default to `std::vector`. Lists win when you keep iterators to nodes and splice often.
+  lesson: core.performance.layout
+
+- id: iv-alg-heap-vs-sorted
+  topic: "Algorithms compared"
+  question: "To repeatedly take the smallest element while new elements keep arriving, what fits best?"
+  choices: ["Sort the vector after every insert", "A linked list", "A hash set", "A binary heap (`std::priority_queue`): O(log n) insert and remove-min"]
+  answer: 3
+  explain: "Re-sorting is O(n log n) each time (or O(n) per sorted insert). A heap keeps only the partial order needed: the minimum on top, with O(log n) push and pop."
+  worked: |
+    1. Need: insert, find-min, remove-min, many times.
+    2. Sorted vector: find-min O(1), but each insert shifts elements: O(n).
+    3. Binary heap: insert O(log n) (sift up), remove-min O(log n) (sift down), min at the root.
+    4. `std::priority_queue<int, std::vector<int>, std::greater<int>>` is a min-heap.
+  lesson: core.stdlib.containers
+
+- id: iv-alg-two-pointers
+  topic: "Algorithms compared"
+  question: "Given a sorted array, how do you find whether two elements sum to a target in O(n)?"
+  choices: ["Check every pair", "Sort it again", "Two pointers: start at both ends; if the sum is too small move the left pointer right, if too big move the right pointer left", "It cannot be done in O(n)"]
+  answer: 2
+  explain: "Sortedness tells you which pointer to move: increasing the left value is the only way to raise the sum, decreasing the right the only way to lower it. Each step discards one element, so at most n steps."
+  worked: |
+    1. `i = 0`, `j = n - 1`.
+    2. `s = a[i] + a[j]`. Equal to target: found.
+    3. `s < target`: a[i] is too small to pair with anything (a[j] is the largest left), so `++i`. `s > target`: a[j] is too big for anything, so `--j`.
+    4. Each step removes one candidate: O(n) total, O(1) memory. Unsorted input: use a hash set instead, also O(n).
+
+- id: iv-alg-sliding-window
+  topic: "Algorithms compared"
+  question: "What does the sliding window technique replace in \"the maximum sum of k consecutive elements\"?"
+  choices: ["Sorting the array", "Recomputing each window's sum from scratch (O(n·k)) with adding the entering element and subtracting the leaving one (O(n))", "Recursion", "A hash map"]
+  answer: 1
+  explain: "Neighbouring windows share k − 1 elements. Keep a running sum: add the new element on the right, subtract the one that fell off the left. Each element is added and removed once."
+  worked: |
+    1. Sum the first k elements: `s`.
+    2. For i from k to n − 1: `s += a[i] - a[i - k]`.
+    3. Track the best `s` seen.
+    4. O(n) instead of O(n·k). The same idea (grow the right end, shrink the left while a condition fails) solves "longest substring without repeats".
+
+- id: iv-alg-divide-and-conquer
+  topic: "Algorithms compared"
+  question: "Which algorithm is NOT divide and conquer?"
+  choices: ["Bubble sort", "Merge sort", "Binary search", "Quicksort"]
+  answer: 0
+  explain: "Divide and conquer splits the problem into smaller subproblems of the same kind, solves them, and combines the results. Bubble sort just repeatedly swaps neighbours across the whole array."
+  worked: |
+    1. Merge sort: split in halves, sort each, merge. Divide and conquer.
+    2. Quicksort: partition around a pivot, sort each side. Divide and conquer.
+    3. Binary search: discard one half, solve the other. Divide and conquer (with one subproblem).
+    4. Bubble sort: passes of neighbour swaps over the whole array, O(n²). No subproblems.
+
+- id: iv-alg-hash-set-dedupe
+  topic: "Algorithms compared"
+  question: "To remove duplicates from a large vector, sort-then-unique versus a hash set: which is true?"
+  choices: ["Only the hash set works", "Sort + unique is O(n²)", "Both keep the original order", "Sort + `std::unique` is O(n log n), in place, and gives sorted output; a hash set is O(n) on average but uses extra memory and loses the order"]
+  answer: 3
+  explain: "Both are valid: pick by what you need. If the output may be sorted, sort + unique + erase is simple and memory-light. If you must keep first-seen order, use a hash set to filter in one pass."
+  worked: |
+    1. `std::sort(v.begin(), v.end()); v.erase(std::unique(v.begin(), v.end()), v.end());` is O(n log n), no extra memory, sorted result.
+    2. A hash set: for each x, keep it if `seen.insert(x).second`. O(n) average, O(n) extra memory, original order kept.
+    3. For a million ints both are fast; the deciding factor is usually whether order matters.
+    4. Mention both in an interview, with their trade-offs.
+  lesson: core.stdlib.algorithms
+
+- id: iv-alg-topological-sort
+  topic: "Algorithms compared"
+  question: "Build steps have dependencies (A must happen before B). What gives a valid order?"
+  choices: ["Sorting the steps alphabetically", "Binary search", "A topological sort of the dependency graph (possible only if it has no cycle)", "Dijkstra's algorithm"]
+  answer: 2
+  explain: "A topological order lists each node after all its prerequisites. Kahn's algorithm repeatedly takes nodes with no remaining incoming edges; DFS post-order reversed also works. If nodes remain, there is a cycle."
+  worked: |
+    1. Count incoming edges (prerequisites) for every step.
+    2. Put every step with zero prerequisites in a queue.
+    3. Pop one, output it, and decrement its dependents' counts; any that reach zero join the queue.
+    4. If the output has fewer steps than the graph, a cycle prevented the rest. O(V + E).
+  lesson: domain.tooling.build-graph
+
+- id: iv-alg-backtracking
+  topic: "Algorithms compared"
+  question: "What is backtracking?"
+  choices: ["Undoing a git commit", "Building a solution step by step and abandoning a partial solution as soon as it cannot lead to a valid answer", "Iterating an array from the end", "A kind of sorting"]
+  answer: 1
+  explain: "Sudoku, N-queens and generating permutations are classic: choose, recurse, un-choose. Pruning dead branches early is what keeps an exponential search practical."
+  worked: |
+    1. N-queens: place a queen in row 1, then row 2, and so on.
+    2. Before recursing, check the new queen is not attacked. If it is, try the next column.
+    3. If no column works for a row, return: the caller removes its queen and tries its next column (that is the backtrack).
+    4. The worst case is still exponential, but pruning skips most of the tree.
+
+- id: iv-alg-counting-sort
+  topic: "Algorithms compared"
+  question: "How can counting sort beat the O(n log n) lower bound for sorting?"
+  choices: ["The bound applies to comparison sorts; counting sort uses the values themselves as array indices, O(n + k) for keys in a range of size k", "It cannot", "It skips half the elements", "It uses multiple threads"]
+  answer: 0
+  explain: "Any sort that only compares elements needs about n log n comparisons in the worst case. Counting sort and radix sort do not compare: they rely on keys being small integers (or digits), so they are linear when the range is small."
+  worked: |
+    1. Ages 0..120 for a million people: make `count[121]`.
+    2. One pass: `++count[age]`.
+    3. One pass over `count` writes each age `count[age]` times: sorted.
+    4. O(n + k) time, O(k) memory. Useless when k is huge (64-bit keys); radix sort handles that digit by digit.
+  lesson: core.data-and-memory.big-o

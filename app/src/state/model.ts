@@ -49,7 +49,18 @@ export interface Settings {
   pace: "full" | "fast";
   /** A weak spot clears after this many right answers in a row. */
   weakClear: number;
+  /** Mix the interview question decks into the daily warm-up. */
+  interviewDaily: boolean;
 }
+
+/** Interview prep: notes written for each behavioural prompt, and the day each one was last practised. */
+export interface InterviewProgress {
+  notes: Record<string, string>;
+  practised: Record<string, string>;
+}
+
+/** The longest note kept for one behavioural prompt. */
+export const MAX_INTERVIEW_NOTE = 4000;
 
 export interface Progress {
   version: 1;
@@ -70,6 +81,7 @@ export interface Progress {
   errors: Record<string, { count: number; lastAt: string }>;
   /** Notes left while working through the course (see state/flags.ts), newest first. */
   flags: Flag[];
+  interview: InterviewProgress;
   settings: Settings;
 }
 
@@ -100,7 +112,8 @@ export const emptyProgress = (): Progress => ({
   plan: null,
   errors: {},
   flags: [],
-  settings: { pace: "full", weakClear: DEFAULT_CLEAR },
+  interview: { notes: {}, practised: {} },
+  settings: { pace: "full", weakClear: DEFAULT_CLEAR, interviewDaily: true },
 });
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -228,6 +241,15 @@ export function normalize(raw: unknown): Progress {
   if (isObj(raw.settings)) {
     if (raw.settings.pace === "fast" || raw.settings.pace === "full") out.settings.pace = raw.settings.pace;
     if (typeof raw.settings.weakClear === "number") out.settings.weakClear = Math.min(CLEAR_RANGE.max, Math.max(CLEAR_RANGE.min, num(raw.settings.weakClear, DEFAULT_CLEAR)));
+    if (typeof raw.settings.interviewDaily === "boolean") out.settings.interviewDaily = raw.settings.interviewDaily;
+  }
+  if (isObj(raw.interview)) {
+    if (isObj(raw.interview.notes)) {
+      for (const [id, v] of Object.entries(raw.interview.notes)) if (typeof v === "string" && v !== "") out.interview.notes[id] = v.slice(0, MAX_INTERVIEW_NOTE);
+    }
+    if (isObj(raw.interview.practised)) {
+      for (const [id, v] of Object.entries(raw.interview.practised)) if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) out.interview.practised[id] = v;
+    }
   }
   return out;
 }

@@ -771,6 +771,41 @@
       "mutants": 42,
       "hash": "1a98bea5bed0159c"
     },
+    "domain.interview.balanced-brackets": {
+      "wasm": true,
+      "mutants": 8,
+      "hash": "5a51d520abc073f4"
+    },
+    "domain.interview.grid-bfs": {
+      "wasm": true,
+      "mutants": 7,
+      "hash": "10f25ecf89c46ec1"
+    },
+    "domain.interview.linked-list": {
+      "wasm": true,
+      "mutants": 8,
+      "hash": "0f81453faa0b7fab"
+    },
+    "domain.interview.merge-intervals": {
+      "wasm": true,
+      "mutants": 8,
+      "hash": "7f3241269222b5e4"
+    },
+    "domain.interview.sliding-window": {
+      "wasm": true,
+      "mutants": 8,
+      "hash": "0aee02c0c62388e4"
+    },
+    "domain.interview.top-k": {
+      "wasm": true,
+      "mutants": 9,
+      "hash": "017df8c31ba62ed7"
+    },
+    "domain.interview.two-sum": {
+      "wasm": true,
+      "mutants": 8,
+      "hash": "49795b7faa822c61"
+    },
     "domain.networking.base64": {
       "wasm": true,
       "mutants": 31,

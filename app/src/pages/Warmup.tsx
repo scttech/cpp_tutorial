@@ -7,7 +7,9 @@ import { Markdown } from "../components/Markdown";
 import { getLesson } from "../content/loader";
 import { getState, recordReview, useAllProgress } from "../state/store";
 import { localDate } from "../state/streak";
-import { allCards } from "../warmup/bank";
+import { INTERVIEW_SET_SIZE, pickInterview } from "../interview/practice";
+import { decksOf } from "../interview/content";
+import { dailyCards, interviewCards } from "../warmup/bank";
 import type { Card } from "../warmup/cards";
 import { isDue } from "../warmup/schedule";
 import { counts, eligible, pickSession, SESSION_SIZE } from "../warmup/session";
@@ -15,13 +17,21 @@ import { practiceSet, weakSpotsFor } from "../warmup/weakView";
 
 const completedLessons = () => new Set(Object.entries(getState().lessons).filter(([, p]) => p.status === "complete").map(([id]) => id));
 
-/** Today's set, or (when `weak` is given: "all" or one unit) a focused practice set from the weak spots. */
-const newSet = (weak: string | null) =>
-  weak ? practiceSet(getState(), weak) : pickSession({ cards: allCards, reviews: getState().reviews, completed: completedLessons(), today: localDate(new Date()) });
+const daily = () => dailyCards(getState().settings.interviewDaily);
+
+/**
+ * Today's set; or, when `weak` is given ("all" or one unit), a focused practice set from the weak spots; or, when `interview`
+ * is given, a practice set from those interview decks. `round` makes another set differ from the one before.
+ */
+const newSet = (weak: string | null, interview: string | null, round = 0) => {
+  const today = localDate(new Date());
+  if (interview) return pickInterview(interviewCards, decksOf(interview), getState().reviews, today, INTERVIEW_SET_SIZE, String(round));
+  return weak ? practiceSet(getState(), weak) : pickSession({ cards: daily(), reviews: getState().reviews, completed: completedLessons(), today });
+};
 
 /** The earliest date a card of the deck becomes due again (null when nothing has been asked yet). */
 function nextDueDate(today: string): string | null {
-  const dates = eligible(allCards, completedLessons())
+  const dates = eligible(daily(), completedLessons())
     .map((c) => getState().reviews[c.id])
     .filter((r) => r !== undefined && !isDue(r, today))
     .map((r) => (r as { due: string }).due)
@@ -34,10 +44,19 @@ interface Result {
   correct: boolean;
 }
 
+/** A fresh session whenever the address changes (the daily warm-up, a weak-spot set, an interview set). */
 export function WarmupPage() {
+  const params = useSearchParams()[0];
+  return <WarmupSession key={params.toString()} />;
+}
+
+function WarmupSession() {
   useAllProgress(); // re-render when a review is recorded
-  const weak = useSearchParams()[0].get("weak");
-  const [session, setSession] = useState<Card[]>(() => newSet(weak));
+  const params = useSearchParams()[0];
+  const weak = params.get("weak");
+  const interview = params.get("interview");
+  const [round, setRound] = useState(0);
+  const [session, setSession] = useState<Card[]>(() => newSet(weak, interview));
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [checked, setChecked] = useState(false);
@@ -63,7 +82,8 @@ export function WarmupPage() {
     setChecked(false);
   }, []);
   const another = () => {
-    setSession(newSet(weak));
+    setSession(newSet(weak, interview, round + 1));
+    setRound((r) => r + 1);
     setIndex(0);
     setPicked(null);
     setChecked(false);
@@ -90,7 +110,20 @@ export function WarmupPage() {
   const today = localDate(new Date());
   const summary = useMemo(() => ({ right: results.filter((r) => r.correct).length, total: results.length }), [results]);
 
-  const title = weak ? "Weak-spot practice" : "Warm-up";
+  const title = interview ? "Interview practice" : weak ? "Weak-spot practice" : "Warm-up";
+  if (session.length === 0 && interview) {
+    return (
+      <main className="page warmup">
+        <h1>{title}</h1>
+        <p className="banner" role="status">
+          No questions in that choice of decks.
+        </p>
+        <Link className="btn" to="/interview">
+          Back to interview prep
+        </Link>
+      </main>
+    );
+  }
   if (session.length === 0 && weak) {
     return (
       <main className="page warmup">
@@ -121,8 +154,8 @@ export function WarmupPage() {
   }
 
   if (finished) {
-    const still = counts({ cards: allCards, reviews: getState().reviews, completed: completedLessons(), today, size: SESSION_SIZE });
-    const more = weak ? weakSpotsFor(getState()).length > 0 : still.due + still.fresh > 0;
+    const still = counts({ cards: daily(), reviews: getState().reviews, completed: completedLessons(), today, size: SESSION_SIZE });
+    const more = interview ? true : weak ? weakSpotsFor(getState()).length > 0 : still.due + still.fresh > 0;
     return (
       <main className="page warmup">
         <h1>{title} done</h1>
@@ -135,9 +168,15 @@ export function WarmupPage() {
               Another set
             </button>
           )}
-          <Link className="btn" to="/">
-            Back to the course
-          </Link>
+          {interview ? (
+            <Link className="btn" to="/interview">
+              Back to interview prep
+            </Link>
+          ) : (
+            <Link className="btn" to="/">
+              Back to the course
+            </Link>
+          )}
         </div>
       </main>
     );

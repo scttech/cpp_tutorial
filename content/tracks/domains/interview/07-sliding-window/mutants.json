@@ -1,0 +1,95 @@
+[
+  {
+    "name": "left-moves-back",
+    "why": "left jumps past any earlier occurrence, even one outside the window",
+    "edits": [
+      {
+        "file": "window.hpp",
+        "old": "        if (last[c] >= left) left = last[c] + 1;  // only when the repeat is inside the window\n",
+        "new": "        if (last[c] >= 0) left = last[c] + 1;\n"
+      }
+    ]
+  },
+  {
+    "name": "high-bytes-folded",
+    "why": "bytes above 127 are folded onto ASCII (the top bit is dropped) to keep the index positive",
+    "edits": [
+      {
+        "file": "window.hpp",
+        "old": "        const unsigned char c = static_cast<unsigned char>(s[static_cast<std::size_t>(right)]);\n",
+        "new": "        const int c = s[static_cast<std::size_t>(right)] & 0x7F;\n"
+      }
+    ]
+  },
+  {
+    "name": "longest-off-by-one",
+    "why": "the window length is computed as right - left",
+    "edits": [
+      {
+        "file": "window.hpp",
+        "old": "static_cast<std::size_t>(right - left + 1));",
+        "new": "static_cast<std::size_t>(right - left));"
+      }
+    ]
+  },
+  {
+    "name": "window-recomputed",
+    "why": "every window's sum is recomputed from scratch: O(n * k)",
+    "edits": [
+      {
+        "file": "window.hpp",
+        "old": "        sum += static_cast<long long>(v[i]) - v[i - k];\n",
+        "new": "        sum = 0;\n        for (std::size_t j = i + 1 - k; j <= i; ++j) sum += v[j];\n"
+      }
+    ]
+  },
+  {
+    "name": "window-int-sum",
+    "why": "the window sum is kept in an int",
+    "edits": [
+      {
+        "file": "window.hpp",
+        "old": "    long long sum = 0;\n    for (std::size_t i = 0; i < k; ++i) sum += v[i];\n",
+        "new": "    int sum = 0;\n    for (std::size_t i = 0; i < k; ++i) sum += v[i];\n"
+      },
+      {
+        "file": "window.hpp",
+        "old": "        sum += static_cast<long long>(v[i]) - v[i - k];\n        best = std::max(best, sum);\n",
+        "new": "        sum += v[i] - v[i - k];\n        best = std::max(best, static_cast<long long>(sum));\n"
+      }
+    ]
+  },
+  {
+    "name": "k-too-large-allowed",
+    "why": "k larger than the input is not rejected",
+    "edits": [
+      {
+        "file": "window.hpp",
+        "old": "    if (k == 0 || k > v.size()) return std::nullopt;\n",
+        "new": "    if (k == 0) return std::nullopt;\n    if (k > v.size()) return 0;\n"
+      }
+    ]
+  },
+  {
+    "name": "shrink-once",
+    "why": "the window shrinks at most one step per new element",
+    "edits": [
+      {
+        "file": "window.hpp",
+        "old": "        while (sum >= target && left <= right) {\n",
+        "new": "        if (sum >= target && left <= right) {\n"
+      }
+    ]
+  },
+  {
+    "name": "shortest-restarts",
+    "why": "for every start the run is grown from scratch: O(n^2)",
+    "edits": [
+      {
+        "file": "window.hpp",
+        "old": "    std::size_t best = 0;\n    std::size_t left = 0;\n    long long sum = 0;\n",
+        "new": "    std::size_t best = 0;\n    for (std::size_t i = 0; i < positive.size(); ++i) {\n        long long s = 0;\n        for (std::size_t j = i; j < positive.size(); ++j) {\n            s += positive[j];\n            if (s >= target) {\n                if (best == 0 || j - i + 1 < best) best = j - i + 1;\n                break;\n            }\n        }\n    }\n    return best;\n    std::size_t left = 0;\n    long long sum = 0;\n"
+      }
+    ]
+  }
+]

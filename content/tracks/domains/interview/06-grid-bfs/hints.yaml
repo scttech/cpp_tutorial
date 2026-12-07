@@ -1,0 +1,25 @@
+ladder:
+  - level: 1
+    text: "Treat each cell as a node with up to four neighbours. The shortest path with equal step costs is breadth-first search: a std::queue of cells, and a grid of distances that starts at -1 (meaning not visited). Islands: scan all cells; every unvisited '#' starts a new island and a BFS from it marks the whole island."
+  - level: 2
+    text: "shortest_path: find S and E (return -1 if either is missing). dist[S] = 0, push S. While the queue is not empty: pop (r, c); if it is E return dist; for each of the 4 neighbours: skip it if outside the grid, a wall, or dist != -1; otherwise dist = dist[r][c] + 1 and push it. After the loop return -1. Mark the distance when you PUSH a cell, so it is queued only once."
+  - level: 3
+    text: "nearest_distance: the same BFS, but before the loop push EVERY cell that holds `target` with distance 0 (multi-source BFS). The first time BFS reaches a cell, it comes from the nearest target. Return the dist grid (walls and unreached cells stay -1). count_islands: a seen grid; for each '#' not seen: ++islands, then a BFS (or a loop with an explicit std::vector stack) over '#' neighbours, marking them seen."
+  - level: 4
+    text: |
+      const int rows = static_cast<int>(g.size());
+      const int cols = rows ? static_cast<int>(g[0].size()) : 0;
+      std::vector<int> dist(static_cast<std::size_t>(rows) * cols, -1);   // flat: index r * cols + c
+      std::queue<std::pair<int, int>> q;
+      // push the sources with dist 0, then:
+      while (!q.empty()) {
+          auto [r, c] = q.front(); q.pop();
+          for (int d = 0; d < 4; ++d) {
+              const int nr = r + dr[d], nc = c + dc[d];
+              if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || g[nr][nc] == '#') continue;
+              int& nd = dist[nr * cols + nc];
+              if (nd != -1) continue;
+              nd = dist[r * cols + c] + 1;
+              q.push({nr, nc});
+          }
+      }

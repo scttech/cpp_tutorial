@@ -1,0 +1,12 @@
+mark-visited-when-enqueued:
+  title: "Mark a cell visited when you enqueue it, not when you dequeue it"
+  text: "Marked only when it comes off the queue, a cell can be pushed by each neighbour that reaches it first: up to four copies, four times the memory and work, each copy skipped when it comes out. Set its distance (or visited flag) as you push it, and each cell is queued exactly once."
+check-bounds-before-indexing:
+  title: "Check the neighbour is inside the grid before reading it"
+  text: "`grid[r - 1][c]` on the top row reads outside the vector: undefined behaviour, not -1 or a wall. Test `0 <= nr && nr < rows && 0 <= nc && nc < cols` first, and remember that an empty grid has no `grid[0]` to take the width from."
+recursive-flood-fill-depth:
+  title: "Recursive flood fill recurses as deep as the island is big"
+  text: "`fill(r, c)` calling itself on each neighbour is a depth-first search whose depth can reach the number of cells in the island. A winding island of a few million cells needs a few million stack frames, and the program crashes. A queue or an explicit `std::vector` stack does the same work on the heap."
+one-bfs-from-all-sources:
+  title: "Distances to the nearest of many targets: one BFS from all of them"
+  text: "One BFS per target costs targets × cells: a thousand targets on a million-cell grid is a billion steps. Pushing all targets at distance 0 before the loop starts one search that grows from all of them at once; each cell is reached first from its nearest target, in O(cells)."

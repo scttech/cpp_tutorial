@@ -1,0 +1,105 @@
+# Behavioural interview prompts, prepared as STAR stories on the Interview page (notes are saved with the progress; not graded).
+# Checked by tools/validate-content/interview-check.mjs.
+- id: tell-me-about-yourself
+  prompt: "Tell me about yourself."
+  looking: "A two-minute pitch connecting your background to this role: what you have done, what you are good at, and why you want this job. Not your life story."
+  tips:
+    - "Structure it as present → past → future: what you do now, what led here, why this role next."
+    - "Pick two or three strengths and back each with a concrete example."
+    - "End on why you are interested in this team, so the conversation can continue there."
+
+- id: hardest-bug
+  prompt: "Tell me about the hardest bug you have fixed."
+  looking: "A systematic debugging process: reproducing, forming and testing hypotheses, using tools, and fixing the root cause rather than the symptom, plus what you changed to prevent a repeat."
+  tips:
+    - "Explain why it was hard (intermittent, far from its cause, only in production) before how you solved it."
+    - "Name the tools and steps: logs, a debugger, sanitizers, `git bisect`, shrinking the input."
+    - "Finish with the prevention: a regression test, an assertion, better logging."
+
+- id: challenging-project
+  prompt: "Describe a challenging project and the obstacles you overcame."
+  looking: "Ownership and problem-solving under real constraints: how you broke the problem down, made decisions, and delivered."
+  tips:
+    - "Keep the Situation short; spend most of the time on your Actions."
+    - "Say \"I\" for what you did, and credit the team for the rest."
+    - "Quantify the result if you can (faster, fewer bugs, shipped on time) and say what you learned."
+
+- id: teamwork
+  prompt: "Tell me about a project where you worked in a team. What was your role?"
+  looking: "Collaboration: how you communicate, divide work, rely on others and help them, and what you personally contributed."
+  tips:
+    - "Be specific about your part, not just the team's outcome."
+    - "Mention how you coordinated: reviews, stand-ups, shared design documents."
+    - "A moment where you helped a teammate or changed course from their feedback makes a strong example."
+
+- id: disagreement
+  prompt: "Tell me about a time you disagreed with a teammate or manager. What happened?"
+  looking: "That you can disagree respectfully, argue from evidence, listen, and commit to a decision even when it did not go your way."
+  tips:
+    - "Choose a real technical disagreement, not a personal conflict."
+    - "Show how you made the case: data, a prototype, a trade-off table."
+    - "Either outcome works: you persuaded them, or you were persuaded and committed fully."
+
+- id: failure
+  prompt: "Tell me about a time you made a mistake or failed."
+  looking: "Honesty, accountability, and learning: owning the mistake, fixing the damage, and changing how you work so it does not recur."
+  tips:
+    - "Choose a real mistake with real consequences, not a disguised strength."
+    - "Spend little time on the failure and more on the recovery and the lesson."
+    - "Show the lasting change: a checklist, a test, a review step you added."
+
+- id: learn-quickly
+  prompt: "Describe a time you had to learn a new technology quickly."
+  looking: "How you learn: finding good sources, building something small to test understanding, asking for help, and becoming productive fast."
+  tips:
+    - "Describe your method: official docs, a small prototype, reading existing code, asking an expert."
+    - "Give a timeline: what you could do after a day, a week."
+    - "This course is a fair example: C++ concepts learned by solving tested exercises."
+
+- id: explain-to-non-technical
+  prompt: "Explain a complex technical concept to someone non-technical."
+  looking: "Communication: choosing the level of detail, using analogies, checking understanding, and avoiding jargon."
+  tips:
+    - "Prepare one concept you know well (caching, encryption, version control) with an everyday analogy."
+    - "Start with why it matters to them, then how it works."
+    - "Check understanding as you go instead of delivering a monologue."
+
+- id: priorities
+  prompt: "How do you handle several tasks or deadlines at the same time?"
+  looking: "Prioritization and communication: judging urgency and impact, planning, and raising problems early rather than missing deadlines silently."
+  tips:
+    - "Name your method: ordering by impact and urgency, breaking work into small pieces, a written list."
+    - "Show that you communicate early when something will slip, and offer options."
+    - "Use a real example with concrete stakes."
+
+- id: stay-current
+  prompt: "How do you stay current with developments in computer science and C++?"
+  looking: "Genuine curiosity and a habit of learning, with specifics rather than \"I read blogs\"."
+  tips:
+    - "Name real sources: CppCon talks, cppreference, the standard's new features, a newsletter, a book you read."
+    - "Mention something you learned recently and tried out."
+    - "Personal projects or practice (like this course) are good evidence."
+
+- id: proud-of
+  prompt: "What project are you most proud of, and why?"
+  looking: "What you value in your work, depth in one area, and enthusiasm. Expect follow-up questions on technical details."
+  tips:
+    - "Pick something you can discuss in depth: design decisions, trade-offs, what you would change."
+    - "Explain why it matters to you (a hard problem solved, users helped, something learned)."
+    - "Be ready to draw its architecture or walk through a tricky part of the code."
+
+- id: feedback
+  prompt: "Tell me about a time you received critical feedback. How did you respond?"
+  looking: "Openness to feedback and growth: listening without defensiveness, acting on it, and following up."
+  tips:
+    - "Choose feedback that changed something you do (code reviews are a good source)."
+    - "Show what you did with it, and the result afterwards."
+    - "Mention thanking the person or following up with them."
+
+- id: questions-for-us
+  prompt: "Do you have any questions for us?"
+  looking: "Interest in the role and team, and judgement about what matters. \"No\" signals low interest."
+  tips:
+    - "Prepare three or four: what a typical week looks like, how code is reviewed and tested, what success looks like after six months."
+    - "Ask about the team's current biggest technical challenge."
+    - "Avoid questions answered on the company's website."

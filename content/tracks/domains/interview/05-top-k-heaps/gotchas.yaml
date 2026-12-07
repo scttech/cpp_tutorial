@@ -1,0 +1,37 @@
+min-heap-for-the-largest:
+  title: "The k largest go in a min-heap"
+  text: "It feels backwards: to keep the largest numbers you need quick access to the smallest of them, because that is the one a newcomer must beat, and the one to throw out. A max-heap of size k would show you the largest, which tells you nothing about whether the newcomer belongs."
+priority-queue-is-a-max-heap:
+  title: "`std::priority_queue` is a max-heap by default"
+  text: "`top()` is the largest element, because the default comparator is `std::less`. For a min-heap pass `std::greater<T>` as the third template argument (and the container as the second). The comparator answers \"should `a` be further from the top than `b`?\", so the element it ranks highest ends up on top."
+  demo:
+    bad:
+      code: |
+        #include <iostream>
+        #include <queue>
+
+        int main() {
+            std::priority_queue<int> heap;
+            for (int x : {5, 1, 8, 3}) heap.push(x);
+            std::cout << "smallest: " << heap.top() << "\n";
+        }
+      out: "smallest: 8\n"
+    fix:
+      code: |
+        #include <functional>
+        #include <iostream>
+        #include <queue>
+        #include <vector>
+
+        int main() {
+            std::priority_queue<int, std::vector<int>, std::greater<int>> heap;
+            for (int x : {5, 1, 8, 3}) heap.push(x);
+            std::cout << "smallest: " << heap.top() << "\n";
+        }
+      out: "smallest: 1\n"
+tie-break-in-the-comparator:
+  title: "Put the tie-break in the comparator"
+  text: "Heaps are not stable: equal elements come out in no particular order. If the answer for equal counts must be alphabetical, the comparator itself has to compare the words when the counts are equal. Sorting the result afterwards is too late: the heap may already have dropped the wrong one of two tied words."
+median-of-even-count:
+  title: "The median of an even count is the mean of the two middles"
+  text: "With values 1, 2, 3, 4 the median is 2.5, not 2 or 3. Add the two middle values in `long long` (or `double`): two values near `INT_MAX` overflow an `int` sum. And with integer division, `(2 + 3) / 2` is 2: divide by `2.0`."

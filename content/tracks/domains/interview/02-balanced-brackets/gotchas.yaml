@@ -1,0 +1,12 @@
+counting-is-not-enough:
+  title: "Matching counts do not mean matching brackets"
+  text: "`([)]` has one of each kind, so per-kind counters all end at zero, but the `)` closes a `[`. Nesting is about order, and order needs a stack: the closer must match the most recently opened bracket."
+empty-stack-on-a-closer:
+  title: "Check the stack is not empty before looking at its top"
+  text: "A string can start with a closer: `)(`. Calling `back()` or `pop_back()` on an empty `std::vector` is undefined behaviour, not an exception. Test `empty()` first: a closer with nothing open is an error at that position."
+leftovers-are-errors:
+  title: "Openers left on the stack at the end are errors too"
+  text: "`((` never hits a mismatched closer, so a loop that only checks closers says it is fine. After the loop the stack must be empty; when it is not, the earliest unclosed opener (the bottom of the stack) is the one to report."
+deep-nesting-and-recursion:
+  title: "Recursion depth is the input's nesting depth"
+  text: "A recursive descent checker makes one call per nesting level. A million `(` in a row means a million stack frames, far beyond the few megabytes of a thread's stack: the program crashes. An explicit `std::vector` stack lives on the heap and grows as needed."

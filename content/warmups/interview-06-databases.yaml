@@ -1,0 +1,218 @@
+# Interview prep: databases and SQL. Asked on the Interview page, and (unless turned off in Settings) in the daily warm-up.
+- id: iv-db-primary-foreign
+  topic: "Databases and SQL"
+  question: "Primary key versus foreign key:"
+  choices: ["They are the same", "A primary key uniquely identifies each row (unique, not null); a foreign key refers to a primary key in another table, and the referenced row must exist", "A foreign key must be a string", "A table can have many primary keys"]
+  answer: 1
+  explain: "`orders.customer_id` referencing `customers.id` is a foreign key: you cannot insert an order for a customer that does not exist, nor (by default) delete a customer who still has orders."
+  worked: |
+    1. `customers(id PRIMARY KEY, name)`: each id appears once and is never null.
+    2. `orders(id PRIMARY KEY, customer_id REFERENCES customers(id), total)`.
+    3. Inserting an order with `customer_id = 999` fails if no customer 999 exists.
+    4. A unique key also forbids duplicates but may allow nulls, and a table may have several.
+
+- id: iv-db-inner-left-join
+  topic: "Databases and SQL"
+  question: "`customers LEFT JOIN orders ON orders.customer_id = customers.id`: which customers appear?"
+  choices: ["Every customer; those without orders appear once with NULLs in the order columns", "Only customers with at least one order", "Only customers without orders", "Every order, even ones with no customer"]
+  answer: 0
+  explain: "An INNER JOIN keeps only matching pairs. A LEFT JOIN keeps every row of the left table, filling the right side with NULLs when nothing matches. Adding `WHERE orders.id IS NULL` finds customers who never ordered."
+  worked: |
+    1. Customers: Ann (2 orders), Bob (0 orders).
+    2. INNER JOIN: two rows, both Ann.
+    3. LEFT JOIN: Ann, Ann, and Bob with NULL order columns.
+    4. `... WHERE orders.id IS NULL` → just Bob: "customers without orders".
+
+- id: iv-db-group-by-having
+  topic: "Databases and SQL"
+  question: "To list customers with more than 5 orders, where does the condition `COUNT(*) > 5` go?"
+  choices: ["In WHERE", "In ORDER BY", "In SELECT", "In HAVING, after GROUP BY customer_id"]
+  answer: 3
+  explain: "WHERE filters rows before grouping, so it cannot see aggregates. HAVING filters groups after aggregation. `SELECT customer_id, COUNT(*) FROM orders GROUP BY customer_id HAVING COUNT(*) > 5;`"
+  worked: |
+    1. `FROM orders`: all rows.
+    2. `WHERE` (optional): drop rows, such as `status = 'paid'`.
+    3. `GROUP BY customer_id`: one group per customer; `COUNT(*)` counts each group's rows.
+    4. `HAVING COUNT(*) > 5`: keep only the big groups.
+
+- id: iv-db-index
+  topic: "Databases and SQL"
+  question: "What does adding an index on `users.email` do?"
+  choices: ["Sorts the table on disk permanently and makes inserts faster", "Encrypts the column", "Builds a separate structure (usually a B-tree) mapping emails to rows, so lookups by email take O(log n) instead of a full scan; writes get slightly slower and it uses space", "Makes the column unique"]
+  answer: 2
+  explain: "Without an index, `WHERE email = ?` reads every row. An index is a sorted tree of keys pointing at rows. Every insert, update and delete must also update the index, so index what you query, not everything."
+  worked: |
+    1. No index: `SELECT ... WHERE email = 'a@b.c'` scans all 10 million rows.
+    2. `CREATE INDEX idx_email ON users(email);` builds a B-tree on email.
+    3. The lookup walks the tree: ~3–4 page reads.
+    4. Cost: extra disk space and slower writes. Use `EXPLAIN` to see whether a query uses the index.
+  lesson: core.heroes.mini-database
+
+- id: iv-db-index-hurts
+  topic: "Databases and SQL"
+  question: "When does an index NOT help a query?"
+  choices: ["When the query filters on the indexed column with `=`", "When the query applies a function to the column (`WHERE LOWER(email) = ...`) or the condition matches a large share of the rows", "When the table is large", "When the index is a B-tree"]
+  answer: 1
+  explain: "An index on `email` is ordered by raw `email`, so `LOWER(email)` cannot use it (unless there is an expression index). If a condition selects most rows, a sequential scan is cheaper than jumping through the index row by row."
+  worked: |
+    1. `WHERE email = ?`: uses the index.
+    2. `WHERE LOWER(email) = ?`: the index is not ordered by `LOWER(email)`, so it is a full scan.
+    3. `WHERE active = true` matching 95% of rows: the planner scans instead.
+    4. A leading wildcard, `LIKE '%gmail.com'`, cannot use an ordinary B-tree index either.
+
+- id: iv-db-acid
+  topic: "Databases and SQL"
+  question: "In ACID, what does Atomicity guarantee?"
+  choices: ["A transaction happens completely or not at all: if any part fails, everything it did is rolled back", "Data is stored in atoms", "Transactions run in parallel", "The database never crashes"]
+  answer: 0
+  explain: "Atomicity: all or nothing. Consistency: constraints hold before and after. Isolation: concurrent transactions do not see each other's partial work. Durability: once committed, it survives a crash."
+  worked: |
+    1. Transfer £100: subtract from account A, add to account B.
+    2. The server crashes between the two updates.
+    3. Without atomicity £100 vanishes. With it, recovery rolls back the subtraction.
+    4. The others: **C**onsistency, **I**solation, **D**urability (write-ahead log flushed before COMMIT returns).
+
+- id: iv-db-normalization
+  topic: "Databases and SQL"
+  question: "Why normalize a database schema?"
+  choices: ["To make every query faster", "To encrypt the data", "To reduce the number of tables", "To remove redundancy, so each fact is stored once and updates cannot leave contradictory copies"]
+  answer: 3
+  explain: "If a customer's address is copied into every order, changing it means updating many rows, and missing one leaves the data inconsistent. Normal forms (1NF, 2NF, 3NF) split tables so each non-key fact depends on the key, the whole key, and nothing but the key."
+  worked: |
+    1. `orders(id, customer_name, customer_address, item, price)`: the address repeats in every order.
+    2. Change of address: update every one of the customer's orders, or the copies disagree (an update anomaly).
+    3. Normalize: `customers(id, name, address)` and `orders(id, customer_id, item, price)`.
+    4. Now the address lives in one row. Joins put it back together when needed.
+
+- id: iv-db-normal-forms
+  topic: "Databases and SQL"
+  question: "A table `enrolment(student_id, course_id, student_name)` with key (student_id, course_id) violates which normal form?"
+  choices: ["1NF, because it has two key columns", "3NF only", "2NF: `student_name` depends on only part of the key (student_id)", "None: it is fully normalized"]
+  answer: 2
+  explain: "1NF: atomic values, no repeating groups. 2NF: every non-key column depends on the whole key. 3NF: no non-key column depends on another non-key column. `student_name` depends on `student_id` alone, so it belongs in `students`."
+  worked: |
+    1. Key: (student_id, course_id).
+    2. `student_name` is determined by student_id alone: a partial dependency.
+    3. That breaks 2NF, and the name repeats for every course the student takes.
+    4. Fix: `students(student_id, student_name)` and `enrolment(student_id, course_id)`.
+
+- id: iv-db-denormalization
+  topic: "Databases and SQL"
+  question: "Why would a team deliberately denormalize?"
+  choices: ["To fix update anomalies", "To make read-heavy queries faster by storing precomputed or duplicated data and avoiding expensive joins, accepting the cost of keeping copies in sync", "Because normalization is deprecated", "To save disk space"]
+  answer: 1
+  explain: "Reporting tables, caches and counters (`post.comment_count`) duplicate data on purpose. It is a performance trade-off: reads get cheaper, writes get more complex and risk inconsistency."
+  worked: |
+    1. Showing a post's comment count with `COUNT(*)` over millions of comments on every page view is slow.
+    2. Store `comment_count` on the post and update it when comments are added or removed.
+    3. Reads become a single-row lookup.
+    4. The price: every write path must keep the counter right, often in the same transaction.
+
+- id: iv-db-isolation
+  topic: "Databases and SQL"
+  question: "Which anomaly does the READ COMMITTED isolation level still allow?"
+  choices: ["Non-repeatable reads: reading the same row twice in one transaction can give different values, because another transaction committed a change in between", "Dirty reads (seeing another transaction's uncommitted data)", "Lost committed data after a crash", "None"]
+  answer: 0
+  explain: "Levels, weakest to strongest: READ UNCOMMITTED (dirty reads), READ COMMITTED (no dirty reads), REPEATABLE READ (rows you read stay the same), SERIALIZABLE (as if transactions ran one at a time). Stronger levels cost concurrency."
+  worked: |
+    1. T1 reads the balance: 100.
+    2. T2 updates it to 50 and commits.
+    3. T1 reads again: under READ COMMITTED it sees 50: a non-repeatable read.
+    4. REPEATABLE READ would show 100 both times; SERIALIZABLE also prevents phantom rows appearing in range queries.
+
+- id: iv-db-sql-vs-nosql
+  topic: "Databases and SQL"
+  question: "When might a NoSQL document store be a better fit than a relational database?"
+  choices: ["When you need complex joins and strict transactions across many tables", "When the data is small", "Never", "When data is naturally nested documents read and written as a whole, the schema changes often, and you need easy horizontal scaling more than joins"]
+  answer: 3
+  explain: "Relational databases shine at relationships, ad-hoc queries, and transactions. Document stores (MongoDB), key-value stores (Redis, DynamoDB) and wide-column stores trade some of that for flexible schemas, simple access patterns and scale-out."
+  worked: |
+    1. Product catalogue where each product has different attributes, always fetched by id: a document per product fits well.
+    2. Banking ledger with transfers between accounts: needs multi-row transactions and constraints: relational.
+    3. Ask: what are the access patterns, how much consistency is needed, how will it scale?
+    4. Many systems use both.
+
+- id: iv-db-transaction
+  topic: "Databases and SQL"
+  question: "What is a database transaction?"
+  choices: ["A payment record", "A single SELECT", "A group of operations executed as one unit: committed together or rolled back together", "A backup"]
+  answer: 2
+  explain: "`BEGIN; ...; COMMIT;` makes the statements in between take effect together. `ROLLBACK` (or an error) undoes them. Together with isolation, it lets concurrent users work without seeing half-done changes."
+  worked: |
+    1. `BEGIN;`
+    2. `UPDATE accounts SET balance = balance - 100 WHERE id = 1;`
+    3. `UPDATE accounts SET balance = balance + 100 WHERE id = 2;`
+    4. `COMMIT;` both become visible at once. On any error: `ROLLBACK;` neither happened.
+
+- id: iv-db-sql-injection
+  topic: "Databases and SQL"
+  question: "How do you prevent SQL injection?"
+  choices: ["Escape quotes by hand", "Use parameterized queries (prepared statements), so user input is always passed as data, never spliced into the SQL text", "Use a longer password", "Only allow POST requests"]
+  answer: 1
+  explain: "`\"SELECT * FROM users WHERE name = '\" + name + \"'\"` lets a name like `' OR '1'='1` change the query. With `WHERE name = ?` and the value bound separately, the database never parses the input as SQL."
+  worked: |
+    1. Built by concatenation: `... WHERE name = '` + input + `'`.
+    2. Input `x' OR '1'='1` makes the query match every row.
+    3. Prepared statement: `WHERE name = ?`, then bind `input` as a parameter.
+    4. The SQL is compiled before the value is seen; the value can never become code.
+
+- id: iv-db-n-plus-one
+  topic: "Databases and SQL"
+  question: "Code loads 100 posts, then runs one query per post to load its author. What is this problem called, and the fix?"
+  choices: ["The N+1 query problem; fetch all the authors in one query (a JOIN or `WHERE id IN (...)`)", "A deadlock; add a lock", "Normalization; denormalize", "A cache miss; add RAM"]
+  answer: 0
+  explain: "101 round trips to the database instead of 2. Each round trip costs latency, so this dominates page time. ORMs make it easy to write by accident; use eager loading or a join."
+  worked: |
+    1. `SELECT * FROM posts LIMIT 100;` (1 query).
+    2. For each post: `SELECT * FROM users WHERE id = ?` (100 queries).
+    3. At 1 ms per round trip that is 100 ms of pure waiting.
+    4. Fix: `SELECT * FROM users WHERE id IN (...)` once, or a single JOIN: 1–2 queries.
+
+- id: iv-db-btree
+  topic: "Databases and SQL"
+  question: "Why do databases use B-trees rather than binary search trees for indexes on disk?"
+  choices: ["B-trees are easier to code", "Binary trees cannot store strings", "B-trees use no memory", "Each B-tree node holds hundreds of keys in one disk page, so the tree is only 3–4 levels deep: few slow page reads per lookup"]
+  answer: 3
+  explain: "Disk (and even RAM) is read in blocks. A binary tree of a billion keys is ~30 levels: 30 page reads. A B-tree with fan-out 500 needs ~4. B+-trees also link their leaves, making range scans sequential."
+  worked: |
+    1. 1,000,000,000 keys.
+    2. Binary tree: log₂ 10⁹ ≈ 30 levels → ~30 random reads.
+    3. B-tree with 500 keys per node: log₅₀₀ 10⁹ ≈ 3.3 → ~4 reads (and the top levels stay cached).
+    4. Leaves linked in order make `WHERE x BETWEEN a AND b` a sequential walk.
+
+- id: iv-db-cap
+  topic: "Databases and SQL"
+  question: "The CAP theorem says that during a network partition a distributed database must choose between which two?"
+  choices: ["Speed and cost", "Compression and encryption", "Consistency (every read sees the latest write) and availability (every request gets a response)", "SQL and NoSQL"]
+  answer: 2
+  explain: "When nodes cannot talk, a system either refuses some requests to stay consistent (CP) or answers with possibly stale data to stay available (AP). Without a partition you can have both; PACELC adds the latency/consistency trade-off in normal operation."
+  worked: |
+    1. Two replicas lose contact with each other.
+    2. A client writes to replica 1; another client reads from replica 2.
+    3. CP choice: replica 2 refuses (or waits), so no stale read.
+    4. AP choice: replica 2 answers with old data and reconciles later (eventual consistency).
+
+- id: iv-db-replication-sharding
+  topic: "Databases and SQL"
+  question: "Replication versus sharding:"
+  choices: ["They are the same", "Replication copies the same data to several servers (read scaling, fault tolerance); sharding splits the data across servers by key (write and storage scaling)", "Sharding makes backups", "Replication deletes old data"]
+  answer: 1
+  explain: "Replicas each hold everything; reads can go to any, and one can take over if the primary fails. Shards each hold a slice (say users A–M and N–Z); queries that span shards get harder. Large systems do both."
+  worked: |
+    1. Replication: primary + 2 replicas, each with all rows. Reads spread over 3 machines; writes still go to the primary.
+    2. Sharding: users partitioned by hash(user_id) across 4 machines. Each stores and writes a quarter.
+    3. A query for one user hits one shard; a query over all users hits all four.
+    4. Combine them: each shard replicated for availability.
+  lesson: domain.systems.consistent-hashing
+
+- id: iv-db-optimistic-locking
+  topic: "Databases and SQL"
+  question: "How does optimistic concurrency control prevent two users overwriting each other's edits?"
+  choices: ["Each row has a version; an update succeeds only `WHERE version = <the version read>` and increments it. If someone else updated first, zero rows change and the app retries or reports a conflict", "It locks the row while the user reads it", "It keeps the most recent update", "It disables concurrent users"]
+  answer: 0
+  explain: "Pessimistic locking holds locks for the duration (blocking others). Optimistic assumes conflicts are rare and detects them at write time, so readers never block. Good for web forms where a user may take minutes."
+  worked: |
+    1. Alice and Bob both read the document at version 7.
+    2. Alice saves: `UPDATE doc SET body = ?, version = 8 WHERE id = 1 AND version = 7` → 1 row updated.
+    3. Bob saves the same way with `version = 7` → 0 rows: someone changed it.
+    4. Bob's app reloads, shows the conflict, and lets him merge.

@@ -1,0 +1,89 @@
+[
+  {
+    "name": "walls-passable",
+    "why": "walls are not checked: paths go through them",
+    "edits": [
+      {
+        "file": "grid.hpp",
+        "old": "nc >= cols || g[nr][nc] == '#') continue;",
+        "new": "nc >= cols) continue;"
+      }
+    ]
+  },
+  {
+    "name": "diagonal-moves",
+    "why": "diagonal neighbours are counted as moves",
+    "edits": [
+      {
+        "file": "grid.hpp",
+        "old": "constexpr int dr[4] = {-1, 1, 0, 0};\nconstexpr int dc[4] = {0, 0, -1, 1};\n",
+        "new": "constexpr int dr[8] = {-1, 1, 0, 0, -1, -1, 1, 1};\nconstexpr int dc[8] = {0, 0, -1, 1, -1, 1, -1, 1};\n"
+      },
+      {
+        "file": "grid.hpp",
+        "old": "        for (int d = 0; d < 4; ++d) {\n            const int nr = r + dr[d];",
+        "new": "        for (int d = 0; d < 8; ++d) {\n            const int nr = r + dr[d];"
+      }
+    ]
+  },
+  {
+    "name": "missing-end-is-zero",
+    "why": "a grid without S or E gives 0 instead of -1",
+    "edits": [
+      {
+        "file": "grid.hpp",
+        "old": "    if (starts.empty() || ends.empty()) return -1;\n",
+        "new": "    if (starts.empty() || ends.empty()) return 0;\n"
+      }
+    ]
+  },
+  {
+    "name": "recursive-flood-fill",
+    "why": "islands are filled with recursion as deep as the island is big",
+    "edits": [
+      {
+        "file": "grid.hpp",
+        "old": "// How many groups of '#' cells are connected up/down/left/right. Flood fill with a queue: no recursion.\ninline int count_islands(const Grid& g) {\n",
+        "new": "inline void fill(const Grid& g, std::vector<char>& seen, int r, int c, int rows, int cols) {\n    if (r < 0 || r >= rows || c < 0 || c >= cols || g[r][c] != '#' || seen[static_cast<std::size_t>(r * cols + c)]) return;\n    seen[static_cast<std::size_t>(r * cols + c)] = 1;\n    fill(g, seen, r - 1, c, rows, cols);\n    fill(g, seen, r + 1, c, rows, cols);\n    fill(g, seen, r, c - 1, rows, cols);\n    fill(g, seen, r, c + 1, rows, cols);\n}\n\ninline int count_islands(const Grid& g) {\n"
+      },
+      {
+        "file": "grid.hpp",
+        "old": "            ++islands;\n            seen[static_cast<std::size_t>(r0 * cols + c0)] = 1;\n            q.push({r0, c0});\n",
+        "new": "            ++islands;\n            fill(g, seen, r0, c0, rows, cols);\n"
+      }
+    ]
+  },
+  {
+    "name": "island-counted-per-cell",
+    "why": "the flood fill does not mark the rest of the island, so every land cell counts",
+    "edits": [
+      {
+        "file": "grid.hpp",
+        "old": "                    if (s) continue;\n                    s = 1;\n                    q.push({nr, nc});\n",
+        "new": "                    if (s) continue;\n"
+      }
+    ]
+  },
+  {
+    "name": "one-bfs-per-target",
+    "why": "a separate BFS from every target, keeping the minimum: targets x cells",
+    "edits": [
+      {
+        "file": "grid.hpp",
+        "old": "    const std::vector<int> dist = detail::bfs(g, detail::cells_holding(g, target));\n",
+        "new": "    std::vector<int> dist(static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols), -1);\n    for (const auto& t : detail::cells_holding(g, target)) {\n        const std::vector<int> one = detail::bfs(g, {t});\n        for (std::size_t i = 0; i < dist.size(); ++i)\n            if (one[i] != -1 && (dist[i] == -1 || one[i] < dist[i])) dist[i] = one[i];\n    }\n"
+      }
+    ]
+  },
+  {
+    "name": "only-first-target",
+    "why": "only the first target is used as a source",
+    "edits": [
+      {
+        "file": "grid.hpp",
+        "old": "    const std::vector<int> dist = detail::bfs(g, detail::cells_holding(g, target));\n",
+        "new": "    const auto all = detail::cells_holding(g, target);\n    const std::vector<int> dist = all.empty() ? detail::bfs(g, {}) : detail::bfs(g, {all.front()});\n"
+      }
+    ]
+  }
+]

@@ -24,6 +24,8 @@ export interface Card {
   explain: string;
   /** Bank cards: a step-by-step worked solution (Markdown), shown under the explanation. */
   worked?: string;
+  /** Bank cards from an interview deck (content/warmups/interview-*.yaml): left out of the daily warm-up when the learner turns that off. */
+  interview?: boolean;
   /** Bank cards: a lesson that teaches the topic ("Learn more"). Unlike lessonId it does not gate the card. */
   learnMore?: string;
   /** Demo cards: the lesson that must be complete before the card is asked, and the gotcha it comes from. */
@@ -200,7 +202,7 @@ export function parseBank(text: string): BankQuestion[] {
   return doc.filter((q) => checkQuestion(q).length === 0) as BankQuestion[];
 }
 
-export function buildBankCards(questions: BankQuestion[]): Card[] {
+export function buildBankCards(questions: BankQuestion[], interview = false): Card[] {
   return questions.map((q) => {
     const order = q.ordered ? q.choices.map((_, i) => i) : shuffled(q.choices.map((_, i) => i), hashString(q.id));
     const choices = order.map((i) => q.choices[i] as string);
@@ -215,6 +217,7 @@ export function buildBankCards(questions: BankQuestion[]): Card[] {
       explain: q.explain,
       ...(q.worked ? { worked: q.worked } : {}),
       ...(q.lesson ? { learnMore: q.lesson } : {}),
+      ...(interview ? { interview: true } : {}),
     };
   });
 }

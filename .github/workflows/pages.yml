@@ -69,6 +69,11 @@ jobs:
         run: node warmups-check.mjs
         working-directory: tools/validate-content
 
+      # Interview prep (content/interview): the open questions and the behavioural prompts.
+      - name: Interview prep content
+        run: node interview-check.mjs
+        working-directory: tools/validate-content
+
   deploy:
     needs: verify
     if: github.event_name != 'pull_request'

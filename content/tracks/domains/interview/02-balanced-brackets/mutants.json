@@ -1,0 +1,54 @@
+[
+  {
+    "name": "no-kind-check",
+    "why": "any closer pops any opener: ( ] is accepted",
+    "edits": [{ "file": "brackets.hpp", "old": "            if (open.empty() || s[open.back()] != want) return i;\n", "new": "            if (open.empty()) return i;\n" }]
+  },
+  {
+    "name": "closer-with-nothing-open-ignored",
+    "why": "a closer with nothing open is skipped instead of reported",
+    "edits": [
+      {
+        "file": "brackets.hpp",
+        "old": "            if (open.empty() || s[open.back()] != want) return i;\n            open.pop_back();\n",
+        "new": "            if (open.empty()) continue;\n            if (s[open.back()] != want) return i;\n            open.pop_back();\n"
+      }
+    ]
+  },
+  {
+    "name": "leftovers-ignored",
+    "why": "openers still open at the end are not reported",
+    "edits": [{ "file": "brackets.hpp", "old": "    if (!open.empty()) return open.front();\n", "new": "" }]
+  },
+  {
+    "name": "reports-innermost-leftover",
+    "why": "the innermost unclosed opener is reported instead of the earliest",
+    "edits": [{ "file": "brackets.hpp", "old": "return open.front();", "new": "return open.back();" }]
+  },
+  {
+    "name": "depth-of-unbalanced",
+    "why": "max_depth does not return -1 for an unbalanced string",
+    "edits": [{ "file": "brackets.hpp", "old": "    if (!balanced(s)) return -1;\n    int depth = 0;\n", "new": "    int depth = 0;\n" }]
+  },
+  {
+    "name": "depth-never-decreases",
+    "why": "closers do not reduce the depth, so it counts every opener",
+    "edits": [{ "file": "brackets.hpp", "old": "        } else if (opener_for(c) != 0) {\n            --depth;\n        }\n", "new": "        }\n" }]
+  },
+  {
+    "name": "depth-rechecks-balance",
+    "why": "max_depth re-checks the whole string for every character: O(n^2)",
+    "edits": [
+      {
+        "file": "brackets.hpp",
+        "old": "    for (const char c : s) {\n        if (is_opener(c)) {\n            ++depth;",
+        "new": "    for (const char c : s) {\n        if (!balanced(s)) return -1;\n        if (is_opener(c)) {\n            ++depth;"
+      }
+    ]
+  },
+  {
+    "name": "curly-closes-anything",
+    "why": "} is treated as closing any opener",
+    "edits": [{ "file": "brackets.hpp", "old": "        case '}': return '{';\n", "new": "        case '}': return '(';\n" }]
+  }
+]

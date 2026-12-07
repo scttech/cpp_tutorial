@@ -1,0 +1,67 @@
+[
+  {
+    "name": "reverse-loses-the-rest",
+    "why": "cur->next is overwritten before it is saved",
+    "edits": [
+      {
+        "file": "list.hpp",
+        "old": "        Node* next = cur->next;  // save the rest before relinking\n        cur->next = prev;\n",
+        "new": "        cur->next = prev;\n        Node* next = cur->next;\n"
+      }
+    ]
+  },
+  {
+    "name": "reverse-returns-cur",
+    "why": "returns the old head instead of the new one",
+    "edits": [{ "file": "list.hpp", "old": "        cur = next;\n    }\n    return prev;\n", "new": "        cur = next;\n    }\n    return head;\n" }]
+  },
+  {
+    "name": "reverse-recursive",
+    "why": "recursive reversal: one stack frame per node",
+    "edits": [
+      {
+        "file": "list.hpp",
+        "old": "    Node* prev = nullptr;\n    Node* cur = head;\n    while (cur != nullptr) {\n        Node* next = cur->next;  // save the rest before relinking\n        cur->next = prev;\n        prev = cur;\n        cur = next;\n    }\n    return prev;\n",
+        "new": "    if (head == nullptr || head->next == nullptr) return head;\n    Node* rest = reverse(head->next);\n    head->next->next = head;\n    head->next = nullptr;\n    return rest;\n"
+      }
+    ]
+  },
+  {
+    "name": "middle-first-of-two",
+    "why": "for an even length the first middle node is returned",
+    "edits": [{ "file": "list.hpp", "old": "    const Node* fast = head;\n    while (fast != nullptr && fast->next != nullptr) {\n        slow = slow->next;\n        fast = fast->next->next;\n    }\n    return slow;\n", "new": "    const Node* fast = head;\n    while (fast != nullptr && fast->next != nullptr && fast->next->next != nullptr) {\n        slow = slow->next;\n        fast = fast->next->next;\n    }\n    return slow;\n" }]
+  },
+  {
+    "name": "cycle-start-returns-meeting",
+    "why": "the meeting point is returned as the start of the cycle",
+    "edits": [{ "file": "list.hpp", "old": "    const Node* a = head;\n    while (a != meet) {\n        a = a->next;\n        meet = meet->next;\n    }\n    return a;\n", "new": "    return meet;\n" }]
+  },
+  {
+    "name": "cycle-start-steps-twice",
+    "why": "the second phase moves the pointer from the meeting point two steps at a time",
+    "edits": [{ "file": "list.hpp", "old": "        meet = meet->next;\n", "new": "        meet = meet->next->next;\n" }]
+  },
+  {
+    "name": "has-cycle-visited-set",
+    "why": "a set of visited nodes: O(n) memory",
+    "edits": [
+      { "file": "list.hpp", "old": "#include \"node.hpp\"\n", "new": "#include \"node.hpp\"\n#include <unordered_set>\n" },
+      {
+        "file": "list.hpp",
+        "old": "inline bool has_cycle(const Node* head) { return meeting_point(head) != nullptr; }\n",
+        "new": "inline bool has_cycle(const Node* head) {\n    std::unordered_set<const Node*> seen;\n    for (const Node* n = head; n != nullptr; n = n->next)\n        if (!seen.insert(n).second) return true;\n    return false;\n}\n"
+      }
+    ]
+  },
+  {
+    "name": "meeting-checked-before-moving",
+    "why": "slow == fast is checked before the first move, so every list looks like a cycle",
+    "edits": [
+      {
+        "file": "list.hpp",
+        "old": "        slow = slow->next;\n        fast = fast->next->next;\n        if (slow == fast) return slow;\n",
+        "new": "        if (slow == fast) return slow;\n        slow = slow->next;\n        fast = fast->next->next;\n"
+      }
+    ]
+  }
+]

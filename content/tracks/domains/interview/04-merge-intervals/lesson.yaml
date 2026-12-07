@@ -1,0 +1,15 @@
+id: domain.interview.merge-intervals
+title: "Merge Intervals: sort first, then sweep"
+module: domain.interview
+type: challenge
+estimatedMinutes: 35
+concepts: [intervals, sorting, sweep, std-sort, comparators, in-place, edge-cases, insertion-into-sorted]
+prerequisites: []
+files:
+  editable: [intervals.hpp]
+  readonly: [main.cpp]
+flags: ["-std=c++20", "-Wall", "-Wextra"]
+limits: { wallMs: 10000, memoryMb: 256 }
+requires: []
+tiers: { works: true, robust: true, fast: true, clean: false }
+gotchas: [touching-intervals-merge, extend-with-max-not-the-new-end, sort-by-start, insert-is-linear]

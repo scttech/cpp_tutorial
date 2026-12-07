@@ -1,0 +1,22 @@
+ladder:
+  - level: 1
+    text: "All three are one pass with a window [left, right] whose ends only move forward. max_window_sum: a running sum of the last k elements. longest_unique: remember the last position of every byte. shortest_at_least: grow the window on the right, and shrink it from the left while its sum is still big enough."
+  - level: 2
+    text: "max_window_sum: if k == 0 or k > size return nullopt. sum = the first k elements (long long); best = sum; for i from k to size-1: sum += v[i] - v[i - k]; best = max(best, sum). longest_unique: int last[256] filled with -1; left = 0; for each right: unsigned char c = s[right]; if (last[c] >= left) left = last[c] + 1; last[c] = right; best = max(best, right - left + 1)."
+  - level: 3
+    text: "shortest_at_least: left = 0, sum = 0, best = 0 (meaning none). For each right: sum += v[right]; while (sum >= target) { length = right - left + 1; if best == 0 or length < best, best = length; sum -= v[left]; ++left; }. Use WHILE, not if: adding one big element can make several elements on the left unnecessary at once."
+  - level: 4
+    text: |
+      inline std::size_t longest_unique(std::string_view s) {
+          long long last[256];
+          std::fill(std::begin(last), std::end(last), -1LL);
+          long long left = 0;
+          std::size_t best = 0;
+          for (long long right = 0; right < static_cast<long long>(s.size()); ++right) {
+              const unsigned char c = static_cast<unsigned char>(s[right]);
+              if (last[c] >= left) left = last[c] + 1;
+              last[c] = right;
+              best = std::max(best, static_cast<std::size_t>(right - left + 1));
+          }
+          return best;
+      }

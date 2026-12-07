@@ -3,7 +3,7 @@ import { badgeDefs, catalog } from "../badges/catalog";
 import { awardBadges, newlyEarned } from "../badges/engine";
 import type { BadgeDef } from "../badges/engine";
 import { idbDelete, idbGet, idbSet } from "./idb";
-import { emptyLesson, emptyProgress, normalize } from "./model";
+import { emptyLesson, emptyProgress, MAX_INTERVIEW_NOTE, normalize } from "./model";
 import type { LessonProgress, Progress } from "./model";
 import { cardById } from "../warmup/bank";
 import { unitOf } from "../warmup/weak";
@@ -12,9 +12,10 @@ import { makePlan } from "./plan";
 import { applyTime } from "./time";
 import { addFlag } from "./flags";
 import type { NewFlag } from "./flags";
-import { localDate } from "./streak";
+import { localDate, touchStreak } from "./streak";
+import type { Grade } from "../warmup/schedule";
 import type { ResolveOutcome } from "./resolves";
-import { applyReview } from "./reviews";
+import { applyGradedReview, applyReview } from "./reviews";
 import { applyRun } from "./recorder";
 import type { RunInput } from "./recorder";
 import { pushToast } from "./toasts";
@@ -150,6 +151,27 @@ export const revealHint = (id: string) => update(id, (p) => ({ ...p, hintsUsed: 
 export const recordAiHelp = (id: string, explains: boolean) => update(id, (p) => ({ ...p, aiHelpUsed: p.aiHelpUsed + 1, explainUsed: p.explainUsed || explains }));
 export const revealSolution = (id: string) => update(id, (p) => ({ ...p, solutionRevealed: true }));
 export const setWeakClear = (weakClear: number) => commit({ ...state, settings: { ...state.settings, weakClear } });
+export const setInterviewDaily = (interviewDaily: boolean) => commit({ ...state, settings: { ...state.settings, interviewDaily } });
+
+/** Save the notes for a behavioural prompt (an empty note is removed). */
+export function setInterviewNote(id: string, text: string): void {
+  const notes = { ...state.interview.notes };
+  if (text.trim() === "") delete notes[id];
+  else notes[id] = text.slice(0, MAX_INTERVIEW_NOTE);
+  commit({ ...state, interview: { ...state.interview, notes } });
+}
+
+/** Mark a behavioural prompt as practised today. */
+export function markPractised(id: string, now = new Date()): void {
+  const today = localDate(now);
+  commit({ ...state, interview: { ...state.interview, practised: { ...state.interview.practised, [id]: today } }, streak: touchStreak(state.streak, today) });
+}
+
+/** Record a self-graded answer to an open interview question (its review id, and the deck it belongs to). */
+export function recordOpenAnswer(reviewId: string, topic: string, grade: Grade, now = new Date()): void {
+  commit(applyGradedReview(state, reviewId, grade, now, `topic:${topic}`));
+}
+
 export const setPace = (pace: "full" | "fast") => commit({ ...state, settings: { ...state.settings, pace } });
 
 /** Record a finished run, award any newly earned badges, and announce them. */

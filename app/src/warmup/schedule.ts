@@ -31,6 +31,19 @@ export function answer(prev: Review | undefined, correct: boolean, today: string
   return { box, due: addDays(today, INTERVALS[box - 1] as number), seen, correct: total };
 }
 
+/** A self-graded answer (the "say it out loud" interview questions). */
+export type Grade = "right" | "partly" | "wrong";
+
+/**
+ * The review state after a self-graded answer. "right" and "wrong" work like answer(); "partly" keeps the card in its box
+ * (a new card stays in box 1) and asks it again after that box's interval, so it neither climbs nor starts over.
+ */
+export function answerGraded(prev: Review | undefined, grade: Grade, today: string): Review {
+  if (grade !== "partly") return answer(prev, grade === "right", today);
+  const box = prev?.box ?? 1;
+  return { box, due: addDays(today, INTERVALS[box - 1] as number), seen: (prev?.seen ?? 0) + 1, correct: prev?.correct ?? 0 };
+}
+
 export const isDue = (r: Review, today: string) => daysBetween(r.due, today) >= 0;
 
 /** How many days late a due card is (0 when due today, negative when not yet due). */

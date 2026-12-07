@@ -1,0 +1,325 @@
+# Interview prep: C++ and object-oriented programming. Asked on the Interview page, and (unless turned off in Settings) in the daily warm-up.
+- id: iv-cpp-overload-vs-override
+  topic: "C++ and OOP"
+  question: "What is the difference between overloading and overriding?"
+  choices: ["They are two names for the same thing", "Overloading: same name, different parameters, chosen at compile time. Overriding: a derived class replaces a virtual function, chosen at run time", "Overloading happens only in derived classes; overriding only in one class", "Overriding changes the return type; overloading changes the function's name"]
+  answer: 1
+  explain: "Overloads are different functions that share a name; the compiler picks one from the argument types. An override replaces a base class's virtual function, and the call is dispatched on the object's real type at run time."
+  worked: |
+    1. **Overloading**: `print(int)` and `print(const std::string&)` are two separate functions with one name. The compiler picks by the arguments' static types (*compile-time* polymorphism).
+    2. **Overriding**: `Base` declares `virtual void draw();`, `Derived` defines `void draw() override;` with the same signature.
+    3. Calling `draw()` through a `Base&` that refers to a `Derived` runs `Derived::draw`: chosen at *run time* from the object's dynamic type.
+    4. Mark overrides with `override`: the compiler then rejects a signature that silently fails to override.
+  lesson: core.inherit.virtual
+
+- id: iv-cpp-virtual-destructor
+  topic: "C++ and OOP"
+  question: "Why should a base class that is deleted through a base pointer have a virtual destructor?"
+  choices: ["Without it, `delete base_ptr` on a derived object is undefined behaviour: typically only the base part is destroyed", "So the derived class cannot be copied", "Virtual destructors are faster", "It is only needed when the class has data members"]
+  answer: 0
+  explain: "`delete p` with `Base* p` pointing at a `Derived` calls the destructor found through the static type. If it is not virtual, the derived destructor never runs (resources leak) and the behaviour is undefined."
+  worked: |
+    1. `Base* p = new Derived; delete p;` looks up the destructor through `Base`.
+    2. If `~Base()` is not virtual, the call is bound statically to `~Base`: `~Derived` is skipped.
+    3. The standard calls that undefined behaviour; in practice whatever `Derived` owned (memory, files) is never released.
+    4. Rule: a class meant to be used polymorphically gets `virtual ~Base() = default;`. (Or make the destructor protected and non-virtual if deleting through the base must not happen.)
+  lesson: core.inherit.virtual
+
+- id: iv-cpp-vtable
+  topic: "C++ and OOP"
+  question: "How do compilers usually implement virtual function calls?"
+  choices: ["A switch statement over every derived type", "The function is looked up by name in a hash table at run time", "Virtual calls are resolved by the linker", "Each object with virtual functions holds a pointer to its class's table of function pointers (vtable); a call loads the function from that table"]
+  answer: 3
+  explain: "A polymorphic object carries a hidden vptr pointing to its class's vtable. A virtual call reads the vptr, loads the function pointer from a fixed slot, and calls it: one or two extra loads and an indirect call, which also blocks inlining."
+  worked: |
+    1. For each class with virtual functions the compiler builds one **vtable**: an array of function pointers, one slot per virtual function.
+    2. Every object of such a class gets a hidden **vptr**, set by the constructor to point at its class's vtable.
+    3. `p->draw()` compiles to: load `p->vptr`, load the slot for `draw`, call through that pointer.
+    4. Cost: the extra loads, an indirect branch, and usually no inlining. That is why hot inner loops sometimes avoid virtual calls.
+  lesson: core.inherit.virtual
+
+- id: iv-cpp-abstract-class
+  topic: "C++ and OOP"
+  question: "What makes a C++ class abstract?"
+  choices: ["The keyword `abstract`", "Having only private members", "Having at least one pure virtual function (`= 0`)", "Having no constructor"]
+  answer: 2
+  explain: "A class with a pure virtual function (`virtual void f() = 0;`) cannot be instantiated; derived classes must override it to become concrete. C++ has no `abstract` or `interface` keyword: an interface is a class of pure virtual functions."
+  worked: |
+    1. `struct Shape { virtual double area() const = 0; virtual ~Shape() = default; };`
+    2. `= 0` makes `area` **pure virtual**: `Shape` provides no usable version.
+    3. `Shape s;` does not compile: an abstract class cannot be instantiated.
+    4. `struct Circle : Shape { double area() const override { ... } };` is concrete, and can be used through `Shape&`.
+  lesson: core.inherit.interfaces
+
+- id: iv-cpp-four-pillars
+  topic: "C++ and OOP"
+  question: "Which list names the four pillars of object-oriented programming?"
+  choices: ["Classes, objects, methods, fields", "Encapsulation, abstraction, inheritance, polymorphism", "Compilation, linking, loading, execution", "Recursion, iteration, selection, sequence"]
+  answer: 1
+  explain: "Encapsulation hides state behind an interface; abstraction exposes what something does, not how; inheritance reuses and extends a type; polymorphism lets one interface have many implementations."
+  worked: |
+    1. **Encapsulation**: keep data private and change it only through member functions that keep the object valid.
+    2. **Abstraction**: users depend on *what* a type does (its interface), not *how*.
+    3. **Inheritance**: a derived class is-a base class and extends it.
+    4. **Polymorphism**: code written against an interface works with any implementation (virtual functions at run time, templates at compile time).
+  lesson: core.classes.encapsulation
+
+- id: iv-cpp-struct-vs-class
+  topic: "C++ and OOP"
+  question: "In C++, what is the only language difference between `struct` and `class`?"
+  choices: ["The default access: `struct` members and bases are public by default, `class` ones private", "A struct cannot have member functions", "A struct cannot use inheritance", "A struct is always stored on the stack"]
+  answer: 0
+  explain: "Both can have constructors, member functions, inheritance and virtual functions. Only the default access differs. By convention `struct` is used for plain data with no invariants."
+  worked: |
+    1. `struct P { int x; };` makes `x` public; `class P { int x; };` makes it private.
+    2. `struct D : B {}` inherits publicly by default; `class D : B {}` privately.
+    3. Everything else (constructors, virtual functions, templates) works the same for both.
+    4. Convention: `struct` for passive aggregates, `class` when there is an invariant to protect.
+  lesson: core.data-and-memory.structs
+
+- id: iv-cpp-rule-of-five
+  topic: "C++ and OOP"
+  question: "What does the rule of five say?"
+  choices: ["A class may have at most five members", "Every class must define five constructors", "Inheritance hierarchies should be at most five levels deep", "If a class needs a custom destructor, copy constructor, copy assignment, move constructor or move assignment, it probably needs all five"]
+  answer: 3
+  explain: "Those five special members all deal with ownership of a resource. If you write one, the defaults of the others are probably wrong. The rule of zero is better still: let members like `std::vector` and `std::unique_ptr` own resources, and write none of them."
+  worked: |
+    1. A class that owns a raw resource (say, `new`ed memory) needs a destructor to release it.
+    2. Then the default copy would copy the pointer, so two objects free the same memory: you need a copy constructor and copy assignment.
+    3. For efficient transfers you also want a move constructor and move assignment.
+    4. **Rule of zero**: hold the resource in a member that already manages it, and the compiler-generated five are all correct.
+  lesson: core.ownership.rule-of-five
+
+- id: iv-cpp-move-semantics
+  topic: "C++ and OOP"
+  question: "What does moving an object (instead of copying it) do?"
+  choices: ["Copies it and then deletes the original immediately", "Moves it to a different address on the stack", "Transfers its resources (such as a heap buffer) to the new object, leaving the source valid but unspecified", "Makes both objects share the same data"]
+  answer: 2
+  explain: "A move constructor steals the source's internals, usually a few pointer copies instead of a deep copy. The moved-from object stays valid (it can be destroyed or assigned to) but its value is unspecified."
+  worked: |
+    1. Copying a `std::vector<int>` of a million elements allocates and copies a million ints.
+    2. Moving it copies three pointers (begin, end, capacity) and sets the source's to null: O(1).
+    3. Moves happen from temporaries automatically, or from named objects with `std::move(x)` (which is only a cast to an rvalue).
+    4. After the move, `x` is valid but unspecified: assign to it or let it die, but do not rely on its contents.
+  lesson: core.ownership.rule-of-five
+
+- id: iv-cpp-unique-vs-shared
+  topic: "C++ and OOP"
+  question: "When should you use `std::shared_ptr` instead of `std::unique_ptr`?"
+  choices: ["Always: it is safer", "When ownership is genuinely shared and no single owner outlives the others; otherwise `unique_ptr`", "When the object is large", "When the object is used by more than one function"]
+  answer: 1
+  explain: "`unique_ptr` is a zero-overhead single owner and should be the default. `shared_ptr` keeps an atomic reference count (and a control block) and frees the object when the last owner goes. Passing an object to a function that only uses it needs neither: pass a reference."
+  worked: |
+    1. Ask *who owns* the object, that is, who decides when it dies.
+    2. One owner: `std::unique_ptr` (move-only, as cheap as a raw pointer).
+    3. Several owners with independent lifetimes, and no way to name one: `std::shared_ptr` (reference counted, atomic increments).
+    4. A function that only *uses* the object takes `T&` or `T*`, not a smart pointer.
+  lesson: core.ownership.shared-ptr
+
+- id: iv-cpp-weak-ptr
+  topic: "C++ and OOP"
+  question: "What problem does `std::weak_ptr` solve?"
+  choices: ["Reference cycles: two objects holding `shared_ptr`s to each other are never freed; a `weak_ptr` observes without owning", "It makes `shared_ptr` thread-safe", "It is a faster `unique_ptr`", "It lets you delete an object twice safely"]
+  answer: 0
+  explain: "If A owns B and B owns A through `shared_ptr`, neither count reaches zero, so both leak. Making one link a `weak_ptr` breaks the cycle; `lock()` gives a `shared_ptr` if the object still exists."
+  worked: |
+    1. Parent holds `shared_ptr<Child>`; child holds `shared_ptr<Parent>`.
+    2. When the outside world drops the parent, its count is still 1 (the child holds it), and the child's is 1 (the parent holds it). Neither is freed.
+    3. Make the back-link `weak_ptr<Parent>`: it does not count as an owner.
+    4. To use it: `if (auto p = parent.lock()) { ... }` (an empty pointer if the parent is gone).
+  lesson: core.ownership.shared-ptr
+
+- id: iv-cpp-raii
+  topic: "C++ and OOP"
+  question: "What is RAII?"
+  choices: ["A rule that all members must be initialized in alphabetical order", "A random-access iterator interface", "A way to allocate everything on the heap", "Resource Acquisition Is Initialization: an object acquires a resource in its constructor and releases it in its destructor, so cleanup happens automatically"]
+  answer: 3
+  explain: "Tying a resource (memory, file, lock, socket) to an object's lifetime means it is released when the object goes out of scope, on every path, including early returns and exceptions."
+  worked: |
+    1. `std::lock_guard lock(m);` locks in its constructor and unlocks in its destructor.
+    2. Scope exit (normal return, `return` in the middle, an exception) always runs destructors of local objects.
+    3. So no path can forget to unlock, close or free.
+    4. Standard examples: `std::vector`, `std::unique_ptr`, `std::fstream`, `std::lock_guard`.
+  lesson: core.ownership.raii
+
+- id: iv-cpp-reference-vs-pointer
+  topic: "C++ and OOP"
+  question: "Which statement about references and pointers is true?"
+  choices: ["A reference can be reseated to refer to another object", "Pointers cannot be passed to functions", "A reference must be bound when created and cannot be null or reseated; a pointer can be null and can be changed to point elsewhere", "References use more memory than pointers"]
+  answer: 2
+  explain: "A reference is an alias for one object for its whole life. A pointer is a value holding an address: it can be null, reassigned, or do arithmetic. Use a reference when there is always an object; a pointer when \"none\" is a possible answer."
+  worked: |
+    1. `int& r = x;` must name an object at once; `r = y;` assigns y's value *to x*, it does not rebind r.
+    2. `int* p = nullptr;` is fine; `p = &y;` makes it point somewhere else.
+    3. A reference parameter documents "there is always an argument"; a pointer parameter allows "none" (null).
+    4. Both are usually the same machine address underneath.
+  lesson: core.data-and-memory.pointers
+
+- id: iv-cpp-const-member
+  topic: "C++ and OOP"
+  question: "What does `const` after a member function's parameter list mean, as in `int size() const;`?"
+  choices: ["The function returns a constant", "The function does not modify the object (it can be called on a const object)", "The function can only be called once", "The function is evaluated at compile time"]
+  answer: 1
+  explain: "Inside a const member function, `this` points to a const object, so members cannot be changed (except `mutable` ones). Only const member functions can be called on a `const` object or through a `const&`."
+  worked: |
+    1. `void show(const Widget& w)` may only call `w`'s const member functions.
+    2. `int size() const` promises not to modify the object; the compiler enforces it.
+    3. Forget the `const` and `w.size()` does not compile inside `show`.
+    4. So mark every member function that only reads as `const`: it is part of the interface.
+  lesson: core.classes.const-correctness
+
+- id: iv-cpp-static-member
+  topic: "C++ and OOP"
+  question: "What is a `static` data member of a class?"
+  choices: ["One variable shared by all objects of the class, rather than one per object", "A member that cannot change", "A member stored on the stack", "A member that is private by default"]
+  answer: 0
+  explain: "A static member belongs to the class itself: there is one copy no matter how many objects exist (even zero). Static member functions have no `this` and can only touch static members directly."
+  worked: |
+    1. `struct Counter { static int created; Counter() { ++created; } };`
+    2. Every `Counter` increments the same `created`.
+    3. Access it as `Counter::created`, even when no object exists.
+    4. A `static` member function, such as `static int count()`, has no `this`, so it cannot read per-object members.
+  lesson: core.classes.static-and-enums
+
+- id: iv-cpp-ub
+  topic: "C++ and OOP"
+  question: "What does \"undefined behaviour\" mean in C++?"
+  choices: ["The program prints an error and stops", "The behaviour depends on the operating system but is documented", "The compiler refuses to compile the program", "The standard places no requirement on what happens: it may crash, give wrong results, or seem to work, and the optimizer may assume it never happens"]
+  answer: 3
+  explain: "Reading out of bounds, signed overflow, using freed memory and data races are undefined. There is no guaranteed crash: the program may silently go wrong, and optimizations can turn the bug into something stranger."
+  worked: |
+    1. The standard lists operations with no defined meaning: out-of-bounds access, signed overflow, use after free, a data race, and more.
+    2. A compiler may assume they never happen, and optimize on that assumption.
+    3. So a check like `if (x + 1 < x)` (signed) can be deleted entirely.
+    4. Tools that catch it at run time: AddressSanitizer, UndefinedBehaviorSanitizer, ThreadSanitizer.
+  lesson: core.data-and-memory.find-the-bug
+
+- id: iv-cpp-stack-unwinding
+  topic: "C++ and OOP"
+  question: "When an exception is thrown and caught three functions up the call stack, what happens to the local objects in between?"
+  choices: ["They leak", "They are kept alive until the program ends", "Their destructors run, in reverse order of construction (stack unwinding)", "Only objects created with `new` are destroyed"]
+  answer: 2
+  explain: "Leaving each scope during the exception's travel runs the destructors of its local objects. That is what makes RAII exception-safe. Objects created with `new` and held by raw pointers are not destroyed: that is the leak."
+  worked: |
+    1. `a()` calls `b()` calls `c()`, which throws; `a` has the `catch`.
+    2. As the exception leaves `c`, then `b`, each function's locals are destroyed, last constructed first.
+    3. A `std::vector` or `std::lock_guard` in `b` is released correctly.
+    4. A raw `T* p = new T` in `b` is not deleted: the pointer is destroyed, not what it points to. Use `std::unique_ptr`.
+  lesson: core.ownership.raii
+
+- id: iv-cpp-compile-time-polymorphism
+  topic: "C++ and OOP"
+  question: "What is the main trade-off between templates and virtual functions for polymorphism?"
+  choices: ["Templates are always slower", "Templates resolve the type at compile time (inlinable, but more code and longer builds); virtual functions resolve at run time (one copy of the code, but an indirect call and a fixed interface)", "Virtual functions cannot take parameters", "They are the same: the compiler converts one into the other"]
+  answer: 1
+  explain: "A template is stamped out per type, so calls can be inlined, but binaries and compile times grow and the type must be known at compile time. Virtual dispatch works on types chosen at run time (a list of mixed shapes) at the cost of an indirect call."
+  worked: |
+    1. `template <class S> double total(const std::vector<S>&)`: one copy per `S`, calls inlined, all elements the same type.
+    2. `double total(const std::vector<std::unique_ptr<Shape>>&)`: one copy, elements of mixed types, a vtable call each.
+    3. Choose templates when the type is fixed at compile time and speed matters.
+    4. Choose virtual functions when the set of types is open or decided at run time (plugins, heterogeneous containers).
+  lesson: core.inherit.alternatives
+
+- id: iv-cpp-object-slicing
+  topic: "C++ and OOP"
+  question: "What is object slicing?"
+  choices: ["Copying a derived object into a base object by value, which drops the derived part (and its overrides)", "Splitting an object across two cache lines", "Deleting part of an array", "Using `std::string_view` on part of a string"]
+  answer: 0
+  explain: "`Base b = derived;` or a by-value `Base` parameter copies only the `Base` sub-object. Calls on `b` then use `Base`'s functions. Pass and store polymorphic objects by reference or pointer."
+  worked: |
+    1. `void show(Shape s)` takes its parameter *by value*.
+    2. Calling `show(circle)` copies only the `Shape` part of the `Circle`.
+    3. Inside, `s.area()` calls `Shape::area`, not `Circle::area`: the object is a real `Shape` now.
+    4. Fix: `void show(const Shape& s)`.
+  lesson: core.inherit.reading-bugs
+
+- id: iv-cpp-inheritance-vs-composition
+  topic: "C++ and OOP"
+  question: "Why is \"prefer composition over inheritance\" common advice?"
+  choices: ["Inheritance is not supported by modern compilers", "Composition is always faster", "Inheritance cannot be used with templates", "Composition (has-a) couples classes less: you use another class's public interface instead of depending on its internals and committing to an is-a relationship"]
+  answer: 3
+  explain: "Inheritance exposes a derived class to its base's implementation and fixes the relationship at compile time. Holding a member (or an interface pointer) is easier to change and test. Keep inheritance for a genuine is-a with substitutability."
+  worked: |
+    1. `class Stack : public std::vector<int>` makes every vector operation (insert in the middle) part of Stack's interface: wrong.
+    2. `class Stack { std::vector<int> items_; ... }` exposes only push, pop and top.
+    3. Composition lets you swap the member's type later without changing users.
+    4. Use inheritance when the derived class really can stand in for the base everywhere (Liskov substitution).
+  lesson: core.inherit.composition
+
+- id: iv-cpp-multiple-inheritance
+  topic: "C++ and OOP"
+  question: "What is the \"diamond problem\" in multiple inheritance?"
+  choices: ["Two base classes with the same member name always fail to compile", "Multiple inheritance makes objects shaped like a diamond in memory", "When B and C both derive from A, and D derives from B and C, D contains two A sub-objects (unless the inheritance is virtual), so references to A's members are ambiguous", "A class cannot inherit from more than two bases"]
+  answer: 2
+  explain: "Without `virtual` inheritance D holds two copies of A, and `d.a_member` is ambiguous. `class B : virtual public A` shares one A. Multiple inheritance of pure interfaces (no data) avoids the issue and is common."
+  worked: |
+    1. `struct A { int id; }; struct B : A {}; struct C : A {}; struct D : B, C {};`
+    2. A `D` contains `B::A` and `C::A`: two `id`s.
+    3. `d.id` does not compile: which one?
+    4. `struct B : virtual A`, `struct C : virtual A` gives D a single shared A. Most code avoids this by inheriting only interfaces.
+  lesson: core.inherit.interfaces
+
+- id: iv-cpp-inline-and-odr
+  topic: "C++ and OOP"
+  question: "Why does defining a non-inline function in a header that two .cpp files include cause an error?"
+  choices: ["Headers cannot contain functions", "Both object files then contain a definition, and the one definition rule allows only one: the linker reports a duplicate symbol", "The compiler cannot find the header twice", "It is only a warning"]
+  answer: 1
+  explain: "Each .cpp is compiled separately, so each gets its own copy of the function. At link time there are two definitions of one symbol. Mark it `inline` (allowed in several translation units if identical), or declare in the header and define in one .cpp."
+  worked: |
+    1. `util.hpp` defines `int twice(int x) { return 2 * x; }`.
+    2. `a.cpp` and `b.cpp` both include it, so `a.o` and `b.o` both define `twice`.
+    3. The linker sees two definitions: "multiple definition of twice".
+    4. Fix: `inline int twice(int)` in the header, or only the declaration in the header and the body in `util.cpp`.
+  lesson: core.foundations.headers-and-build-model
+
+- id: iv-cpp-compiled-vs-interpreted
+  topic: "C++ and OOP"
+  question: "What is the difference between a compiled and an interpreted language implementation?"
+  choices: ["A compiler translates the whole program to machine code before it runs; an interpreter executes the source (or bytecode) step by step at run time", "Compiled programs cannot have bugs", "Interpreted languages cannot use variables", "Compiled languages run only on one computer"]
+  answer: 0
+  explain: "C++ is compiled ahead of time to native code: fast to run, errors caught early, but you rebuild per platform. An interpreter (classic Python) reads and executes as it goes: quick to change, slower to run. JIT compilers (Java, JavaScript) sit between."
+  worked: |
+    1. C++: source → compiler → object files → linker → an executable of machine instructions.
+    2. Running it needs no compiler: the CPU executes the instructions directly.
+    3. An interpreter reads the program (or its bytecode) at run time and performs each step itself, which costs time per step.
+    4. JIT (just in time) compilers translate hot code to machine code while the program runs.
+  lesson: core.foundations.headers-and-build-model
+
+- id: iv-cpp-static-vs-dynamic-typing
+  topic: "C++ and OOP"
+  question: "C++ is statically typed. What does that mean?"
+  choices: ["Variables cannot change value", "Types are checked only when the program runs", "All variables are `static`", "Every expression's type is known at compile time and type errors are compile errors"]
+  answer: 3
+  explain: "In a statically typed language, the compiler knows each variable's type and rejects mismatches before the program runs. In a dynamically typed language (Python, JavaScript) values carry their types and mistakes surface at run time."
+  worked: |
+    1. `int n = "hello";` is a compile error in C++.
+    2. In Python, `n = "hello"; n + 1` is only an error when that line runs.
+    3. Static typing catches whole classes of mistakes early and lets the compiler generate tight code.
+    4. `auto` does not make C++ dynamic: the type is still fixed at compile time, only deduced.
+  lesson: core.foundations.variables-and-types
+
+- id: iv-cpp-new-delete-mismatch
+  topic: "C++ and OOP"
+  question: "Memory from `new int[10]` must be released with what?"
+  choices: ["`delete`", "`free`", "`delete[]`", "Nothing: it is released at the end of the function"]
+  answer: 2
+  explain: "Array new pairs with `delete[]`, plain new with `delete`, and `malloc` with `free`. Mixing them is undefined behaviour. Better: `std::vector<int>(10)` or `std::make_unique<int[]>(10)` and no manual delete at all."
+  worked: |
+    1. `new T` → `delete p`; `new T[n]` → `delete[] p`; `malloc` → `free`.
+    2. `delete[]` knows to run n destructors; plain `delete` does not.
+    3. Mixing them is undefined behaviour (AddressSanitizer reports alloc-dealloc-mismatch).
+    4. Modern C++ almost never writes either: containers and smart pointers release for you.
+  lesson: core.data-and-memory.pointers
+
+- id: iv-cpp-explicit-constructor
+  topic: "C++ and OOP"
+  question: "What does marking a one-argument constructor `explicit` prevent?"
+  choices: ["Copying the object", "Implicit conversions: the constructor can no longer silently turn an argument of that type into the class", "Calling the constructor at all", "Inheriting from the class"]
+  answer: 1
+  explain: "A non-explicit `Meters(double)` lets `distance(5.0)` compile when `distance` takes `Meters`, converting silently. `explicit` requires `distance(Meters{5.0})`, so unit mix-ups do not slip through."
+  worked: |
+    1. `struct Meters { Meters(double v); };` and `void walk(Meters m);`
+    2. `walk(3.0)` compiles: 3.0 is converted to `Meters` behind your back (a converting constructor).
+    3. With `explicit Meters(double v);` that call is rejected.
+    4. Rule of thumb: make single-argument constructors `explicit` unless the conversion is truly natural.
+  lesson: core.classes.constructors

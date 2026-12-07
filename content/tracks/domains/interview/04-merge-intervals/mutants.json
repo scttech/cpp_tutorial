@@ -1,0 +1,90 @@
+[
+  {
+    "name": "touching-not-merged",
+    "why": "intervals that share an end point are left apart",
+    "edits": [
+      {
+        "file": "intervals.hpp",
+        "old": "        if (x.start <= cur.end) {\n",
+        "new": "        if (x.start < cur.end) {\n"
+      }
+    ]
+  },
+  {
+    "name": "extend-with-next-end",
+    "why": "the merged interval takes the next interval's end, so a nested interval shrinks it",
+    "edits": [
+      {
+        "file": "intervals.hpp",
+        "old": "            cur.end = std::max(cur.end, x.end);  // x may be nested inside cur\n",
+        "new": "            cur.end = x.end;\n"
+      }
+    ]
+  },
+  {
+    "name": "sorted-by-end",
+    "why": "the intervals are sorted by end instead of start",
+    "edits": [
+      {
+        "file": "intervals.hpp",
+        "old": "return a.start < b.start; });",
+        "new": "return a.end < b.end; });"
+      }
+    ]
+  },
+  {
+    "name": "last-interval-dropped",
+    "why": "the interval being built when the loop ends is never output",
+    "edits": [
+      {
+        "file": "intervals.hpp",
+        "old": "    }\n    out.push_back(cur);\n    return out;\n",
+        "new": "    }\n    return out;\n"
+      }
+    ]
+  },
+  {
+    "name": "insert-keeps-x-start",
+    "why": "insert does not extend the new interval's start to the left",
+    "edits": [
+      {
+        "file": "intervals.hpp",
+        "old": "        x.start = std::min(x.start, sorted[i].start);\n",
+        "new": ""
+      }
+    ]
+  },
+  {
+    "name": "insert-before-touching",
+    "why": "an interval that ends exactly at x.start is copied as if it were before x",
+    "edits": [
+      {
+        "file": "intervals.hpp",
+        "old": "sorted[i].end < x.start) out.push_back",
+        "new": "sorted[i].end <= x.start) out.push_back"
+      }
+    ]
+  },
+  {
+    "name": "length-in-int",
+    "why": "the length of an interval is computed as an int",
+    "edits": [
+      {
+        "file": "intervals.hpp",
+        "old": "total += static_cast<long long>(x.end) - x.start + 1;",
+        "new": "total += x.end - x.start + 1;"
+      }
+    ]
+  },
+  {
+    "name": "length-without-merging",
+    "why": "covered_length adds up the input intervals without merging overlaps",
+    "edits": [
+      {
+        "file": "intervals.hpp",
+        "old": "for (const Interval& x : merge(std::move(v)))",
+        "new": "for (const Interval& x : v)"
+      }
+    ]
+  }
+]

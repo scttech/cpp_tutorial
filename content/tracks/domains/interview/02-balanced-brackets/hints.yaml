@@ -1,0 +1,20 @@
+ladder:
+  - level: 1
+    text: "The bracket that has to close next is always the one opened most recently. That is last in, first out: a stack. A std::vector works as a stack: push_back, back, pop_back. Ignore characters that are not brackets."
+  - level: 2
+    text: "first_error does all the work; balanced is first_error(s) == nullopt. Walk the string with its index i. An opener: push i (its position; s[i] tells you the kind). A closer: if the stack is empty, or s[stack.back()] is not the matching opener, return i. Otherwise pop. After the loop, if the stack is not empty, the earliest unclosed opener is stack.front() (the bottom of the stack): return that."
+  - level: 3
+    text: "max_depth: if the string is not balanced return -1. Otherwise walk it once with a counter: +1 on an opener (and remember the largest value seen), -1 on a closer. A tiny helper 'char opener_for(char closer)' that maps ')' -> '(', ']' -> '[', '}' -> '{' and anything else to 0 keeps the matching readable."
+  - level: 4
+    text: |
+      std::vector<std::size_t> open;  // positions of the openers still open
+      for (std::size_t i = 0; i < s.size(); ++i) {
+          const char c = s[i];
+          if (c == '(' || c == '[' || c == '{') open.push_back(i);
+          else if (c == ')' || c == ']' || c == '}') {
+              if (open.empty() || s[open.back()] != opener_for(c)) return i;
+              open.pop_back();
+          }
+      }
+      if (!open.empty()) return open.front();
+      return std::nullopt;

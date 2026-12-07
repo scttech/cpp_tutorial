@@ -1,0 +1,201 @@
+# Interview prep: computer architecture. Asked on the Interview page, and (unless turned off in Settings) in the daily warm-up.
+- id: iv-arch-memory-hierarchy
+  topic: "Computer architecture"
+  question: "Order these from fastest to slowest access: main memory (RAM), L1 cache, SSD, CPU register, L3 cache."
+  choices: ["L1, register, RAM, L3, SSD", "Register, L1, L3, RAM, SSD", "RAM, L3, L1, register, SSD", "Register, RAM, L1, L3, SSD"]
+  answer: 1
+  explain: "Roughly: a register is read within a cycle, L1 in ~1 ns, L3 in ~10 ns, RAM in ~100 ns, an SSD in ~100 µs. Each level is bigger, cheaper per byte and slower than the one above."
+  worked: |
+    1. Registers: inside the core, read every cycle (well under 1 ns).
+    2. L1 cache: ~32–64 KB per core, ~4 cycles (~1 ns).
+    3. L3 cache: tens of MB shared by the cores, ~40 cycles (~10 ns).
+    4. RAM: gigabytes, ~100 ns. SSD: ~100,000 ns. Hard disk: ~10,000,000 ns.
+  lesson: core.performance.layout
+
+- id: iv-arch-locality
+  topic: "Computer architecture"
+  question: "Why is walking a 2D array row by row (in C++) faster than column by column?"
+  choices: ["C++ stores rows contiguously (row-major), so row-wise access uses every byte of each cache line fetched; column-wise access jumps a whole row each step", "Rows are shorter", "The compiler only optimizes row loops", "Column access is not allowed"]
+  answer: 0
+  explain: "That is spatial locality: memory comes in 64-byte lines, and sequential access uses all of them and lets the prefetcher run ahead. Striding by a row width can miss the cache on every access, easily 5–10× slower."
+  worked: |
+    1. `int a[1000][1000]` stores `a[0][0..999]`, then `a[1][0..999]`, and so on.
+    2. Row-wise: consecutive addresses; one 64-byte line serves 16 ints.
+    3. Column-wise: each step jumps 4000 bytes, a new cache line (and often a new page) each time.
+    4. Same work, very different speed. Loop order should match the memory order.
+  lesson: core.performance.layout
+
+- id: iv-arch-pipelining
+  topic: "Computer architecture"
+  question: "What does instruction pipelining do?"
+  choices: ["Runs each instruction on a different computer", "Sends instructions through a network pipe", "Executes instructions in reverse order", "Overlaps the stages of consecutive instructions (fetch, decode, execute, write back), so several instructions are in flight at once"]
+  answer: 3
+  explain: "Like an assembly line: while one instruction executes, the next is decoded and the one after is fetched. Throughput approaches one instruction per cycle per pipeline even though each takes several cycles. Hazards (dependencies, branches) cause stalls."
+  worked: |
+    1. Each instruction passes through stages: fetch, decode, execute, memory, write back.
+    2. Without a pipeline, instruction 2 starts only after 1 finishes all five stages.
+    3. With one, instruction 2 is fetched while 1 is decoded, and so on: five in flight.
+    4. A branch whose direction is not yet known, or an instruction waiting for a previous result, stalls the line.
+
+- id: iv-arch-branch-prediction
+  topic: "Computer architecture"
+  question: "Why can a loop over sorted data run much faster than the same loop over random data when it contains `if (x >= 128)`?"
+  choices: ["Sorted data is smaller", "Sorted data is stored in the cache", "The branch predictor guesses the `if` correctly almost always on sorted data; on random data it mispredicts about half the time, and each miss flushes the pipeline", "The compiler removes the `if` for sorted data"]
+  answer: 2
+  explain: "The CPU guesses branch directions to keep the pipeline full. Sorted data gives a long run of false then a long run of true: easy to predict. A misprediction costs ~15–20 cycles. Branchless code (or a conditional move) avoids the issue."
+  worked: |
+    1. The pipeline must fetch instructions after the `if` before it knows the answer, so it guesses.
+    2. Sorted: the branch goes the same way thousands of times in a row; the guess is nearly always right.
+    3. Random: a coin flip, so ~50% wrong; each miss throws away the work in flight (~15–20 cycles).
+    4. Fixes: sort first, or write it branch-free (`sum += (x >= 128) * x;`).
+
+- id: iv-arch-false-sharing
+  topic: "Computer architecture"
+  question: "Two threads update two different counters in the same struct, and it is slower than one thread. What is the likely cause?"
+  choices: ["The compiler serializes the threads", "False sharing: both counters sit in one cache line, so each write invalidates the other core's copy and the line bounces between cores", "Integer overflow", "The threads deadlock"]
+  answer: 1
+  explain: "Caches keep coherence per line, not per variable. Two cores writing the same line take turns owning it. Pad or align each counter to its own line (`alignas(64)`, or `std::hardware_destructive_interference_size`)."
+  worked: |
+    1. `struct { long a; long b; } c;`: a and b are 8 bytes apart, in one 64-byte line.
+    2. Core 1 writes a: its cache must own the line exclusively, invalidating core 2's copy.
+    3. Core 2 writes b: it takes the line back. Repeat millions of times.
+    4. `struct { alignas(64) long a; alignas(64) long b; };` puts them in separate lines.
+  lesson: core.performance.layout
+
+- id: iv-arch-endianness
+  topic: "Computer architecture"
+  question: "On a little-endian machine (x86, most ARM), how is the 32-bit value 0x12345678 stored in memory, lowest address first?"
+  choices: ["78 56 34 12", "12 34 56 78", "56 78 12 34", "87 65 43 21"]
+  answer: 0
+  explain: "Little-endian stores the least significant byte at the lowest address. Network protocols use big-endian (most significant first), so code that writes multi-byte integers to a wire or file must pick an order explicitly."
+  worked: |
+    1. The bytes of 0x12345678, most significant first: 12, 34, 56, 78.
+    2. Little-endian puts the *least* significant byte first: 78.
+    3. So memory reads 78 56 34 12.
+    4. Serialize byte by byte with shifts (`(v >> 24) & 0xFF`, ...) to be independent of the machine.
+  lesson: domain.networking.binary-codec
+
+- id: iv-arch-alignment
+  topic: "Computer architecture"
+  question: "Why is `sizeof(struct { char c; int i; })` usually 8, not 5?"
+  choices: ["`char` is 4 bytes", "The struct stores a hidden pointer", "Structs are always rounded to 8", "The compiler pads after `c` so `i` sits at an address that is a multiple of 4 (its alignment)"]
+  answer: 3
+  explain: "Most types must (or should) live at addresses that are multiples of their size, so loads are a single aligned access. The compiler inserts padding. Ordering members from largest to smallest alignment minimizes it."
+  worked: |
+    1. `c` at offset 0 (1 byte).
+    2. `i` needs a 4-aligned offset, so 3 bytes of padding go at offsets 1–3; `i` sits at 4–7.
+    3. Total 8 bytes; the struct's alignment is 4.
+    4. `struct { char a; double d; char b; }` is 24 bytes; reorder to `double, char, char` and it is 16.
+  lesson: core.performance.layout
+
+- id: iv-arch-simd
+  topic: "Computer architecture"
+  question: "What is SIMD?"
+  choices: ["A kind of memory", "A network standard", "Single Instruction, Multiple Data: one instruction operates on a vector of values at once (for example 8 floats with AVX)", "A debugging tool"]
+  answer: 2
+  explain: "SIMD registers hold several values side by side; one add instruction adds all lanes. Compilers auto-vectorize simple loops over contiguous arrays. Branches, pointer chasing and aliasing get in the way."
+  worked: |
+    1. A 256-bit AVX register holds 8 floats.
+    2. `vaddps` adds 8 pairs of floats in one instruction.
+    3. `for (i...) c[i] = a[i] + b[i];` can run 8 elements per step instead of 1.
+    4. Help the compiler: contiguous arrays, no branches in the loop body, and `-O2`/`-O3` with the target's instruction set.
+  lesson: core.performance.layout
+
+- id: iv-arch-cisc-risc
+  topic: "Computer architecture"
+  question: "RISC versus CISC:"
+  choices: ["RISC CPUs cannot do floating point", "RISC uses a small set of simple, fixed-length instructions (ARM, RISC-V); CISC has many complex, variable-length ones (x86), though modern x86 cores translate them into RISC-like micro-operations", "CISC is always faster", "RISC means the CPU has no registers"]
+  answer: 1
+  explain: "The distinction has blurred: x86 decodes into micro-ops internally, and ARM has grown many instructions. The practical differences today are in decoding complexity, power, and ecosystem."
+  worked: |
+    1. RISC: load/store architecture, simple instructions, many registers, fixed-length encoding: easy to decode and pipeline.
+    2. CISC: instructions can do memory operations and complex work; variable length (x86: 1 to 15 bytes).
+    3. Modern x86 front-ends split CISC instructions into simple micro-ops that execute like RISC.
+    4. ARM dominates phones (power efficiency); x86 dominates desktops and servers, with ARM growing there too.
+
+- id: iv-arch-clock-ipc
+  topic: "Computer architecture"
+  question: "Why is a 4 GHz CPU not necessarily faster than a 3 GHz one?"
+  choices: ["Performance is clock rate × instructions completed per cycle (IPC); a core with a wider pipeline, better caches or branch prediction can do more per cycle", "GHz measures memory, not speed", "Higher clock speeds always win", "Clock speed affects only graphics"]
+  answer: 0
+  explain: "Time = instructions × cycles per instruction ÷ clock rate. A newer 3 GHz design that retires 4 instructions per cycle beats an older 4 GHz one retiring 2. Memory stalls also make many programs insensitive to the clock."
+  worked: |
+    1. CPU A: 4 GHz, average IPC 1.5 → 6 billion instructions a second.
+    2. CPU B: 3 GHz, average IPC 3 → 9 billion.
+    3. B is 50% faster despite the lower clock.
+    4. And a program waiting on RAM most of the time barely notices either.
+
+- id: iv-arch-cache-associativity
+  topic: "Computer architecture"
+  question: "What is a cache miss caused by two hot arrays mapping to the same cache sets called?"
+  choices: ["A compulsory miss", "A capacity miss", "A page fault", "A conflict miss"]
+  answer: 3
+  explain: "Compulsory misses happen on first touch; capacity misses when the working set exceeds the cache; conflict misses when addresses compete for the same set even though the cache as a whole has room (common with power-of-two strides)."
+  worked: |
+    1. **Compulsory**: the first access to a line always misses.
+    2. **Capacity**: the data you are using is larger than the cache.
+    3. **Conflict**: the cache maps each address to one set of a few lines; addresses 4096 bytes apart may share a set and evict each other.
+    4. Arrays whose sizes are large powers of two are a classic cause; padding them by a line breaks the pattern.
+
+- id: iv-arch-amdahl
+  topic: "Computer architecture"
+  question: "90% of a program parallelizes perfectly and 10% is serial. What is the best possible speed-up with unlimited cores?"
+  choices: ["Unlimited", "90×", "10×", "2×"]
+  answer: 2
+  explain: "Amdahl's law: speed-up = 1 ÷ (serial + parallel ÷ cores). As the core count grows, the parallel part's time goes to zero, leaving the serial 10%: at most 1 ÷ 0.1 = 10×."
+  worked: |
+    1. Speed-up(N) = 1 / (s + (1 − s) / N), with serial fraction s = 0.1.
+    2. N = 8: 1 / (0.1 + 0.9/8) = 1 / 0.2125 ≈ 4.7×.
+    3. N → ∞: the second term → 0, so speed-up → 1 / 0.1 = **10×**.
+    4. Lesson: shrink the serial part before adding cores.
+  lesson: core.performance.measuring
+
+- id: iv-arch-memory-ordering
+  topic: "Computer architecture"
+  question: "Why can another core observe two writes in a different order than a thread performed them?"
+  choices: ["It cannot: writes are always seen in program order", "Compilers and CPUs may reorder memory operations when the thread itself cannot tell; other threads can. Atomics (acquire/release) restore the order", "Caches lose writes", "Because of endianness"]
+  answer: 1
+  explain: "A thread writing `data = 42; ready = true;` may have `ready` become visible first. With `std::atomic<bool> ready` stored with release and loaded with acquire, a reader that sees `ready == true` is guaranteed to see `data == 42`."
+  worked: |
+    1. Thread 1: `data = 42; ready = true;` Thread 2: `if (ready) use(data);`
+    2. With plain variables, this is a data race (undefined behaviour), and in practice the writes can become visible out of order.
+    3. Make `ready` a `std::atomic<bool>`: `ready.store(true, std::memory_order_release)`.
+    4. Reader: `if (ready.load(std::memory_order_acquire)) use(data);` sees 42. (The default, seq_cst, also works.)
+  lesson: core.concurrency.atomics
+
+- id: iv-arch-numa
+  topic: "Computer architecture"
+  question: "On a two-socket server, why can the same memory access take different times depending on the thread?"
+  choices: ["NUMA (non-uniform memory access): each socket has its own local RAM; reaching the other socket's memory crosses an interconnect and is slower", "Because of the operating system's scheduler priority", "The memory runs at two clock speeds", "Because of endianness"]
+  answer: 0
+  explain: "Each CPU socket has memory attached to it. Local access is faster than remote. NUMA-aware programs allocate memory on the socket whose threads use it (Linux allocates on first touch)."
+  worked: |
+    1. Socket 0 with RAM bank 0, socket 1 with RAM bank 1.
+    2. A thread on socket 0 reading bank 1 goes over the inter-socket link: maybe 1.5–2× the latency.
+    3. Linux places a page on the node of the thread that first touches it.
+    4. So initialize data in the threads that will use it, and pin threads to sockets for heavy workloads.
+
+- id: iv-arch-gpu
+  topic: "Computer architecture"
+  question: "What kind of work does a GPU do much faster than a CPU?"
+  choices: ["Branch-heavy, sequential logic", "Disk I/O", "Running the operating system", "The same operation on huge amounts of data in parallel (thousands of simple threads), like matrix multiplication or shading pixels"]
+  answer: 3
+  explain: "A GPU has thousands of simple cores that run groups of threads in lockstep. It excels at data-parallel arithmetic with regular memory access. Divergent branches and serial dependencies waste most of it, and copying data to the GPU has a cost."
+  worked: |
+    1. A CPU: a few powerful cores, big caches, branch prediction: low latency for one thread.
+    2. A GPU: thousands of small cores in lockstep groups: high throughput for many identical operations.
+    3. Multiply two 4096×4096 matrices: each output element is independent: perfect for a GPU.
+    4. A parser full of branches on one input: the GPU's threads would diverge and idle.
+
+- id: iv-arch-interrupts
+  topic: "Computer architecture"
+  question: "What is an interrupt?"
+  choices: ["An exception thrown in C++", "A function that never returns", "A signal from hardware (a timer, a network card, a key press) that makes the CPU pause what it is doing and run a handler", "A bug in the CPU"]
+  answer: 2
+  explain: "Interrupts let devices get the CPU's attention without the CPU polling them. The CPU saves its state, runs the interrupt handler in kernel mode, then resumes. The timer interrupt is what lets the scheduler preempt threads."
+  worked: |
+    1. A network card receives a packet and raises an interrupt line.
+    2. The CPU finishes the current instruction, saves state and jumps to the registered handler.
+    3. The handler acknowledges the device and queues the packet for later processing.
+    4. The CPU returns to the interrupted code. Without interrupts the CPU would have to poll every device constantly.
+  lesson: domain.embedded.registers

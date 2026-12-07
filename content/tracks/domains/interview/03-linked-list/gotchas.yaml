@@ -1,0 +1,12 @@
+save-next-before-relinking:
+  title: "Save `cur->next` before you overwrite it"
+  text: "Reversal sets `cur->next = prev`. If you have not saved the old `cur->next` first, the rest of the list is unreachable: you reverse one node and lose the others. The order of the four assignments matters; say it out loud as you write it."
+fast-pointer-null-checks:
+  title: "Check `fast` and `fast->next` before a double step"
+  text: "`fast = fast->next->next` dereferences `fast->next`. On a list of even length `fast` lands on the last node, whose `next` is null; on an odd length it lands on null itself. The loop condition must be `while (fast && fast->next)`, in that order, so `&&` short-circuits before the bad dereference."
+recursive-reverse-depth:
+  title: "Recursive reversal uses one stack frame per node"
+  text: "`reverse(head->next)` then fixing up two pointers is elegant, and interviewers like to see it, but its depth is the list's length. A million nodes need a million frames, which overflows a normal thread's stack. Mention the recursive version if you like; write the loop."
+visited-set-costs-memory:
+  title: "A set of visited nodes works, but costs O(n) memory"
+  text: "Remembering every node in a `std::unordered_set<const Node*>` detects a cycle, at the price of an allocation per node. The follow-up question is almost always \"can you do it in O(1) memory?\": that is Floyd's slow and fast pointers."

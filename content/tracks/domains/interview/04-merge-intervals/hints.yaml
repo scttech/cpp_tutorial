@@ -1,0 +1,20 @@
+ladder:
+  - level: 1
+    text: "Sort the intervals by start. After that, an interval can only overlap the one you are currently building, so one pass is enough. Keep a 'current' interval and decide, for each next one, whether it extends the current one or starts a new one."
+  - level: 2
+    text: "merge: if empty return {}. std::sort(v.begin(), v.end(), [](const Interval& a, const Interval& b) { return a.start < b.start; }). cur = v[0]. For each next x: if x.start <= cur.end (closed intervals: touching counts), cur.end = std::max(cur.end, x.end); else { out.push_back(cur); cur = x; }. After the loop, out.push_back(cur)."
+  - level: 3
+    text: "insert: walk `sorted` with an index i. First copy every interval with end < x.start (entirely before x). Then, while sorted[i].start <= x.end, merge it into x: x.start = min, x.end = max. Push x. Copy the rest. covered_length: merge, then add (long long)end - start + 1 for each merged interval."
+  - level: 4
+    text: |
+      std::vector<Interval> out;
+      std::size_t i = 0;
+      while (i < sorted.size() && sorted[i].end < x.start) out.push_back(sorted[i++]);
+      while (i < sorted.size() && sorted[i].start <= x.end) {
+          x.start = std::min(x.start, sorted[i].start);
+          x.end = std::max(x.end, sorted[i].end);
+          ++i;
+      }
+      out.push_back(x);
+      while (i < sorted.size()) out.push_back(sorted[i++]);
+      return out;

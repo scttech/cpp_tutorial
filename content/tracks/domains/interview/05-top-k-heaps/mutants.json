@@ -1,0 +1,61 @@
+[
+  {
+    "name": "max-heap-for-the-largest",
+    "why": "the k best are kept in a max-heap, so the one compared against is the largest",
+    "edits": [{ "file": "topk.hpp", "old": "    std::priority_queue<Score, std::vector<Score>, std::greater<Score>> best;\n", "new": "    std::priority_queue<Score> best;\n" }]
+  },
+  {
+    "name": "smallest-first",
+    "why": "the result is not reversed: smallest first",
+    "edits": [{ "file": "topk.hpp", "old": "        out.push_back(best.top());  // smallest first\n        best.pop();\n    }\n    std::reverse(out.begin(), out.end());\n", "new": "        out.push_back(best.top());  // smallest first\n        best.pop();\n    }\n" }]
+  },
+  {
+    "name": "sort-everything",
+    "why": "k_largest sorts a copy of the whole input: about n log n comparisons",
+    "edits": [
+      {
+        "file": "topk.hpp",
+        "old": "    if (k == 0) return {};\n    std::priority_queue<Score, std::vector<Score>, std::greater<Score>> best;\n",
+        "new": "    std::vector<Score> all = values;\n    std::sort(all.begin(), all.end(), std::greater<Score>());\n    if (all.size() > k) all.resize(k);\n    return all;\n    std::priority_queue<Score, std::vector<Score>, std::greater<Score>> best;\n"
+      }
+    ]
+  },
+  {
+    "name": "ties-reversed",
+    "why": "equal counts are ordered reverse-alphabetically",
+    "edits": [{ "file": "topk.hpp", "old": "        return a.second < b.second;\n    };\n    if (k == 0) return {};\n", "new": "        return a.second > b.second;\n    };\n    if (k == 0) return {};\n" }]
+  },
+  {
+    "name": "no-tie-break",
+    "why": "words with equal counts are in no particular order",
+    "edits": [{ "file": "topk.hpp", "old": "        if (a.first != b.first) return a.first > b.first;\n        return a.second < b.second;\n    };\n", "new": "        return a.first > b.first;\n    };\n" }]
+  },
+  {
+    "name": "median-integer-division",
+    "why": "the mean of the two middle values is computed with integer division",
+    "edits": [{ "file": "topk.hpp", "old": "upper_.top()) / 2.0;", "new": "upper_.top()) / 2;" }]
+  },
+  {
+    "name": "median-int-sum",
+    "why": "the two middle values are added as ints",
+    "edits": [{ "file": "topk.hpp", "old": "return (static_cast<long long>(lower_.top()) + upper_.top()) / 2.0;", "new": "return (static_cast<double>(lower_.top() + upper_.top())) / 2.0;" }]
+  },
+  {
+    "name": "median-never-rebalances-down",
+    "why": "when the upper half grows bigger, nothing moves back to the lower half",
+    "edits": [{ "file": "topk.hpp", "old": "        } else if (upper_.size() > lower_.size()) {\n            lower_.push(upper_.top());\n            upper_.pop();\n        }\n", "new": "        }\n" }]
+  },
+  {
+    "name": "median-sorts-on-every-read",
+    "why": "median copies and sorts everything added: O(n log n) per call",
+    "edits": [
+      { "file": "topk.hpp", "old": "    void add(int x) {\n", "new": "    void add(int x) {\n        all_.push_back(x);\n" },
+      {
+        "file": "topk.hpp",
+        "old": "        if (lower_.empty()) return 0.0;\n",
+        "new": "        if (lower_.empty()) return 0.0;\n        std::vector<int> s = all_;\n        std::sort(s.begin(), s.end());\n        if (s.size() % 2 == 0) return (static_cast<long long>(s[s.size() / 2 - 1]) + s[s.size() / 2]) / 2.0;\n        return s[s.size() / 2];\n"
+      },
+      { "file": "topk.hpp", "old": "private:\n", "new": "private:\n    std::vector<int> all_;\n" }
+    ]
+  }
+]

@@ -13,7 +13,17 @@ function looksLikeCpp(children: ReactNode): boolean {
   return /#include|;\s*$|\{\s*$|\bint\s+main\b/m.test(text);
 }
 
-export function Markdown({ children }: { children: string }) {
+/** `inline`: a short phrase (a list item, a tip) rendered in a span, without paragraph margins. */
+export function Markdown({ children, inline = false }: { children: string; inline?: boolean }) {
+  if (inline) {
+    return (
+      <span className="md md-inline">
+        <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ p: ({ node: _node, ...props }) => <span {...props} /> }}>
+          {children}
+        </ReactMarkdown>
+      </span>
+    );
+  }
   return (
     <div className="md">
       <ReactMarkdown

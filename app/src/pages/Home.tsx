@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { allLessons, modules } from "../content/loader";
 import { indexLessons, searchEntries } from "../content/search";
 import type { Hit } from "../content/search";
-import { allCards } from "../warmup/bank";
+import { dailyCards } from "../warmup/bank";
 import { counts, SESSION_SIZE } from "../warmup/session";
 import { localDate } from "../state/streak";
 import type { Lesson, Module } from "../content/types";
@@ -185,7 +185,7 @@ function SearchBar({ query, setQuery, filters, setFilters, count }: { query: str
 /** A card inviting the learner to today's warm-up, when something is due or new. */
 function WarmupCard({ progress }: { progress: Progress }) {
   const completed = new Set(Object.entries(progress.lessons).filter(([, p]) => p.status === "complete").map(([id]) => id));
-  const { due, fresh } = counts({ cards: allCards, reviews: progress.reviews, completed, today: localDate(new Date()) });
+  const { due, fresh } = counts({ cards: dailyCards(progress.settings.interviewDaily), reviews: progress.reviews, completed, today: localDate(new Date()) });
   if (due + fresh === 0) return null;
   const n = Math.min(SESSION_SIZE, due + fresh);
   return (
@@ -252,7 +252,7 @@ function PlanCard({ progress }: { progress: Progress }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const completed = new Set(Object.entries(progress.lessons).filter(([, p]) => p.status === "complete").map(([id]) => id));
-  const { due, fresh } = counts({ cards: allCards, reviews: progress.reviews, completed, today });
+  const { due, fresh } = counts({ cards: dailyCards(progress.settings.interviewDaily), reviews: progress.reviews, completed, today });
   const items = planItems(progress, today, due + fresh > 0);
   if (items.length === 0) return null;
   const done = items.filter((i) => i.done).length;

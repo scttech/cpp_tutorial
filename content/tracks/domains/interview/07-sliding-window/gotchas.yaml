@@ -1,0 +1,35 @@
+left-edge-never-moves-back:
+  title: "The left edge must never move backwards"
+  text: "In \"abba\", when the second `a` arrives the window is already `\"b\"` (left = 2). The previous `a` is at 0, *outside* the window; jumping to `last['a'] + 1 = 1` would move `left` back and readmit the second `b`. Only jump when the previous occurrence is inside the window (`last[c] >= left`), or take the max."
+char-may-be-signed:
+  title: "Index arrays with `unsigned char`, not `char`"
+  text: "On most compilers `char` is signed, so bytes from 128 to 255 (UTF-8 text, binary data) are negative numbers. `last[c]` with a negative `c` reads before the array. Convert first: `static_cast<unsigned char>(s[i])` is always 0 to 255."
+  demo:
+    bad:
+      code: |
+        #include <iostream>
+        #include <string>
+
+        int main() {
+            std::string s = "caf\xC3\xA9";  // "café" in UTF-8
+            int index = s[3];
+            std::cout << "index " << index << "\n";
+        }
+      out: "index -61\n"
+    fix:
+      code: |
+        #include <iostream>
+        #include <string>
+
+        int main() {
+            std::string s = "caf\xC3\xA9";  // "café" in UTF-8
+            int index = static_cast<unsigned char>(s[3]);
+            std::cout << "index " << index << "\n";
+        }
+      out: "index 195\n"
+window-sum-in-long-long:
+  title: "Keep window sums in `long long`"
+  text: "A window of a million elements of a few thousand each already exceeds `INT_MAX`. Signed overflow is undefined behaviour, and in practice the sum wraps negative and a wrong window wins. Accumulate in `long long` from the start."
+shrink-while-not-if:
+  title: "Shrink with `while`, not `if`"
+  text: "When one large element enters the window, several elements on the left may become unnecessary at once. Shrinking only one step per new element leaves the window too long, so you miss the shortest run. Keep shrinking while the window still satisfies the condition."

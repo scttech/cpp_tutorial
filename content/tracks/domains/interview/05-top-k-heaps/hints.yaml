@@ -1,0 +1,18 @@
+ladder:
+  - level: 1
+    text: "For the k largest, keep only k numbers: the best k so far. The one you need to look at for each new number is the SMALLEST of those k (is the new one better?), so they belong in a min-heap: std::priority_queue<Score, std::vector<Score>, std::greater<Score>>. For the median, keep two heaps: the lower half and the upper half."
+  - level: 2
+    text: "k_largest: if k == 0 return {}. For each s: if heap.size() < k push it; else if (heap.top() < s) { heap.pop(); heap.push(s); }. At the end pop everything into a vector (smallest first) and reverse it. top_k_frequent: count in an unordered_map<std::string, int>, then do the same with (count, word) pairs. The heap's comparator must put the entry that ranks LOWEST on top, so use 'a ranks above b' (a higher count, or an equal count and a word earlier in the alphabet) as its less-than."
+  - level: 3
+    text: "RunningMedian: std::priority_queue<int> lower_ (max-heap); std::priority_queue<int, std::vector<int>, std::greater<int>> upper_ (min-heap). add: if lower_ is empty or x <= lower_.top(), push to lower_, else to upper_. Then rebalance: if lower_.size() > upper_.size() + 1 move lower_'s top to upper_; if upper_.size() > lower_.size() move upper_'s top to lower_. median: nothing -> 0; equal sizes -> (lower_.top() + (long long)upper_.top()) / 2.0; otherwise lower_.top()."
+  - level: 4
+    text: |
+      // "a ranks above b". As the heap's "less than" it puts the LOWEST-ranked entry on top: the one to beat.
+      using Entry = std::pair<int, std::string>;  // (count, word)
+      auto better = [](const Entry& a, const Entry& b) {
+          if (a.first != b.first) return a.first > b.first;  // more occurrences
+          return a.second < b.second;                        // same count: earlier in the alphabet
+      };
+      std::priority_queue<Entry, std::vector<Entry>, decltype(better)> best(better);
+      // for each (word, count): push while best.size() < k; otherwise if better(e, best.top()) pop and push.
+      // Then pop everything (lowest first) into a vector and reverse it.

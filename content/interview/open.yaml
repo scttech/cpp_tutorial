@@ -1,0 +1,538 @@
+# "Say it out loud" interview questions: answered in your head or aloud, then compared with the model answer and self-graded.
+# topic must be one of the interview decks (the topics of content/warmups/interview-*.yaml). Checked by tools/validate-content/interview-check.mjs.
+
+# ---- C++ and OOP ----
+- id: explain-virtual-cost
+  topic: "C++ and OOP"
+  question: "Walk me through what `virtual` costs in C++, and when you would avoid it."
+  points:
+    - "A vptr in every object and one vtable per class"
+    - "An indirect call through the vtable: extra loads and a possible branch mispredict"
+    - "Usually no inlining, which blocks further optimization"
+    - "Alternatives: templates or CRTP when the type is known at compile time, `std::variant` for a closed set"
+    - "Measure first: the cost matters only in hot loops"
+  answer: |
+    Making a function `virtual` adds a hidden pointer (the vptr) to every object of the class, and the compiler builds one table of function pointers (the vtable) per class. A virtual call loads the vptr, loads the function's slot, and calls through that pointer.
+
+    The direct cost is a couple of loads and an indirect branch, which is small. The bigger cost is that the compiler usually cannot inline the call, so it loses the optimizations inlining enables (constant folding, vectorizing the loop around it). Calling through objects of many different types can also mispredict.
+
+    I avoid it in hot inner loops when the type is known at compile time: a template (or CRTP) resolves the call statically. For a closed set of types, `std::variant` with `std::visit` keeps values contiguous with no heap allocation per object. Otherwise I use virtual functions freely: for plugin-style extensibility the clarity is worth far more than a few nanoseconds, and I would profile before changing it.
+  lesson: core.inherit.alternatives
+
+- id: explain-raii
+  topic: "C++ and OOP"
+  question: "What is RAII, and why does modern C++ rarely need `delete`?"
+  points:
+    - "Resource Acquisition Is Initialization: acquire in the constructor, release in the destructor"
+    - "Destructors run on every exit from a scope, including exceptions"
+    - "Standard owners: `std::vector`, `std::string`, `std::unique_ptr`, `std::lock_guard`, `std::fstream`"
+    - "Rule of zero: classes built from these owners need no custom destructor or copy/move"
+  answer: |
+    RAII ties a resource's lifetime to an object's. The constructor acquires the resource (memory, a file handle, a lock, a socket) and the destructor releases it. Destructors of local objects run whenever the scope is left: a normal return, an early `return`, or an exception unwinding the stack. So cleanup cannot be forgotten on any path.
+
+    The standard library provides owners for almost everything: containers for memory, `std::unique_ptr` and `std::shared_ptr` for single objects, `std::lock_guard` and `std::scoped_lock` for mutexes, streams for files. A class whose members are all such owners gets correct copy, move and destruction from the compiler (the rule of zero). That is why `new` and `delete` are rare in modern code: `std::make_unique` replaces `new`, and the owner's destructor replaces `delete`.
+  lesson: core.ownership.raii
+
+- id: explain-move-semantics
+  topic: "C++ and OOP"
+  question: "Explain move semantics. What does `std::move` actually do?"
+  points:
+    - "Moving transfers resources instead of copying them (e.g. three pointers of a vector)"
+    - "Move constructor / move assignment take an rvalue reference `T&&`"
+    - "`std::move` is only a cast to an rvalue reference; it moves nothing by itself"
+    - "The moved-from object is valid but unspecified"
+    - "Mark move operations `noexcept` so containers use them when they grow"
+  answer: |
+    Copying an object that owns a heap buffer means allocating a new buffer and copying every element. Moving means the new object takes over the existing buffer, and the source is left empty: for a `std::vector` that is copying three pointers and nulling them, O(1) no matter the size.
+
+    A class supports moving through a move constructor and move assignment, which take `T&&`, an rvalue reference: a reference to an object nobody else will use (a temporary, or something explicitly given up). `std::move(x)` does no moving: it is a cast that says "treat x as an rvalue", so overload resolution picks the move operations.
+
+    After a move, the source is in a valid but unspecified state: destroy it or assign to it. I also mark move operations `noexcept`, because `std::vector` only moves elements when it grows if moving cannot throw; otherwise it copies to keep its strong exception guarantee.
+  lesson: core.ownership.rule-of-five
+
+- id: explain-stack-vs-heap
+  topic: "C++ and OOP"
+  question: "When would you allocate an object on the heap instead of the stack?"
+  points:
+    - "Stack: automatic lifetime tied to scope, very fast, limited size (often 1–8 MB)"
+    - "Heap: lifetime you control, any size, but an allocation costs time and can fragment"
+    - "Use the heap when the object must outlive the scope, is large, or its size is known only at run time"
+    - "Polymorphic objects chosen at run time usually live on the heap behind a `unique_ptr`"
+    - "Containers put their elements on the heap for you"
+  answer: |
+    By default, locals go on the stack: allocating is just moving the stack pointer, and the object is destroyed automatically at the end of its scope.
+
+    I use the heap when the stack does not fit the need: the object must outlive the function that creates it (returned through a factory, shared between threads), it is large (a multi-megabyte buffer could overflow the stack), or its size or type is only known at run time (a polymorphic `Shape` chosen from user input, an array sized from a file).
+
+    Even then I rarely call `new` myself: `std::vector` and `std::string` manage heap buffers, and `std::make_unique` gives a single object an owner. In hot paths I also watch the number of allocations, since each one costs far more than stack space; reusing buffers or reserving capacity helps.
+  lesson: core.data-and-memory.pointers
+
+# ---- Algorithms compared ----
+- id: explain-sorting-choice
+  topic: "Algorithms compared"
+  question: "You need to sort 10 million records. How do you choose a sorting algorithm?"
+  points:
+    - "Default: `std::sort` (introsort): O(n log n), in place, fast"
+    - "Need equal keys to keep their order: `std::stable_sort` (merge sort, O(n) extra memory)"
+    - "Only the top k: `std::partial_sort` or `std::nth_element`"
+    - "Small integer keys: counting or radix sort in O(n)"
+    - "Too big for memory: external merge sort"
+  answer: |
+    I start from the requirements. If I just need the records in order, `std::sort` is the right default: introsort, O(n log n) worst case, in place, and cache-friendly.
+
+    If records with equal keys must keep their existing order (I already sorted by name and now sort by city), I need a stable sort: `std::stable_sort`, a merge sort that uses extra memory.
+
+    If I only need the 100 best, sorting everything is wasted: `std::partial_sort` or `std::nth_element` do less work. If the keys are small integers (ages, scores 0–100), counting sort or radix sort runs in linear time. If the data does not fit in memory, I sort chunks and merge them (external merge sort).
+
+    For 10 million records I would also sort indices or pointers if the records are large, so the sort moves small values instead of big structs.
+  lesson: core.stdlib.algorithms
+
+- id: explain-hash-map
+  topic: "Algorithms compared"
+  question: "How does a hash table work, and what can make it slow?"
+  points:
+    - "A hash function maps a key to a bucket index; lookups go straight to that bucket"
+    - "Collisions handled by chaining (lists per bucket) or open addressing (probe nearby slots)"
+    - "The table grows (rehashes) when the load factor gets too high, keeping operations O(1) amortized"
+    - "Slow cases: a poor hash or adversarial keys put everything in one bucket (O(n)); rehashing spikes; pointer chasing in chained buckets"
+  answer: |
+    A hash table stores entries in an array of buckets. To find a key, it computes `hash(key)` and reduces it to a bucket index, so it can go straight there instead of searching. Different keys can land in the same bucket (a collision). `std::unordered_map` chains them in a list per bucket; open-addressing tables instead probe the next slots in the array.
+
+    As the table fills, collisions increase, so when the load factor (entries per bucket) passes a threshold the table allocates a bigger array and re-inserts everything. That rehash is O(n) but rare, so inserts are O(1) amortized.
+
+    It gets slow when the hash is poor or an attacker chooses keys that collide: everything piles into one bucket and lookups become O(n). Chained buckets also mean a pointer chase (a likely cache miss) per lookup, which is why open-addressing tables are often faster in practice. Reserving capacity up front avoids repeated rehashing.
+  lesson: core.stdlib.containers
+
+- id: explain-dynamic-programming
+  topic: "Algorithms compared"
+  question: "Explain dynamic programming with an example."
+  points:
+    - "Applies when a problem has optimal substructure and overlapping subproblems"
+    - "Solve each subproblem once and store the answer (memoization or a table)"
+    - "Define the state, the recurrence and the base cases"
+    - "A concrete example with its complexity, before and after"
+  answer: |
+    Dynamic programming applies when the best answer to a problem can be built from best answers to smaller versions of it, and the same smaller versions come up again and again. Instead of recomputing them, you solve each once and store the result.
+
+    Example: the fewest coins to make an amount from coins {1, 3, 4}. Let `best[a]` be the fewest coins for amount `a`. Base case: `best[0] = 0`. Recurrence: `best[a] = 1 + min(best[a − c])` over each coin `c ≤ a`. Filling the table for a from 1 up to the target gives the answer in O(amount × coins) time. A naive recursion tries every combination and is exponential, because it recomputes `best` for the same amounts many times. A greedy choice (always the biggest coin) fails here: for 6 it takes 4+1+1, but 3+3 is better.
+
+    The work is mostly in choosing the state. Once the recurrence is right, I can write it top-down with memoization or bottom-up as a table, and often keep only the last row to save memory.
+  lesson: core.data-and-memory.big-o
+
+- id: explain-shortest-path
+  topic: "Algorithms compared"
+  question: "How would you find the shortest route between two places on a map?"
+  points:
+    - "Model it as a graph: places are nodes, roads are weighted edges"
+    - "Unweighted: BFS. Non-negative weights: Dijkstra with a min-heap, O((V + E) log V)"
+    - "A* adds an admissible heuristic (straight-line distance) to explore toward the goal"
+    - "Negative weights: Bellman-Ford"
+    - "Real systems precompute (contraction hierarchies) for speed"
+  answer: |
+    I would model the map as a graph: intersections are nodes, road segments are edges weighted by distance or travel time.
+
+    If every edge cost the same, BFS would do. With weights, I would use Dijkstra's algorithm: keep a min-heap of (distance so far, node), repeatedly pop the closest unfinished node, and relax its outgoing edges. With a binary heap it runs in O((V + E) log V). It needs non-negative weights, which road lengths are.
+
+    For a single start and goal, A* is better: it orders the heap by distance so far plus a heuristic estimate of the remaining distance, such as the straight-line distance. As long as the heuristic never overestimates, the path is still optimal, and it explores far fewer nodes. Production routing engines go further and precompute shortcuts so queries over a continent take milliseconds.
+  lesson: domain.games.astar
+
+# ---- Operating systems ----
+- id: explain-process-thread
+  topic: "Operating systems"
+  question: "Explain the difference between a process and a thread, and when you would use each."
+  points:
+    - "A process has its own address space; threads of a process share memory (heap, globals) but each has its own stack"
+    - "Processes are isolated: a crash or bug stays contained; communication needs IPC"
+    - "Threads communicate cheaply through shared memory but need synchronization"
+    - "Creating and switching threads is cheaper than processes"
+    - "Use processes for isolation and robustness, threads for parallelism over shared data"
+  answer: |
+    A process is a running program with its own address space: other processes cannot see its memory, and the OS isolates them. A thread is a path of execution inside a process. All threads of a process share its heap, globals and open files; each has its own stack and registers.
+
+    That leads to the trade-off. Threads communicate cheaply, just by reading and writing shared data, but that sharing means data races unless access is synchronized with mutexes or atomics, and one thread's crash takes down the whole process. Processes are isolated: a crash or memory corruption stays inside one, and they can run with different privileges, but they must communicate through pipes, sockets or shared memory, and are heavier to create.
+
+    I use threads to make one program use several cores on shared data, such as a worker pool. I use processes when isolation matters: a browser runs each site in its own process, and a server might run untrusted plugins out of process.
+  lesson: core.concurrency.threads
+
+- id: explain-deadlock
+  topic: "Operating systems"
+  question: "What is a deadlock, and how do you prevent one?"
+  points:
+    - "Threads each hold a resource and wait for one another's, forever"
+    - "The four conditions: mutual exclusion, hold and wait, no preemption, circular wait"
+    - "Prevent by breaking one: a global lock order, taking all locks at once (`std::scoped_lock`), timeouts / try-lock"
+    - "Avoid holding a lock while calling unknown code"
+    - "Detect with tools (ThreadSanitizer lock-order inversion) and a thread dump"
+  answer: |
+    A deadlock is when two or more threads each hold something the other needs, and each waits for the other to release it, so none can proceed. The classic case: thread 1 holds lock A and wants B, thread 2 holds B and wants A.
+
+    It needs four conditions at once: mutual exclusion (a resource is held by one thread), hold and wait (holding one while waiting for another), no preemption (nobody can take a lock away), and circular wait. Prevention means breaking one of them. The practical one is circular wait: define a global order for locks and always acquire them in that order, or take several at once with `std::scoped_lock`, which uses a deadlock-avoidance algorithm. A `try_lock` with back-off also breaks hold-and-wait.
+
+    Design helps too: keep critical sections short and never call unknown code (callbacks, virtual functions) while holding a lock. When it happens anyway, a debugger's thread dump shows who waits on what, and ThreadSanitizer reports lock-order inversions before they deadlock in production.
+  lesson: core.concurrency.data-races
+
+- id: explain-virtual-memory
+  topic: "Operating systems"
+  question: "Explain virtual memory and why operating systems use it."
+  points:
+    - "Each process sees its own virtual address space, mapped to physical memory by page tables (the MMU translates)"
+    - "Isolation: a process cannot address another's memory"
+    - "Pages can be absent: page faults load them on demand from disk, or swap out cold pages"
+    - "Enables memory-mapped files, copy-on-write fork, shared libraries"
+    - "The TLB caches translations"
+  answer: |
+    With virtual memory every process gets its own address space, which looks like a large contiguous range of memory. The hardware's memory management unit translates each virtual address to a physical one using page tables that the kernel maintains, page by page (typically 4 KB).
+
+    That indirection gives several things. Isolation: a process can only reach physical pages mapped into its own tables, so it cannot read or corrupt another's. Flexibility: physical memory can be allocated in scattered pages while the program sees contiguous ranges. Overcommit and demand paging: a page need not be in RAM until it is touched; on first access a page fault lets the kernel load it, and rarely used pages can be written out to disk. And tricks: shared libraries mapped into many processes once, memory-mapped files, and copy-on-write `fork`.
+
+    The cost is translation, which the TLB caches so most accesses do not walk the page tables. If programs touch more memory than exists, the system thrashes.
+
+- id: explain-what-happens-at-startup
+  topic: "Operating systems"
+  question: "What happens between typing `./app` in a terminal and `main` starting?"
+  points:
+    - "The shell forks a child process and the child calls exec"
+    - "The kernel reads the executable's headers (ELF/PE) and maps its segments into a new address space"
+    - "The dynamic loader maps shared libraries and resolves symbols"
+    - "Runtime start-up code sets up the stack, arguments and environment, and runs static initializers"
+    - "Then `main(argc, argv)` is called; its return value goes to `exit`"
+  answer: |
+    The shell parses the command and calls `fork`, creating a copy of itself. The child calls `execve("./app", argv, envp)`. The kernel checks permissions, reads the executable's header (ELF on Linux), throws away the child's old address space, and maps the program's code and data segments into a fresh one, plus a stack holding the arguments and environment.
+
+    If the program uses shared libraries, the kernel starts the dynamic loader first. It maps each library (the C++ standard library, libc) and resolves the symbols the program uses.
+
+    Control then reaches the runtime's entry point (`_start`), not `main`. It sets up what C++ needs: it runs constructors of global and static objects, then calls `main(argc, argv)`. When `main` returns, its value is passed to `exit`, which runs static destructors and `atexit` handlers, flushes streams, and asks the kernel to end the process. The parent shell, waiting in `waitpid`, collects the exit status.
+  lesson: core.foundations.headers-and-build-model
+
+# ---- Computer architecture ----
+- id: explain-cache-friendly
+  topic: "Computer architecture"
+  question: "What makes code cache-friendly? Give an example of a change that speeds code up without changing its Big O."
+  points:
+    - "Memory moves in cache lines (~64 bytes); a RAM access costs ~100 ns versus ~1 ns for L1"
+    - "Spatial locality: use contiguous data, walk it in order (vector over list, row-major loops)"
+    - "Temporal locality: reuse data while it is hot (blocking / tiling)"
+    - "Data layout: struct of arrays for hot fields, smaller types, avoid pointer chasing"
+    - "Avoid false sharing between threads"
+  answer: |
+    The CPU is far faster than main memory: an L1 cache hit costs about a nanosecond, a trip to RAM about a hundred. Memory moves in 64-byte cache lines, and the hardware prefetcher fetches ahead when access is sequential. So cache-friendly code touches memory that is close together (spatial locality) and reuses it soon (temporal locality).
+
+    Concretely: prefer contiguous containers like `std::vector` over node-based ones like `std::list` or `std::map`, because each node is a separate allocation and a likely miss. Loop over 2D arrays in the order they are stored. If a hot loop reads only one field of a large struct, a struct-of-arrays layout lets every fetched byte be useful.
+
+    An example with the same Big O: summing a matrix column by column versus row by row. Both are O(n²), but row by row uses each cache line fully and can be several times faster. Another: replacing a `std::list` with a `std::vector` for a collection that is mostly iterated.
+  lesson: core.performance.layout
+
+- id: explain-cpu-pipeline
+  topic: "Computer architecture"
+  question: "Explain pipelining and branch prediction, and how they affect how you write fast code."
+  points:
+    - "A pipeline overlaps the stages of many instructions; modern cores also execute out of order and several per cycle"
+    - "Branches must be guessed before they are resolved; a misprediction flushes ~15–20 cycles of work"
+    - "Predictable branches are almost free; random ones are expensive"
+    - "Branchless code, sorting data, or hoisting checks out of loops helps"
+    - "Long dependency chains limit instruction-level parallelism"
+  answer: |
+    A CPU core works like an assembly line: while one instruction executes, later ones are being fetched and decoded, and modern cores also reorder independent instructions and run several per cycle. To keep the line full, the CPU must know which instructions come next, but a branch's direction is only known late. So it predicts, from the branch's history, and speculatively continues down the guessed path.
+
+    A correct guess costs almost nothing. A wrong one throws away the speculative work, around 15–20 cycles. That makes data-dependent, unpredictable branches expensive in hot loops: filtering random data with `if (x > threshold)` can be several times slower than filtering the same data sorted.
+
+    In practice: keep hot loops simple, move invariant checks out of them, use branch-free formulations (`count += (x > t)`) or let the compiler emit conditional moves, and keep separate accumulators to break long dependency chains. Then measure with a profiler that shows mispredictions, rather than guessing.
+  lesson: core.performance.measuring
+
+- id: explain-endianness
+  topic: "Computer architecture"
+  question: "What is endianness, and where does it bite you in practice?"
+  points:
+    - "Byte order of multi-byte values in memory: little-endian puts the least significant byte first (x86, most ARM)"
+    - "Network protocols and many file formats define big-endian (network byte order)"
+    - "Bites when writing raw structs to files or sockets, or reading binary formats"
+    - "Fix: serialize explicitly with shifts (or `htonl`/`std::byteswap`), never `memcpy` structs across machines"
+  answer: |
+    Endianness is the order in which a multi-byte value's bytes are stored. Little-endian machines (x86, and ARM as normally configured) put the least significant byte at the lowest address, so 0x12345678 is stored as 78 56 34 12. Big-endian stores 12 34 56 78. Network protocols use big-endian, called network byte order.
+
+    Inside one program it never matters. It bites at boundaries: writing an `int` (or a whole struct) to a file or socket with `fwrite`/`memcpy`, then reading it on a machine or in a protocol with the other order. Structs add padding and alignment differences too.
+
+    The robust fix is to define the wire format explicitly and serialize field by field: write the bytes with shifts (`out.push_back((v >> 24) & 0xFF)`, and so on), and read them back the same way. That code is correct on any machine. `htonl`/`ntohl` or C++23's `std::byteswap` also work when you know the host order.
+  lesson: domain.networking.binary-codec
+
+- id: explain-multicore-scaling
+  topic: "Computer architecture"
+  question: "You parallelized a loop over 8 cores and it only got 2× faster. What could be going on?"
+  points:
+    - "Amdahl's law: a serial portion caps the speed-up"
+    - "Memory bandwidth: the cores may all be waiting on RAM"
+    - "Contention: a shared lock or atomic serializes the threads"
+    - "False sharing of cache lines between threads"
+    - "Load imbalance, thread start-up overhead, or chunks too small; measure with a profiler"
+  answer: |
+    I would look at several usual suspects, measuring rather than guessing.
+
+    First Amdahl's law: if part of the work is still serial (setup, a final merge, I/O), that part caps the speed-up no matter how many cores run the rest. Second, memory bandwidth: if each iteration does little arithmetic per byte, all eight cores may be waiting on RAM together, and more cores cannot help. Third, contention: a mutex or a shared atomic counter updated every iteration serializes the threads. Fourth, false sharing: per-thread counters stored next to each other in one cache line make the line bounce between cores.
+
+    Then the overheads: threads started per call instead of a pool, chunks so small that scheduling dominates, or uneven chunks so some threads finish early and idle. A profiler (perf, VTune) shows whether time goes to waiting on locks, cache misses or idling. The fixes are per-thread accumulators combined at the end, padding to separate cache lines, bigger and balanced chunks, and more work per byte loaded.
+  lesson: core.performance.layout
+
+# ---- Networking ----
+- id: explain-url-to-page
+  topic: "Networking"
+  question: "What happens when you type a URL into a browser and press Enter?"
+  points:
+    - "Parse the URL; DNS resolves the host name to an IP address (with caches at each level)"
+    - "TCP connection (three-way handshake) to port 443"
+    - "TLS handshake: certificate check, key agreement"
+    - "HTTP request; the server (maybe behind a load balancer or CDN) responds"
+    - "The browser parses HTML, fetches CSS, JS and images, builds the DOM, lays out and paints"
+  answer: |
+    The browser parses the URL into scheme, host, port and path. It needs the host's IP address, so it asks DNS, checking its own cache, then the operating system's, then a resolver, which may walk from the root servers to the domain's name servers.
+
+    With an IP, it opens a TCP connection to port 443: SYN, SYN-ACK, ACK. Then the TLS handshake: the server presents its certificate, the browser verifies the chain and the name, and both sides agree on session keys. Now it sends the HTTP request, `GET /path` with headers such as Host, cookies and accepted encodings. On the server side the request may pass a CDN or load balancer before an application server builds the response.
+
+    The browser receives the HTML and parses it into the DOM. Along the way it finds CSS, scripts and images and fetches them (reusing the connection; HTTP/2 multiplexes many requests on it). It builds the style tree, lays out boxes, paints and composites, and runs JavaScript, which may fetch more. Caching at every layer (DNS, HTTP cache, CDN) can skip much of this on a second visit.
+  lesson: domain.networking.urls
+
+- id: explain-tcp-vs-udp
+  topic: "Networking"
+  question: "Compare TCP and UDP, and give a use case for each."
+  points:
+    - "TCP: connection-oriented, reliable, ordered byte stream, flow and congestion control"
+    - "UDP: connectionless datagrams, no delivery or order guarantee, very low overhead"
+    - "TCP's head-of-line blocking: one lost packet delays everything after it"
+    - "TCP for web pages, file transfer, databases; UDP for voice, video, games, DNS"
+    - "QUIC (HTTP/3) builds reliability on top of UDP"
+  answer: |
+    TCP gives an application a reliable, ordered stream of bytes. It sets up a connection with a handshake, numbers bytes, acknowledges and retransmits lost data, delivers in order, and adapts its speed to the receiver (flow control) and to the network (congestion control). UDP just sends independent datagrams: each may be lost, duplicated or arrive out of order, and there is no connection setup.
+
+    The trade-off is latency against guarantees. TCP's in-order delivery means one lost packet stalls everything behind it until it is retransmitted (head-of-line blocking). For a web page, a file or a database query that is what you want: every byte must arrive. For a voice call, a video stream or a game sending position updates, a late packet is useless, and UDP lets the application skip it and keep going. DNS uses UDP because a query and its answer each fit in one packet, and a handshake would double the time.
+
+    Many modern protocols build exactly the reliability they need on UDP: QUIC, under HTTP/3, does its own reliability and encryption per stream to avoid TCP's head-of-line blocking.
+
+- id: explain-https
+  topic: "Networking"
+  question: "How does HTTPS keep a connection secure?"
+  points:
+    - "TLS between TCP and HTTP: confidentiality, integrity, server authentication"
+    - "Certificate: binds the domain to a public key, signed by a trusted CA; browser verifies chain, name and dates"
+    - "Key exchange (ephemeral Diffie-Hellman) agrees on a shared secret; forward secrecy"
+    - "Symmetric authenticated encryption (AES-GCM, ChaCha20-Poly1305) for the data"
+  answer: |
+    HTTPS is HTTP carried inside a TLS connection, which provides three things: confidentiality (eavesdroppers see only ciphertext), integrity (any modification is detected), and authentication of the server.
+
+    During the handshake the server sends its certificate: its domain name and public key, signed by a certificate authority. The browser checks the signature chain up to a root it trusts, that the name matches the URL, and that the certificate is valid. Client and server then perform an ephemeral Diffie-Hellman key exchange, and the server signs the exchange with its private key, proving it owns the certificate. Both end up with the same secret, which no observer can compute, and because the keys are ephemeral, recording the traffic and stealing the server's key later does not decrypt it (forward secrecy).
+
+    From that secret they derive symmetric keys, and all HTTP data is then encrypted and authenticated with a fast cipher such as AES-GCM. Asymmetric crypto is used only where needed, because it is much slower.
+
+- id: explain-scale-web-service
+  topic: "Networking"
+  question: "A web service is getting too slow under load. How would you scale it?"
+  points:
+    - "Measure first: find the bottleneck (CPU, database, network, a lock)"
+    - "Cache: CDN for static content, an in-memory cache for hot data"
+    - "Scale out stateless app servers behind a load balancer"
+    - "Database: indexes and query fixes, read replicas, then sharding"
+    - "Move slow work to background queues; set timeouts and limits"
+  answer: |
+    I would start by measuring where time goes: request latencies per endpoint, CPU and memory on the servers, slow queries in the database. Scaling the wrong component wastes money.
+
+    Then the cheap wins. Caching: put static assets behind a CDN, cache expensive results in memory (Redis) with sensible expiry, and use HTTP caching headers. Query fixes: missing indexes and N+1 queries are common culprits.
+
+    To handle more traffic I would keep the application servers stateless (sessions in a shared store or signed tokens), so I can run more of them behind a load balancer and add instances as load grows. The database is usually the hardest part: read replicas take read traffic, and beyond that, partitioning the data (sharding) by a key such as user id. Slow work that need not happen inside the request, such as sending emails or generating reports, goes onto a queue for background workers. Finally, timeouts, rate limits and back-pressure stop overload in one part from cascading through the rest.
+  lesson: domain.systems.consistent-hashing
+
+# ---- Databases and SQL ----
+- id: explain-index-tradeoffs
+  topic: "Databases and SQL"
+  question: "How do database indexes work, and what are their trade-offs?"
+  points:
+    - "Usually a B-tree (B+-tree) of key → row location; O(log n) lookups and ordered range scans"
+    - "Composite indexes and the leftmost-prefix rule"
+    - "Costs: every write updates every index; disk space; memory"
+    - "Not used for functions on the column, leading wildcards, or low-selectivity filters"
+    - "Check with EXPLAIN; index what you query"
+  answer: |
+    An index is a separate data structure that lets the database find rows by a column's value without scanning the whole table. Usually it is a B+-tree: a shallow, wide tree sorted by the key, whose leaves point at rows (or contain them, for a clustered index). A lookup takes a few page reads, and because the leaves are sorted and linked, range queries and ORDER BY on the key are efficient too.
+
+    A composite index on (last_name, first_name) works for queries on last_name, or on both, but not on first_name alone: the leftmost-prefix rule, like a phone book.
+
+    The costs: every insert, update or delete must also update each index, so writes slow down; indexes take disk and memory. And an index is not used when the query wraps the column in a function (`LOWER(email)`), uses a leading wildcard, or matches a large fraction of the table, where a sequential scan is cheaper. I add indexes for real query patterns and check with EXPLAIN that they are used.
+  lesson: core.heroes.mini-database
+
+- id: explain-acid
+  topic: "Databases and SQL"
+  question: "Explain ACID, with an example of what goes wrong without each property."
+  points:
+    - "Atomicity: all or nothing (a transfer cannot half-happen)"
+    - "Consistency: constraints hold after every transaction (no negative balance if forbidden)"
+    - "Isolation: concurrent transactions do not see each other's partial work (lost updates, dirty reads)"
+    - "Durability: committed data survives a crash (write-ahead log flushed at commit)"
+  answer: |
+    ACID describes what a transaction guarantees. Take a bank transfer of £100 from A to B.
+
+    Atomicity: both updates happen or neither does. Without it, a crash between "subtract from A" and "add to B" makes £100 disappear. Consistency: the transaction takes the database from one valid state to another, respecting constraints, such as a balance that must not go negative or a foreign key that must point at a real account. Without it, invalid data gets stored.
+
+    Isolation: concurrent transactions behave as if they ran in some order. Without it, two transfers that both read A's balance as £500 and both write back their own result lose one of the debits. Databases offer levels, from read committed to serializable, trading strictness for concurrency. Durability: once COMMIT returns, the change survives a power cut. Databases do this with a write-ahead log flushed to disk before the commit is acknowledged; without it, a "successful" transfer could vanish on restart.
+  lesson: core.heroes.mini-database
+
+- id: explain-schema-design
+  topic: "Databases and SQL"
+  question: "Design a schema for a simple library: books, members, and loans."
+  points:
+    - "Tables: books, members, loans (the relationship has its own data: dates)"
+    - "Primary keys on each; loans has foreign keys to books and members"
+    - "Normalized: no copies of member or book details in loans"
+    - "Constraints: a book can be on one active loan at a time; due date after loan date"
+    - "Indexes for the real queries: active loans per member, overdue loans"
+  answer: |
+    Three tables. `books(id PRIMARY KEY, isbn, title, author)`; if the library owns several copies of a title I would split that into `titles` and `copies`. `members(id PRIMARY KEY, name, email UNIQUE)`. And `loans(id PRIMARY KEY, copy_id REFERENCES copies(id), member_id REFERENCES members(id), loaned_on DATE NOT NULL, due_on DATE NOT NULL, returned_on DATE NULL)`.
+
+    A loan is a many-to-many relationship between members and copies over time, with its own data (dates), so it gets its own table. It is normalized: a loan stores only keys, so a member's email lives in one place.
+
+    Constraints keep it consistent: `CHECK (due_on > loaned_on)`, and "one active loan per copy", which in PostgreSQL is a partial unique index on `copy_id WHERE returned_on IS NULL`. For the queries the app runs, I would index `loans(member_id)` for "my loans" and `loans(due_on) WHERE returned_on IS NULL` for the overdue report. Then I would check those with EXPLAIN on realistic data.
+
+- id: explain-sql-vs-nosql
+  topic: "Databases and SQL"
+  question: "How would you decide between a relational database and a NoSQL store for a new project?"
+  points:
+    - "Start from the data's shape and the access patterns"
+    - "Relational: relationships, ad-hoc queries and joins, multi-row transactions, constraints"
+    - "Document / key-value: self-contained records fetched by key, flexible schema, horizontal scale"
+    - "Consistency needs (strong versus eventual)"
+    - "Team familiarity and operations; a relational default is often right"
+  answer: |
+    I would start from the data and how it will be used. If the data is highly related (customers, orders, products, payments), needs ad-hoc questions answered with joins, and must stay consistent across several records in one transaction, a relational database such as PostgreSQL is the natural fit. It also enforces constraints, so bad data is rejected at the source.
+
+    A document store fits when records are self-contained and usually read and written whole: a user profile, a product with varying attributes, an event. A key-value store fits pure lookup by key at very high volume (sessions, caches). These systems typically scale out horizontally more easily and allow flexible schemas, in exchange for weaker joins, and sometimes eventual rather than strong consistency.
+
+    In practice I default to a relational database unless a specific access pattern or scale requirement says otherwise, because it handles changing requirements well. Many systems end up with both: relational as the source of truth, plus Redis for caching or a search engine for full-text queries.
+
+# ---- Security ----
+- id: explain-password-storage
+  topic: "Security"
+  question: "How would you implement user login securely?"
+  points:
+    - "Never store passwords: store a salted, slow, memory-hard hash (Argon2id, bcrypt, scrypt)"
+    - "HTTPS everywhere; generic error messages; rate limiting and lockout against guessing"
+    - "Session tokens from a CSPRNG; cookies HttpOnly, Secure, SameSite; expire and rotate"
+    - "Offer MFA; check against breached passwords"
+    - "Constant-time comparison; log suspicious activity"
+  answer: |
+    Passwords are never stored. At sign-up I generate a random salt and store the output of a slow, memory-hard password hash: Argon2id (or bcrypt or scrypt), with a cost tuned to take tens of milliseconds. If the database leaks, each guess is expensive and every account must be attacked separately. I would also reject passwords found in known breach lists.
+
+    Login happens over HTTPS only. I recompute the hash with the stored salt and compare in constant time. The error says "wrong email or password" without revealing which. Rate limits per account and per IP slow down guessing.
+
+    On success I issue a session token from a cryptographically secure random generator, in a cookie marked HttpOnly (scripts cannot read it), Secure (HTTPS only) and SameSite (blocks most CSRF). Sessions expire, and the token is rotated at login to prevent fixation. I would offer multi-factor authentication, ideally security keys, and log and alert on unusual patterns such as many failures or a new country.
+
+- id: explain-injection
+  topic: "Security"
+  question: "What do SQL injection and cross-site scripting have in common, and how do you prevent both?"
+  points:
+    - "Both mix untrusted data into code (SQL text, HTML/JavaScript) so the data is interpreted as code"
+    - "SQL injection: parameterized queries, never string concatenation"
+    - "XSS: context-aware output escaping (framework defaults), sanitize rich HTML, Content Security Policy"
+    - "Validate input as defence in depth, but the fix is separating code from data"
+  answer: |
+    Both are injection flaws: untrusted input is concatenated into something that gets interpreted as code. In SQL injection, a name like `' OR '1'='1` changes the meaning of the query. In XSS, a comment containing `<script>` becomes part of the page and runs in other users' browsers with the site's privileges.
+
+    The root fix for both is to keep code and data separate. For SQL that means parameterized queries: the statement is written with placeholders (`WHERE name = ?`) and values are bound separately, so the database never parses them as SQL. For HTML it means escaping output for its context: in HTML text, `<` becomes `&lt;`; inside attributes, URLs or JavaScript the rules differ. Frameworks like React escape text by default, so the danger is in bypasses such as `dangerouslySetInnerHTML`; if rich HTML must be allowed, I run it through a well-tested sanitizer.
+
+    Then defence in depth: validate input against what is expected, run the database account with least privilege, and set a Content Security Policy so that even injected script cannot load or run freely.
+
+- id: explain-secure-cpp
+  topic: "Security"
+  question: "What practices make a C++ codebase more secure?"
+  points:
+    - "Avoid memory-unsafe patterns: containers, `std::string`, `std::span`, smart pointers, no raw buffers"
+    - "Compiler warnings as errors; static analysis"
+    - "Sanitizers (ASan, UBSan, TSan) in tests; fuzzing for parsers"
+    - "Hardening flags in release (stack protector, FORTIFY_SOURCE, PIE, RELRO, CFI)"
+    - "Validate all input sizes; careful integer arithmetic for lengths"
+  answer: |
+    Most C++ vulnerabilities are memory-safety bugs: buffer overflows, use-after-free, out-of-bounds reads, integer overflows in size calculations. So the first line is writing code where those are hard to express: `std::vector` and `std::string` instead of raw arrays and `char*`, `std::span` and `std::string_view` to pass ranges with their sizes, smart pointers for ownership, and checked access (`.at()` or hardened library modes) where indexes come from input.
+
+    Then catch what slips through. Build with `-Wall -Wextra -Werror` and run static analysis (clang-tidy). Run the test suite under AddressSanitizer and UndefinedBehaviorSanitizer, and ThreadSanitizer for concurrent code. Fuzz anything that parses untrusted input, such as file formats or network messages: fuzzers combined with sanitizers find the edge cases humans miss.
+
+    For release builds, enable the hardening the toolchain offers: stack protectors, `_FORTIFY_SOURCE`, position-independent executables for ASLR, full RELRO, and control-flow integrity where available. And treat input sizes with suspicion: check lengths before allocating or copying, and watch for overflow in `count * size`.
+  lesson: core.testing.fuzzing
+
+- id: explain-threat-model
+  topic: "Security"
+  question: "How would you approach the security of a new feature?"
+  points:
+    - "Threat model: what are the assets, who are the attackers, what are the entry points"
+    - "Walk the data flow and trust boundaries; a checklist such as STRIDE"
+    - "Design controls: authentication, authorization on every request, validation, least privilege, encryption"
+    - "Test: abuse cases, dependency scanning, fuzzing; review"
+    - "Plan for failure: logging, monitoring, incident response"
+  answer: |
+    I would start with a lightweight threat model. What does the feature protect (user data, money, availability)? Who might attack it (anonymous users, logged-in users acting beyond their rights, insiders)? Where does untrusted data enter? Drawing the data flow with its trust boundaries makes risky spots visible. STRIDE (spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege) is a useful checklist at each boundary.
+
+    That drives the design. Authenticate users and check authorization on the server for every request and every object, not only in the UI. Validate and encode data at boundaries. Give each component only the permissions it needs. Encrypt sensitive data in transit and at rest. Keep secrets out of code.
+
+    Then verify. I would write tests for abuse cases (another user's id, huge inputs, missing fields), scan dependencies, fuzz parsers, and get a review from someone with fresh eyes. Finally, assume something will still go wrong: log security-relevant events, monitor and alert on them, and know how to roll back and rotate keys.
+
+# ---- Software engineering ----
+- id: explain-debugging-process
+  topic: "Software engineering"
+  question: "Walk me through how you debug a problem you have never seen before."
+  points:
+    - "Reproduce it reliably, ideally with a small automated test"
+    - "Gather evidence: error messages, logs, stack traces, what changed recently"
+    - "Form a hypothesis and test it; bisect (code with git bisect, input by shrinking it)"
+    - "Use the right tools: debugger, sanitizers, profiler, logging"
+    - "Fix the root cause, add a regression test, and look for the same bug elsewhere"
+  answer: |
+    First I make it reproducible, because a bug I cannot trigger on demand cannot be confirmed fixed. Ideally I capture it as a failing automated test. Then I gather evidence: the exact error, logs, a stack trace or core dump, and what changed recently (a deploy, a dependency, the input data).
+
+    Then I narrow it down instead of reading code at random. I form a hypothesis and design a check that would prove it wrong: a breakpoint, a log line, an assertion. I bisect wherever possible: `git bisect` to find the commit that introduced it, shrinking the input to the smallest one that still fails, or disabling halves of a pipeline. For C++ I reach early for sanitizers: AddressSanitizer or UBSan often point straight at memory bugs that otherwise show up far from their cause.
+
+    Once found, I fix the root cause rather than the symptom, keep the failing test as a regression test, and ask whether the same mistake exists elsewhere. If it was hard to find, I improve logging or assertions so the next one is easier.
+  lesson: core.testing.reading-output
+
+- id: explain-testing-strategy
+  topic: "Software engineering"
+  question: "How would you test a new component, such as a parser for a configuration file format?"
+  points:
+    - "Unit tests: valid inputs, each feature, and expected errors with positions"
+    - "Edge cases: empty input, huge input, odd whitespace, Unicode, duplicates"
+    - "Property-based tests or round-trips (parse(print(x)) == x)"
+    - "Fuzzing with sanitizers for crashes on hostile input"
+    - "Integration test where it is used; run all of it in CI"
+  answer: |
+    I would start with unit tests written from the format's specification: one test per feature (keys, sections, quoting, comments), and one per error the parser must report, checking the message and the line and column. Then the edge cases: an empty file, only comments, trailing whitespace, Windows line endings, very long lines, duplicate keys, non-ASCII text, a missing newline at the end.
+
+    Hand-written examples only cover what I think of, so I would add a round-trip property: generating configurations, printing them, parsing them back, and checking I get the same value. And because a parser reads untrusted input, I would fuzz it under AddressSanitizer and UBSan: the fuzzer finds inputs that crash or hang, and each becomes a regression test.
+
+    Finally an integration test where the application loads a real config file, and everything runs in CI on every change, with coverage reports to spot untested branches.
+  lesson: core.testing.fuzzing
+
+- id: explain-design-tradeoff
+  topic: "Software engineering"
+  question: "Tell me about a technical trade-off you would make between doing something quickly and doing it properly."
+  points:
+    - "Clarify the real constraint (a deadline, a demo, uncertain requirements)"
+    - "Make the shortcut deliberate and contained (behind an interface, behind a flag)"
+    - "Do not cut corners on correctness, security or data integrity"
+    - "Record the debt (a ticket, a comment) and plan to pay it"
+    - "Communicate the risk to the people affected"
+  answer: |
+    I treat it as a deliberate decision rather than a choice between good and bad engineering. First I check what the real constraint is: a fixed date, validating an idea that might be thrown away, or unclear requirements. A prototype for a customer demo deserves different standards from code that moves money.
+
+    When I take a shortcut, I contain it. For example, I might start with an in-memory implementation behind a `Storage` interface instead of the final database layer, or support only the common case behind a feature flag. Callers do not depend on the shortcut, so replacing it later is local. Some corners I do not cut: correctness of the core path, security and data integrity. Losing or corrupting data costs more than the time saved.
+
+    Then I make the debt visible: a ticket describing what was simplified and the risk, and a note to the team or product owner so it gets scheduled rather than forgotten. Paying it down when we next work in that area keeps it from compounding.
+
+- id: explain-code-quality
+  topic: "Software engineering"
+  question: "What makes code maintainable? How do you keep a codebase healthy as it grows?"
+  points:
+    - "Clear names and small functions with one job; obvious data ownership"
+    - "Tests that make change safe; fast feedback"
+    - "Automate style and checks: formatter, linters, sanitizers, CI"
+    - "Consistent conventions; code review focused on design and correctness"
+    - "Refactor continuously; document the why, not the what"
+  answer: |
+    Maintainable code is code the next person (often me in six months) can change confidently. That comes from clarity: names that say what things mean, functions that do one thing, explicit data ownership, and modules with narrow interfaces so a change stays local. Comments explain why something is done a certain way; the code itself should say what.
+
+    Confidence comes from tests. A fast, reliable test suite that runs on every change lets people refactor without fear, and that is what keeps design from decaying.
+
+    At scale I would automate everything a machine can check: a formatter so style is never discussed, linters and static analysis, sanitizers in CI, and warnings treated as errors. Code review then focuses on what tools cannot judge: correctness, design and readability. Beyond that, the habit of leaving code a little better than you found it, and a regular budget for paying down technical debt, keep a growing codebase healthy.
+  lesson: core.testing.static-analysis

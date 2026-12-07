@@ -73,6 +73,16 @@ try {
       ["settings", "/settings", () => page.getByRole("heading", { name: "Appearance" }).waitFor()],
       ["profile", "/profile", () => page.locator("main.profile").waitFor()],
       ["warm-up", "/warmup", () => page.locator("main.warmup").waitFor()],
+      ["interview quiz", "/interview", () => page.locator(".deck-table").waitFor()],
+      ["interview open question", "/interview?tab=open", async () => {
+        await page.getByRole("button", { name: "Show the model answer" }).click();
+        await page.locator(".model-answer").waitFor();
+      }],
+      ["interview behavioural", "/interview?tab=behavioural", async () => {
+        await page.locator("details.behavioural summary").first().click();
+        await page.locator(".note-field textarea").first().waitFor();
+      }],
+      ["interview coding", "/interview?tab=coding", () => page.getByRole("heading", { name: "Coding problems" }).waitFor()],
     ];
     for (const [name, path, ready] of pages) {
       await page.goto(`${APP}/#${path}`);

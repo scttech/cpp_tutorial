@@ -1,0 +1,23 @@
+ladder:
+  - level: 1
+    text: "Draw it. Reversing means pointing every next at the node before it. You need to remember three things as you walk: the part already reversed (prev), the node you are at (cur), and the rest of the list (cur->next, which you are about to overwrite). For the other three functions, use two pointers moving at different speeds."
+  - level: 2
+    text: "reverse: Node* prev = nullptr; Node* cur = head; while (cur) { Node* next = cur->next; cur->next = prev; prev = cur; cur = next; } return prev. middle: slow = fast = head; while (fast && fast->next) { slow = slow->next; fast = fast->next->next; } return slow."
+  - level: 3
+    text: "has_cycle: the same loop as middle, but after each move check if (slow == fast) return true; if the loop ends (fast hit the end), return false. cycle_start: run that loop to find the meeting node (return nullptr if there is none); then put one pointer back at head and move both one step at a time until they are equal: that node is the start."
+  - level: 4
+    text: |
+      inline const Node* cycle_start(const Node* head) {
+          const Node* slow = head;
+          const Node* fast = head;
+          while (fast && fast->next) {
+              slow = slow->next;
+              fast = fast->next->next;
+              if (slow == fast) {
+                  const Node* a = head;
+                  while (a != slow) { a = a->next; slow = slow->next; }
+                  return a;
+              }
+          }
+          return nullptr;
+      }

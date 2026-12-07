@@ -1,0 +1,247 @@
+# Interview prep: operating systems. Asked on the Interview page, and (unless turned off in Settings) in the daily warm-up.
+- id: iv-os-what-is-os
+  topic: "Operating systems"
+  question: "Which job is NOT a core responsibility of an operating system kernel?"
+  choices: ["Scheduling processes and threads on the CPUs", "Compiling programs to machine code", "Managing memory and address spaces", "Mediating access to devices and files"]
+  answer: 1
+  explain: "The kernel shares the hardware safely between programs: CPU time (scheduling), memory (virtual memory), devices and files (drivers, file systems), and enforces isolation. Compilers are ordinary user programs."
+  worked: |
+    1. Programs must not trample each other, yet all share one machine.
+    2. The kernel decides who runs (scheduler), who sees which memory (virtual memory), and who may use which device or file (permissions, drivers).
+    3. Programs ask for these services through system calls.
+    4. A compiler is just another program that runs on top.
+
+- id: iv-os-context-switch
+  topic: "Operating systems"
+  question: "What happens in a context switch?"
+  choices: ["The kernel saves the running thread's registers and state and loads another thread's, so the CPU continues that thread", "The program is recompiled", "The monitor switches resolution", "The process is copied to disk"]
+  answer: 0
+  explain: "Switching saves the program counter, stack pointer and other registers, then restores another thread's. Switching between processes also changes the address space, which flushes TLB entries: one reason thread switches are cheaper."
+  worked: |
+    1. A timer interrupt (or a blocking system call) enters the kernel.
+    2. The kernel stores the current thread's registers in its control block.
+    3. The scheduler picks the next thread and restores its registers (and, if it belongs to another process, its page tables).
+    4. Cost: microseconds of direct work, plus cold caches and TLB afterwards. Too many switches waste CPU.
+
+- id: iv-os-scheduling-round-robin
+  topic: "Operating systems"
+  question: "What does a round-robin scheduler do?"
+  choices: ["Runs the shortest job first", "Runs one program to completion before starting the next", "Picks a random thread each time", "Gives each ready thread a fixed time slice in turn, then moves it to the back of the queue"]
+  answer: 3
+  explain: "Round robin is fair and responsive: no thread waits more than (n − 1) slices. Too short a slice wastes time switching; too long makes interactive programs feel sluggish. Real schedulers add priorities on top."
+  worked: |
+    1. Ready queue: A, B, C. Time slice: 10 ms.
+    2. A runs 10 ms, goes to the back: B, C, A.
+    3. B runs, then C, then A again.
+    4. A thread that blocks (on I/O) before its slice ends leaves the queue until the I/O completes.
+
+- id: iv-os-starvation
+  topic: "Operating systems"
+  question: "Under strict priority scheduling, what is starvation and the usual fix?"
+  choices: ["Running out of memory; add swap", "A thread that finishes too early; add a sleep", "A low-priority thread never runs because higher-priority work keeps arriving; fix it with aging (raise a waiting thread's priority over time)", "Two threads waiting on each other; add a lock"]
+  answer: 2
+  explain: "If the scheduler always runs the highest priority ready thread, a constant stream of high-priority work can keep a low one waiting forever. Aging gradually raises its priority until it gets a turn."
+  worked: |
+    1. Priorities: H (high) jobs arrive every millisecond; L (low) is ready.
+    2. Strict priority always picks an H job: L never runs. That is starvation.
+    3. Aging: each tick L waits, its effective priority rises.
+    4. Eventually L outranks new H jobs, runs, and drops back.
+
+- id: iv-os-deadlock-prevention
+  topic: "Operating systems"
+  question: "Two threads each need locks A and B. What reliably prevents them deadlocking?"
+  choices: ["Add a sleep before taking the second lock", "Make every thread take the locks in the same global order (or take both at once with `std::scoped_lock`)", "Use more threads", "Make the locks recursive"]
+  answer: 1
+  explain: "Deadlock needs a cycle of waiting. If everyone takes A before B, no thread can hold B while waiting for A, so no cycle can form. `std::scoped_lock(a, b)` takes several mutexes with a deadlock-avoidance algorithm."
+  worked: |
+    1. Thread 1 takes A then B; thread 2 takes B then A.
+    2. 1 holds A and waits for B; 2 holds B and waits for A: each waits forever.
+    3. A global order (always A before B) breaks the circular wait condition.
+    4. In C++: `std::scoped_lock lock(a, b);` locks both safely regardless of argument order.
+  lesson: core.concurrency.data-races
+
+- id: iv-os-race-condition
+  topic: "Operating systems"
+  question: "Two threads each run `++counter` 1,000,000 times on a shared `int`. Why might the result be less than 2,000,000?"
+  choices: ["`++` is a read-modify-write: both threads can read the same old value and both write old + 1, losing an increment (a data race, undefined behaviour in C++)", "`int` overflows", "Threads run one at a time", "The compiler removes one of the loops"]
+  answer: 0
+  explain: "Increment is load, add, store. Interleave two of them and one update is lost. In C++ an unsynchronized write racing with another access is undefined behaviour. Use `std::atomic<int>` or a mutex."
+  worked: |
+    1. counter = 5. Thread 1 loads 5. Thread 2 loads 5.
+    2. Thread 1 stores 6. Thread 2 stores 6.
+    3. Two increments, one effect: a lost update.
+    4. Fix: `std::atomic<int> counter;` (the increment is one indivisible operation), or a `std::mutex` around it.
+  lesson: core.concurrency.data-races
+
+- id: iv-os-critical-section
+  topic: "Operating systems"
+  question: "What is a critical section?"
+  choices: ["The part of the kernel that boots the machine", "A section of memory that cannot be paged out", "The main function", "Code that accesses shared state and must not be executed by more than one thread at a time"]
+  answer: 3
+  explain: "A critical section is protected by mutual exclusion, typically a mutex: lock on entry, unlock on exit (with RAII, `std::lock_guard`). Keep critical sections short; work done while holding a lock blocks everyone else."
+  worked: |
+    1. Updating a shared map from several threads: the insertion is a critical section.
+    2. Wrap it: `{ std::lock_guard g(m); map[k] = v; }`.
+    3. Only one thread can hold `m`, so only one is inside at a time.
+    4. Do slow work (I/O, computing v) before taking the lock, not inside it.
+  lesson: core.concurrency.data-races
+
+- id: iv-os-paging
+  topic: "Operating systems"
+  question: "What is paging?"
+  choices: ["Printing a document", "Splitting a file into lines", "Dividing virtual and physical memory into fixed-size pages (often 4 KB) and mapping each virtual page to any physical frame through page tables", "Compressing memory"]
+  answer: 2
+  explain: "Fixed-size pages make allocation simple (any free frame fits) and avoid external fragmentation. The page table maps virtual page numbers to frames; pages can also be marked absent (on disk) or protected (read-only, no-execute)."
+  worked: |
+    1. A 32-bit address with 4 KB pages: the top 20 bits are the page number, the low 12 bits the offset.
+    2. The MMU looks the page number up in the page table to find the physical frame.
+    3. Physical address = frame base + offset.
+    4. Each process has its own page table: that is what keeps address spaces apart.
+
+- id: iv-os-tlb
+  topic: "Operating systems"
+  question: "What is the TLB?"
+  choices: ["A network protocol", "A small cache in the CPU of recent virtual-to-physical page translations, so most memory accesses skip the page table walk", "The kernel's list of threads", "A kind of hard drive"]
+  answer: 1
+  explain: "A page table walk takes several memory reads. The Translation Lookaside Buffer caches recent translations. Code that touches memory scattered across many pages gets TLB misses; huge pages (2 MB) cover more memory per entry."
+  worked: |
+    1. Every load needs the physical address of its virtual address.
+    2. Walking a 4-level page table would cost 4 extra memory reads.
+    3. The TLB remembers recent translations: a hit costs about nothing.
+    4. Random access over gigabytes misses the TLB often, which is part of why scattered access is slow.
+
+- id: iv-os-thrashing
+  topic: "Operating systems"
+  question: "What is thrashing?"
+  choices: ["The system spends most of its time moving pages between memory and disk because the working sets of running programs do not fit in RAM", "A CPU running too hot", "A loop that never ends", "Rapid context switching between two threads"]
+  answer: 0
+  explain: "When programs actively use more memory than exists, nearly every access page-faults and evicts a page another program is about to need. The disk becomes the bottleneck and progress nearly stops. The fix is less concurrent work or more memory."
+  worked: |
+    1. 16 GB of RAM, three programs each actively using 8 GB.
+    2. Running one evicts pages the others need; switching back faults them in again.
+    3. Disk is ~1000× slower than RAM, so CPU use drops while the disk is pegged.
+    4. Fix: run fewer things at once, reduce memory use, or add RAM.
+
+- id: iv-os-user-kernel-mode
+  topic: "Operating systems"
+  question: "Why do CPUs have separate user mode and kernel mode?"
+  choices: ["To save power", "To run two operating systems at once", "So programs run faster", "So ordinary programs cannot run privileged instructions or touch other processes' memory and devices directly: they must ask the kernel through system calls"]
+  answer: 3
+  explain: "In user mode, privileged instructions (changing page tables, disabling interrupts, talking to devices) trap. A system call switches to kernel mode at a controlled entry point. A buggy program can crash itself but not the machine."
+  worked: |
+    1. A program wants to read a file.
+    2. It cannot talk to the disk controller: in user mode that instruction faults.
+    3. It calls `read()`, which executes a syscall instruction: the CPU switches to kernel mode at a fixed kernel entry.
+    4. The kernel checks permissions, does the I/O, and returns to user mode with the result.
+
+- id: iv-os-fork-exec
+  topic: "Operating systems"
+  question: "On Unix, how does a shell start a program?"
+  choices: ["It jumps to the program's main function", "It asks the compiler to run it", "`fork()` makes a copy of the shell process; the child calls `exec()` to replace itself with the program; the parent `wait()`s for it", "It loads the program as a thread of the shell"]
+  answer: 2
+  explain: "fork duplicates the process (cheaply, with copy-on-write pages); exec loads a new program into the current process. Between them the child can set up redirections and pipes, which is how `ls > out.txt` works."
+  worked: |
+    1. `pid = fork()`: now two processes; the child sees 0, the parent the child's pid.
+    2. In the child: set up redirections (`dup2`), then `execvp("ls", args)`: the shell's code is replaced by ls.
+    3. In the parent: `waitpid(pid, ...)` until ls exits, then print the next prompt.
+    4. Copy-on-write makes fork cheap: pages are copied only if someone writes them.
+
+- id: iv-os-ipc
+  topic: "Operating systems"
+  question: "Which is NOT a way for two processes to communicate?"
+  choices: ["A pipe", "A global variable in one of the programs", "A socket", "Shared memory"]
+  answer: 1
+  explain: "Processes have separate address spaces, so a global in one is invisible to the other. They communicate through kernel-provided channels: pipes, sockets, message queues, shared memory segments, signals, or files."
+  worked: |
+    1. Process A's globals live in A's address space only.
+    2. Pipe: a byte stream from one process to another (`ls | grep x`).
+    3. Socket: a byte stream or datagrams, even between machines.
+    4. Shared memory: the same physical pages mapped into both (fastest, but needs synchronization).
+
+- id: iv-os-zombie
+  topic: "Operating systems"
+  question: "What is a zombie process?"
+  choices: ["A process that has exited but whose parent has not yet collected its exit status with `wait()`", "A process infected with malware", "A process using 100% CPU", "A process with no threads"]
+  answer: 0
+  explain: "The kernel keeps a small entry (pid, exit status) until the parent reads it. Parents that never wait accumulate zombies, which can exhaust the process table. If the parent dies, init adopts and reaps them."
+  worked: |
+    1. Child calls `exit(0)`: its memory is freed, but its process table entry stays.
+    2. That entry holds the exit status for the parent to read.
+    3. Until the parent calls `wait`/`waitpid`, the child shows as `<defunct>` (zombie).
+    4. Fix: reap children (or handle SIGCHLD). Orphans are adopted by init, which reaps them.
+  lesson: core.concurrency.threads
+
+- id: iv-os-copy-on-write
+  topic: "Operating systems"
+  question: "What makes `fork()` cheap even for a process using gigabytes of memory?"
+  choices: ["It only copies the code, not the data", "It compresses memory", "It does not actually create a new process", "Copy-on-write: parent and child share the same physical pages, marked read-only, and a page is copied only when one of them writes to it"]
+  answer: 3
+  explain: "Copying gigabytes per fork would be slow and usually wasted (the child often calls exec right away). The kernel maps the same pages into both, read-only; the first write faults and the kernel copies just that page."
+  worked: |
+    1. fork: duplicate the page tables, not the pages; mark every page read-only in both.
+    2. Both processes read the same physical memory.
+    3. One of them writes a page: a protection fault; the kernel copies that one page and makes it writable.
+    4. A child that calls exec right away copies almost nothing.
+
+- id: iv-os-spinlock-vs-mutex
+  topic: "Operating systems"
+  question: "When does a spinlock make more sense than a sleeping mutex?"
+  choices: ["When the lock is held for a long time", "On a single-core machine", "When the lock is held for a very short time on a multi-core machine, so busy-waiting a few cycles is cheaper than putting the thread to sleep and waking it", "Never"]
+  answer: 2
+  explain: "Sleeping and waking a thread costs a context switch or two (microseconds). If the holder will release in nanoseconds, spinning is cheaper. Spinning for long, or on one core where the holder cannot run, just wastes CPU. Standard mutexes often spin briefly before sleeping."
+  worked: |
+    1. Spinlock: loop on an atomic flag until it is free. The waiting thread burns CPU.
+    2. Mutex: if taken, the kernel puts the waiting thread to sleep and wakes it on release.
+    3. Critical section of a few instructions on many cores: spinning wins.
+    4. Long sections, or one core: sleeping wins. Many real mutexes spin a little, then sleep.
+  lesson: core.concurrency.atomics
+
+- id: iv-os-condition-variable
+  topic: "Operating systems"
+  question: "Why does code waiting on a condition variable re-check its condition in a loop?"
+  choices: ["For performance", "Wake-ups can be spurious, and another thread may have consumed the state between the notify and this thread re-acquiring the mutex", "Condition variables only work in loops", "To avoid deadlock"]
+  answer: 1
+  explain: "`cv.wait(lock, [&]{ return !queue.empty(); })` loops for you. A waiting thread can wake without a notify (spurious wake-up), or wake after another consumer already took the item. Only the predicate tells the truth."
+  worked: |
+    1. Consumer: lock, then wait until the queue is non-empty.
+    2. Producer pushes one item and calls `notify_all`.
+    3. Two consumers wake; the first takes the item; the second gets the mutex and finds the queue empty again.
+    4. So: `cv.wait(lock, pred)`, which re-checks `pred` every time it wakes.
+  lesson: core.concurrency.condition-variables
+
+- id: iv-os-concurrency-vs-parallelism
+  topic: "Operating systems"
+  question: "Concurrency versus parallelism:"
+  choices: ["Concurrency is structuring a program as tasks that can make progress independently (even interleaved on one core); parallelism is running work at the same instant on several cores", "They are the same", "Parallelism is only for GPUs", "Concurrency requires multiple machines"]
+  answer: 0
+  explain: "A web server handling many connections on one core is concurrent but not parallel. Summing an array on 8 cores is parallel. Concurrency is about structure and waiting; parallelism is about speed."
+  worked: |
+    1. One core, two tasks: the scheduler interleaves them. Concurrent, not parallel.
+    2. Eight cores, eight threads summing parts of an array at once: parallel.
+    3. Concurrency helps when tasks wait (network, disk); parallelism helps when they compute.
+    4. Asynchronous I/O and coroutines give concurrency without extra threads.
+  lesson: core.concurrency.futures
+
+- id: iv-os-virtualization
+  topic: "Operating systems"
+  question: "How does a container (Docker) differ from a virtual machine?"
+  choices: ["They are identical", "Containers need special hardware", "A VM is a kind of container", "A VM runs a full guest operating system on virtual hardware; containers share the host's kernel and isolate processes with namespaces and cgroups, so they start faster and use less memory"]
+  answer: 3
+  explain: "A hypervisor emulates (or partitions) hardware so each VM boots its own kernel: strong isolation, more overhead. A container is a set of ordinary processes the host kernel shows a private view of the file system, network and process list, with resource limits."
+  worked: |
+    1. VM: hardware → hypervisor → guest kernel → guest programs. Each VM carries a whole OS.
+    2. Container: hardware → host kernel → isolated processes.
+    3. Namespaces give each container its own view (pids, mounts, network); cgroups cap its CPU and memory.
+    4. Containers start in milliseconds and are small; VMs isolate more strongly (a kernel bug does not cross them as easily).
+
+- id: iv-os-memory-mapped-file
+  topic: "Operating systems"
+  question: "What does memory-mapping a file (`mmap`) do?"
+  choices: ["Copies the whole file into a vector", "Deletes the file after reading", "Maps the file into the address space so reading memory reads the file; the kernel pages it in on demand", "Encrypts the file"]
+  answer: 2
+  explain: "After `mmap`, the file looks like an array in memory. Pages load on first touch (page faults), the page cache is shared, and there is no extra copy into a user buffer. Great for large read-mostly files."
+  worked: |
+    1. `char* p = (char*)mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);`
+    2. `p[1000000]` reads byte 1,000,000 of the file.
+    3. The first touch of each page faults; the kernel reads that page from disk (or the page cache).
+    4. Benefits: no read() copy, lazy loading, the OS caches it. Costs: I/O errors arrive as signals, and growing the file is awkward.
