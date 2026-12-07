@@ -182,7 +182,7 @@
       "details": [
         "solution fails \"primes_up_to(5,000,000) finishes in time and finds 348513 primes\" [fail]: expected 348513, got 348425"
       ],
-      "hash": "b8778cf495ab0404"
+      "hash": "1ebd3c6259f02974"
     },
     "core.foundations.functions": {
       "wasm": true,

@@ -17,6 +17,7 @@
     1. The last two columns match on every row, so `!(a && b)` equals `!a || !b`.
     2. In words: "not (both)" means "at least one is not".
     3. `!a && !b` would be "neither", which is false on rows 2 and 3, so it does not match.
+  lesson: core.foundations.control-flow
 
 - id: de-morgan-or
   topic: "Boolean logic"
@@ -35,6 +36,7 @@
     1. The last two columns match on every row: `!(a || b)` equals `!a && !b`.
     2. In words: "not (either)" means "neither".
     3. The rule: push the `!` inside and **flip `||` to `&&`** (and `&&` to `||`).
+  lesson: core.foundations.control-flow
 
 - id: short-circuit-effect
   topic: "Boolean logic"
@@ -55,6 +57,7 @@
     3. `false && anything` is false whatever `anything` is, so `&&` **does not evaluate the right side**: `f()` is never called.
     4. `calls` stays **0**, which is what is printed.
     5. Likewise `true || f()` would skip `f()`. This is "short-circuit" evaluation, and it is why `p != nullptr && p->ok()` is safe.
+  lesson: core.foundations.control-flow
 
 - id: xor-truth
   topic: "Boolean logic"
@@ -73,6 +76,7 @@
     1. XOR is true on exactly the rows where **a and b differ**.
     2. So it is true when **exactly one** input is true.
     3. Compare OR, which is also true on the last row (both true). That row is the whole difference.
+  lesson: core.foundations.control-flow
 
 - id: implication-false
   topic: "Boolean logic"
@@ -93,6 +97,7 @@
 
     3. The only false row is **a true, b false**.
     4. That is why "a implies b" can be written `!a || b`.
+  lesson: core.foundations.control-flow
 
 - id: double-negation
   topic: "Boolean logic"
@@ -106,6 +111,7 @@
     3. `!!x` negates again: **true**.
     4. The result has type `bool`, and `true` prints as **1** (in arithmetic, true is 1).
     5. So `!!x` "normalizes" any value to `true`/`false`. Today `static_cast<bool>(x)` says the same thing more clearly.
+  lesson: core.foundations.control-flow
 
 - id: absorption
   topic: "Boolean logic"
@@ -119,6 +125,7 @@
     1. **a is true**: `true || (anything)` is true. That equals a.
     2. **a is false**: the left part is false and `a && b` is `false && b`, which is false. So the whole thing is false. That equals a too.
     3. In both cases the result is just **a**; b never matters. That is the absorption law: `a || (a && b) == a`.
+  lesson: core.foundations.control-flow
 
 - id: distribution
   topic: "Boolean logic"
@@ -131,6 +138,7 @@
     2. Check with a truth table on the cases where it could differ: when a is false, both sides are false. When a is true, both sides reduce to `b || c`.
     3. So `a && (b || c) == (a && b) || (a && c)`, just like a·(b + c) = a·b + a·c in arithmetic.
     4. `(a && b) || c` is different: with a false and c true it is true, but the original is false.
+  lesson: core.foundations.control-flow
 
 - id: nand-universal
   topic: "Boolean logic"
@@ -158,6 +166,7 @@
     2. The variables are independent, so the possibilities multiply: 2 × 2 × 2 × 2.
     3. 2⁴ = **16** rows.
     4. In general n variables give 2ⁿ rows: 1 variable → 2, 2 → 4, 3 → 8, 4 → 16.
+  lesson: core.foundations.control-flow
 
 - id: tautology
   topic: "Boolean logic"
@@ -175,6 +184,7 @@
 
     1. Only `a || !a` is true on both rows: one of a and !a is always true.
     2. It is a **tautology** (always true); `a && !a` is a **contradiction** (always false).
+  lesson: core.foundations.control-flow
 
 - id: precedence-and-or
   topic: "Boolean logic"
@@ -188,6 +198,7 @@
     3. The result is `a || (b && c)`.
     4. Check that the grouping matters: with a = true, b = false, c = false, `a || (b && c)` is true but `(a || b) && c` is false.
     5. Write the parentheses anyway; `-Wall` warns about mixing `&&` and `||` without them.
+  lesson: core.foundations.control-flow
 
 - id: not-binds-tight
   topic: "Boolean logic"
@@ -200,6 +211,7 @@
     2. So `!a == b` applies `!` to **a alone** first, then compares: `(!a) == b`.
     3. They can differ. Take a = 5, b = 1: `(!a) == b` is `false == 1`, that is `0 == 1`, **false**; but `!(a == b)` is `!(5 == 1)` = `!false`, **true**.
     4. To negate the comparison, write `!(a == b)` or simply `a != b`.
+  lesson: core.foundations.control-flow
 
 - id: xnor
   topic: "Boolean logic"
@@ -217,6 +229,7 @@
 
     1. XOR is true when the inputs **differ**, so its negation is true when they are **the same**.
     2. That is XNOR, `!(a ^ b)`. For two bools it is the same as `a == b`.
+  lesson: core.foundations.control-flow
 
 - id: simplify-split
   topic: "Boolean logic"
@@ -230,6 +243,7 @@
     3. `b || !b` is always true (one of them must be).
     4. `a && true` = **a**.
     5. Sanity check: if a is true, one of b and !b is true, so one term is true. If a is false, both terms are false.
+  lesson: core.foundations.control-flow
 
 - id: nor-of-falses
   topic: "Boolean logic"
@@ -292,6 +306,7 @@
     3. 0 converts to **false**, so the `if` takes the `else` branch.
     4. It prints **no** (and x is now 0, not 3).
     5. `-Wall` warns "suggest parentheses around assignment used as truth value": write `==` to compare.
+  lesson: core.foundations.control-flow
 
 - id: truthy-integers
   topic: "Boolean logic"
@@ -304,6 +319,7 @@
     2. The rule is: **0 → false, anything else → true**. The sign does not matter.
     3. −1 is not 0, so it converts to **true** and the `if` branch runs.
     4. The same goes for 5, −0.5 and any non-null pointer.
+  lesson: core.foundations.control-flow
 
 - id: chained-comparison
   topic: "Boolean logic"
@@ -317,6 +333,7 @@
     3. In the next comparison `true` is converted to the integer **1**, giving `1 > 1`.
     4. `1 > 1` is **false**.
     5. C++ does not chain comparisons like maths does: write `3 > 2 && 2 > 1`.
+  lesson: core.foundations.control-flow
 
 - id: nan-detection
   topic: "Boolean logic"
@@ -389,6 +406,7 @@
     3. Apply it again to the inner part: `!(b && c)` = `!b || !c`.
     4. Put it together: **`!a || !b || !c`**.
     5. In words: "not all three" = "at least one is not".
+  lesson: core.foundations.control-flow
 
 - id: xor-parity
   topic: "Boolean logic"
@@ -413,3 +431,4 @@
     2. a = true: `true && true` = true = **a**.
     3. a = false: `false && true` = false = **a**.
     4. The result always equals a, so `a && true == a`: true is the "do nothing" value for AND (like 1 for multiplication).
+  lesson: core.foundations.control-flow

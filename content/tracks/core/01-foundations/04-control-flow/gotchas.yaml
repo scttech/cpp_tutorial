@@ -84,3 +84,116 @@ dangling-else:
             std::cout << "done\n";
         }
       out: "done\n"
+assignment-in-condition:
+  title: "`if (x = 0)` assigns instead of comparing"
+  text: "One `=` is assignment: `if (x = 0)` stores 0 in `x`, and the condition is that new value, so it is always false (and `x` is changed). Compare with `==`. `-Wall` warns about an assignment used as a condition."
+  demo:
+    bad:
+      code: |
+        #include <iostream>
+
+        int main() {
+            int x = 3;
+            if (x = 0) std::cout << "zero";
+            else std::cout << "not zero";
+            std::cout << " (x is now " << x << ")\n";
+        }
+      out: "not zero (x is now 0)\n"
+      warns: "assignment"
+    fix:
+      code: |
+        #include <iostream>
+
+        int main() {
+            int x = 3;
+            if (x == 0) std::cout << "zero";
+            else std::cout << "not zero";
+            std::cout << " (x is now " << x << ")\n";
+        }
+      out: "not zero (x is now 3)\n"
+chained-comparison:
+  title: "`lo < x < hi` is not a range check"
+  text: "C++ reads it as `(lo < x) < hi`: the first comparison gives a `bool` (0 or 1), which is then compared with `hi`. For most `hi` that is always true. Write `lo < x && x < hi`."
+  demo:
+    bad:
+      code: |
+        #include <iostream>
+
+        int main() {
+            int x = 15;
+            if (1 < x < 10) std::cout << "in range\n";
+            else std::cout << "out of range\n";
+        }
+      out: "in range\n"
+      warns: "always true"
+    fix:
+      code: |
+        #include <iostream>
+
+        int main() {
+            int x = 15;
+            if (1 < x && x < 10) std::cout << "in range\n";
+            else std::cout << "out of range\n";
+        }
+      out: "out of range\n"
+or-with-a-bare-value:
+  title: "`c == 'y' || 'Y'` is always true"
+  text: "Each side of `||` is its own condition. `'Y'` on its own is a non-zero number, so it is true, and so is the whole `||`. Repeat the comparison: `c == 'y' || c == 'Y'`."
+  demo:
+    bad:
+      code: |
+        #include <iostream>
+
+        int main() {
+            char c = 'n';
+            if (c == 'y' || 'Y') std::cout << "yes\n";
+            else std::cout << "no\n";
+        }
+      out: "yes\n"
+    fix:
+      code: |
+        #include <iostream>
+
+        int main() {
+            char c = 'n';
+            if (c == 'y' || c == 'Y') std::cout << "yes\n";
+            else std::cout << "no\n";
+        }
+      out: "no\n"
+short-circuit-skips-the-call:
+  title: "A call on the right of `&&` or `||` may never run"
+  text: "`&&` stops as soon as its left side is false, and `||` as soon as its left side is true. That is what makes `p && p->ok()` safe, but it also means a function on the right is sometimes not called at all. Do not hide side effects there: call it first and store the result."
+  demo:
+    bad:
+      code: |
+        #include <iostream>
+
+        int saved = 0;
+        bool save() {
+            ++saved;
+            return true;
+        }
+
+        int main() {
+            bool changed = false;
+            if (changed && save()) std::cout << "saved\n";
+            std::cout << "saves: " << saved << "\n";
+        }
+      out: "saves: 0\n"
+    fix:
+      code: |
+        #include <iostream>
+
+        int saved = 0;
+        bool save() {
+            ++saved;
+            return true;
+        }
+
+        int main() {
+            bool changed = false;
+            bool ok = save();
+            if (changed && ok) std::cout << "saved\n";
+            std::cout << "saves: " << saved << "\n";
+        }
+      out: "saves: 1\n"
