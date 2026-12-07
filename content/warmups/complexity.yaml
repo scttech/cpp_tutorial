@@ -4,6 +4,13 @@
   choices: ["O(1)", "O(log n)", "O(n)", "O(n log n)"]
   answer: 0
   explain: "Most calls just write an element. The occasional reallocation copies everything, but since the capacity grows geometrically those costs average out to a constant per push (amortized O(1))."
+  worked: |
+    1. A `vector` keeps spare room (its *capacity*). While there is room, `push_back` just writes one element: **1 step**.
+    2. When it is full, it allocates a bigger block (typically **2×** as big) and copies every element across: **k steps** for k elements.
+    3. Count the copies for n pushes with doubling: they happen at sizes 1, 2, 4, 8, …, up to n, so the total is 1 + 2 + 4 + … + n < **2n**.
+    4. Add the n ordinary writes: fewer than **3n** steps for n pushes.
+    5. Divide by n: fewer than **3 steps per push**, whatever n is. That is a constant, so the *amortized* cost is **O(1)**.
+  lesson: core.data-and-memory.big-o
 
 - id: big-o-vector-insert-front
   topic: "Complexity"
@@ -11,13 +18,28 @@
   choices: ["O(1)", "O(log n)", "O(n)", "O(n^2)"]
   answer: 2
   explain: "Every existing element must shift up by one place, so the cost grows linearly with n. A `std::deque` inserts at the front in O(1)."
+  worked: |
+    1. A `vector` stores its elements side by side, with element 0 at the start of the block.
+    2. To put a new value at index 0, every element must first move one slot to the right: element n−1 to n, n−2 to n−1, …, 0 to 1.
+    3. That is **n moves** (plus one write), so the work grows in step with n.
+    4. Doubling the size doubles the work: that is **linear time, O(n)**.
+    5. Need fast inserts at the front? `std::deque` does them in O(1).
+  lesson: core.data-and-memory.big-o
 
 - id: big-o-binary-search
   topic: "Complexity"
   question: "What is the running time of a binary search in a sorted array of n elements?"
   choices: ["O(1)", "O(log n)", "O(n)", "O(n log n)"]
   answer: 1
-  explain: "Each step halves the remaining range, so about log2(n) steps are needed: a million elements take about 20 comparisons."
+  explain: "Each step halves the remaining range, so about log₂(n) steps are needed: a million elements take about 20 comparisons."
+  worked: |
+    1. Start with the whole range: **n** elements.
+    2. Compare with the middle element. Whatever the answer, you can throw away half the range: **n/2** left.
+    3. Keep going: n → n/2 → n/4 → n/8 → … → 1. After k steps, about n / 2ᵏ elements are left.
+    4. You stop when one element is left: n / 2ᵏ = 1, so 2ᵏ = n, so **k = log₂(n)** (read "log base 2 of n": how many times you can halve n before reaching 1).
+    5. Check with numbers: 2¹⁰ = 1,024 and 2²⁰ ≈ 1,000,000, so a million elements need only about **20** comparisons.
+    6. The number of steps grows like log n: **O(log n)**. (In Big O the base of the log does not matter, so it is just "log n".)
+  lesson: core.data-and-memory.big-o
 
 - id: big-o-nested-loops
   topic: "Complexity"
@@ -29,6 +51,13 @@
   choices: ["O(n)", "O(n log n)", "O(n^2)", "O(2^n)"]
   answer: 2
   explain: "The inner loop runs n times for each of the n outer iterations, so work() is called n * n times."
+  worked: |
+    1. Count how many times `work()` runs. Start from the inside.
+    2. The inner loop (j from 0 to n−1) runs `work()` **n times**.
+    3. The outer loop runs the whole inner loop **n times** (i from 0 to n−1).
+    4. n times n gives **n × n = n²** calls in total.
+    5. Check: n = 10 gives 100 calls; n = 1,000 gives 1,000,000. Ten times the input, a hundred times the work: that is **O(n²)** (quadratic).
+  lesson: core.data-and-memory.big-o
 
 - id: big-o-triangular-loops
   topic: "Complexity"
@@ -40,6 +69,13 @@
   choices: ["O(n)", "O(n log n)", "O(n^2)", "O(log n)"]
   answer: 2
   explain: "The inner loop runs 0 + 1 + 2 + ... + (n-1) = n(n-1)/2 times, which is still O(n^2): constant factors and lower terms do not change the class."
+  worked: |
+    1. Now the inner loop depends on i: it runs `work()` **i times** (j from 0 to i−1).
+    2. Add it up over the outer loop: i = 0, 1, 2, …, n−1 gives 0 + 1 + 2 + … + (n−1).
+    3. That sum is **n(n−1)/2** (pair the first and last terms: each pair adds to n−1, and there are n/2 pairs).
+    4. Multiply out: n(n−1)/2 = **n²/2 − n/2**.
+    5. Big O keeps only the fastest-growing term and drops constant factors: n²/2 − n/2 → n². So it is still **O(n²)**: about half the work of the square loop, but the same growth.
+  lesson: core.data-and-memory.big-o
 
 - id: big-o-halving-loop
   topic: "Complexity"
@@ -49,7 +85,14 @@
         work();
   choices: ["O(n)", "O(log n)", "O(sqrt n)", "O(1)"]
   answer: 1
-  explain: "The counter is halved each time, so the loop runs about log2(n) times."
+  explain: "The counter is halved each time, so the loop runs about log₂(n) times."
+  worked: |
+    1. Follow the value of i: n, n/2, n/4, n/8, … (integer division), stopping when it reaches 0.
+    2. After k turns, i is about n / 2ᵏ.
+    3. The loop ends once n / 2ᵏ drops below 1, that is when 2ᵏ > n, so after about **k = log₂(n)** turns.
+    4. Check with numbers: n = 1,000 runs about 10 times (1000, 500, 250, 125, 62, 31, 15, 7, 3, 1); n = 1,000,000 about 20 times.
+    5. Squaring n only doubles the count: **O(log n)**.
+  lesson: core.data-and-memory.big-o
 
 - id: big-o-map-lookup
   topic: "Complexity"
@@ -57,6 +100,12 @@
   choices: ["O(1)", "O(log n)", "O(n)", "O(n log n)"]
   answer: 1
   explain: "`std::map` is a balanced binary search tree (usually red-black), so a lookup walks one path from the root: O(log n). `std::unordered_map` is O(1) on average."
+  worked: |
+    1. A `std::map` is a **balanced binary search tree**: each node has a smaller-keys subtree on the left and a larger-keys subtree on the right.
+    2. A lookup starts at the root and, at each node, compares and goes left or right: one node per level.
+    3. "Balanced" means the tree's height stays close to log₂(n): with n nodes, each level roughly doubles how many nodes fit (1, 2, 4, 8, …), so about log₂(n) levels hold them all.
+    4. So a lookup visits about **log₂(n)** nodes: about 20 for a million keys.
+    5. That is **O(log n)**. (`std::unordered_map` hashes the key straight to a bucket: O(1) on average.)
 
 - id: big-o-hash-worst
   topic: "Complexity"
@@ -64,13 +113,25 @@
   choices: ["O(1)", "O(log n)", "O(n)", "O(n^2)"]
   answer: 2
   explain: "If every key lands in the same bucket (a bad hash function, or an attacker choosing colliding keys), the lookup degenerates into a linear scan of one chain: O(n). The average is O(1)."
+  worked: |
+    1. A hash table turns the key into a bucket number and looks only in that bucket.
+    2. On average the keys spread out, each bucket holds a few keys, and a lookup checks a constant number of them: **O(1) average**.
+    3. Worst case: suppose every key hashes to the **same bucket** (a bad hash function, or keys chosen on purpose to collide).
+    4. Then that one bucket holds all n keys, and finding one means checking them one by one: up to **n comparisons**.
+    5. So the worst case is **O(n)**. "O(1)" for hash tables always means *on average*.
 
 - id: big-o-sorting
   topic: "Complexity"
   question: "What is the best time complexity possible for a general comparison-based sort of n elements?"
   choices: ["O(n)", "O(n log n)", "O(n^2)", "O(log n)"]
   answer: 1
-  explain: "A comparison sort must distinguish n! orderings, and each comparison gives one bit, so it needs about log2(n!) = O(n log n) comparisons. Counting and radix sorts beat this, but do not compare elements."
+  explain: "A comparison sort must distinguish n! orderings, and each comparison gives one bit, so it needs about log₂(n!) = O(n log n) comparisons. Counting and radix sorts beat this, but do not compare elements."
+  worked: |
+    1. A comparison sort learns about the input only by comparing two elements: each comparison has 2 outcomes, like one yes/no question.
+    2. n elements can be in **n!** different orders (n × (n−1) × … × 1), and the sort must tell all of them apart.
+    3. k yes/no questions can tell apart at most **2ᵏ** cases, so we need 2ᵏ ≥ n!, that is **k ≥ log₂(n!)**.
+    4. log₂(n!) = log₂(1) + log₂(2) + … + log₂(n). Half of those terms (from n/2 to n) are each at least log₂(n/2), so the sum is at least (n/2)·log₂(n/2), which grows like **n log n**.
+    5. So no comparison sort can beat **O(n log n)**, and merge sort and heapsort reach it. Counting sort and radix sort are faster only because they do not compare.
 
 - id: big-o-string-concat
   topic: "Complexity"
@@ -78,6 +139,13 @@
   choices: ["O(n)", "O(n log n)", "O(n^2)", "O(1)"]
   answer: 2
   explain: "Each `s + \"x\"` builds a new string and copies the whole old one, so the total is 1 + 2 + ... + n = O(n^2). `s += \"x\"` is amortized O(1) per character."
+  worked: |
+    1. `s + "x"` creates a **brand-new string**: it copies all of s, then adds one character. Then the result replaces s.
+    2. On the k-th turn s has k−1 characters, so that turn copies about **k** characters.
+    3. Over n turns: 1 + 2 + 3 + … + n = **n(n+1)/2** characters copied.
+    4. That is about n²/2: drop the constant factor and you get **O(n²)**.
+    5. `s += "x"` appends in place (with spare capacity, like a vector), so each step is amortized O(1) and the whole loop is O(n).
+  lesson: core.data-and-memory.big-o
 
 - id: big-o-fibonacci
   topic: "Complexity"
@@ -85,6 +153,13 @@
   choices: ["O(n)", "O(n^2)", "O(2^n) (exponential)", "O(log n)"]
   answer: 2
   explain: "Each call makes two more calls, and the same values are recomputed again and again, so the number of calls grows exponentially. Memoization (or a loop) makes it O(n)."
+  worked: |
+    1. Write T(n) for the number of calls `fib(n)` makes. Each call makes two more: T(n) = T(n−1) + T(n−2) + 1.
+    2. T(n−1) is at least T(n−2), so T(n) ≥ 2·T(n−2): **every two steps down, the number of calls at least doubles**.
+    3. Going from n down to 0 takes n/2 such double-steps, so T(n) ≥ 2^(n/2). (The exact growth is about 1.618ⁿ, the golden ratio.)
+    4. Check: fib(30) makes about 2.7 million calls; fib(50) would take about 40 billion.
+    5. That is **exponential, O(2ⁿ)**. The waste is recomputing the same values: remember each result once (memoization) or loop from the bottom up, and it becomes **O(n)**.
+  lesson: core.data-and-memory.big-o
 
 - id: big-o-matrix-multiply
   topic: "Complexity"
@@ -92,13 +167,26 @@
   choices: ["O(n^2)", "O(n^3)", "O(n log n)", "O(2^n)"]
   answer: 1
   explain: "Each of the n^2 result entries is a dot product of n products: n^3 multiplications in all. Strassen's algorithm gets about O(n^2.81), at the price of a large constant."
+  worked: |
+    1. The result C is n × n: **n² entries** to compute.
+    2. Each entry C[i][j] is a dot product: row i of A times column j of B, which is **n multiplications** (and n−1 additions).
+    3. Total: n² entries × n multiplications each = **n³**.
+    4. In code it is three nested loops (i, j, k), each running n times.
+    5. So the schoolbook method is **O(n³)**: doubling n makes it 8 times slower.
+  lesson: core.data-and-memory.big-o
 
 - id: big-o-heap-push
   topic: "Complexity"
   question: "What is the cost of `push` on a binary heap (`std::priority_queue`) of n elements?"
   choices: ["O(1)", "O(log n)", "O(n)", "O(n log n)"]
   answer: 1
-  explain: "The new element is added at the end and sifted up along one root-to-leaf path, which has about log2(n) levels. Building a heap from n elements takes only O(n)."
+  explain: "The new element is added at the end and sifted up along one root-to-leaf path, which has about log₂(n) levels. Building a heap from n elements takes only O(n)."
+  worked: |
+    1. A binary heap is a complete binary tree stored in an array; the tree's height is about **log₂(n)** levels.
+    2. `push` puts the new element at the end (the next free leaf).
+    3. Then it **sifts up**: compare with the parent and swap if the new element is larger (for a max-heap). Repeat until it is in place.
+    4. Each swap moves one level up, so at most **height ≈ log₂(n)** swaps.
+    5. So `push` (and `pop`, which sifts down) is **O(log n)**. Reading the top is O(1).
 
 - id: big-o-bfs
   topic: "Complexity"
@@ -106,6 +194,12 @@
   choices: ["O(V)", "O(E)", "O(V + E)", "O(V * E)"]
   answer: 2
   explain: "Every vertex is queued once and every edge is looked at once (twice in an undirected graph): O(V + E). With an adjacency matrix it would be O(V^2)."
+  worked: |
+    1. Split the work into two parts and count each.
+    2. **Vertices:** each vertex is put in the queue once (when first discovered) and taken out once: **V** steps.
+    3. **Edges:** when a vertex is taken out, BFS looks at its adjacency list. Over the whole run every list is read once, so every edge is looked at once (twice if undirected): **E** steps.
+    4. Add the two parts: **V + E**.
+    5. So BFS is **O(V + E)**: linear in the size of the graph. (With an adjacency matrix, reading a vertex's neighbours costs V each time, giving O(V²).)
 
 - id: big-o-linked-list-index
   topic: "Complexity"
@@ -113,13 +207,27 @@
   choices: ["O(1)", "O(log n)", "O(i), up to O(n)", "O(n^2)"]
   answer: 2
   explain: "A linked list has no random access: you follow `next` pointers from the beginning (or the end), one node at a time."
+  worked: |
+    1. A `std::list` node knows only where the **next** (and previous) node is: there is no address arithmetic to jump to element i.
+    2. To reach element i you start at the first node and follow `next` **i times**.
+    3. So the cost is proportional to i: element 0 is instant, the last element takes about n steps.
+    4. Worst case **O(n)**; that is why `std::list` has no `operator[]`.
+    5. A `vector` computes the address `start + i` directly: O(1).
+  lesson: core.data-and-memory.big-o
 
 - id: big-o-recurrence
   topic: "Complexity"
   question: "An algorithm splits its input in two halves, solves each recursively, and merges the results in O(n) time. What is its running time?"
   choices: ["O(n)", "O(n log n)", "O(n^2)", "O(log n)"]
   answer: 1
-  explain: "T(n) = 2T(n/2) + O(n): there are log2(n) levels and each level does O(n) work in total. This is merge sort."
+  explain: "T(n) = 2T(n/2) + O(n): there are log₂(n) levels and each level does O(n) work in total. This is merge sort."
+  worked: |
+    1. Write the cost as a recurrence: **T(n) = 2·T(n/2) + n** (two half-size problems, plus n for the merge).
+    2. Draw the recursion as a tree. Level 0: one problem of size n, merge cost **n**.
+    3. Level 1: two problems of size n/2, cost 2 × n/2 = **n**. Level 2: four of size n/4, cost **n** again. Every level costs n in total.
+    4. The sizes halve each level until they reach 1: **log₂(n) levels**.
+    5. Total: n per level × log₂(n) levels = **O(n log n)**. This is merge sort.
+  lesson: core.data-and-memory.big-o
 
 - id: big-o-space-merge-sort
   topic: "Complexity"
@@ -127,6 +235,12 @@
   choices: ["O(1)", "O(log n)", "O(n)", "O(n^2)"]
   answer: 2
   explain: "Merging two sorted halves needs a temporary buffer as large as the data, so O(n) extra space. Heapsort needs O(1), and quicksort O(log n) for its recursion stack."
+  worked: |
+    1. Merging two sorted halves needs somewhere to put the result while the halves are still being read.
+    2. The standard method merges into a **temporary buffer** and copies back. At the top level the halves together hold all **n** elements, so the buffer must hold n.
+    3. The buffer can be allocated once and reused by every level (levels never need it at the same time).
+    4. The recursion itself adds a stack only **log₂(n)** frames deep, which is smaller than n.
+    5. Extra memory: n + log n → **O(n)**. (Heapsort sorts in place with O(1) extra.)
 
 - id: big-o-power-set
   topic: "Complexity"
@@ -134,6 +248,13 @@
   choices: ["n^2", "2^n", "n!", "n log n"]
   answer: 1
   explain: "Each element is either in a subset or not: 2 choices for each of n elements gives 2^n subsets. Algorithms that enumerate them are exponential."
+  worked: |
+    1. Build a subset by going through the elements one at a time and deciding for each: **in, or out?**
+    2. That is **2 choices** for the first element, 2 for the second, … , 2 for the n-th.
+    3. Independent choices multiply: 2 × 2 × … × 2 (n times) = **2ⁿ** subsets.
+    4. Check with n = 3 ({a, b, c}): {}, {a}, {b}, {c}, {a,b}, {a,c}, {b,c}, {a,b,c} = 8 = 2³.
+    5. Listing them all is therefore **O(2ⁿ)**: n = 30 already gives over a billion.
+  lesson: core.data-and-memory.big-o
 
 - id: big-o-quickselect
   topic: "Complexity"
@@ -141,6 +262,12 @@
   choices: ["O(1)", "O(log n)", "O(n)", "O(n log n)"]
   answer: 2
   explain: "Quickselect partitions around a pivot and continues in only one part, so the work is n + n/2 + n/4 + ... = O(n) on average. Sorting first would cost O(n log n)."
+  worked: |
+    1. Quickselect partitions the n numbers around a pivot (smaller left, larger right): **n** steps.
+    2. The median is now known to be on **one** side only, so it recurses into that side and ignores the other (quicksort would do both).
+    3. With a reasonable pivot each side is about half, so the sizes go n, n/2, n/4, …
+    4. Total work: n + n/2 + n/4 + … < **2n** (each term is half the previous one, so the sum never reaches 2n).
+    5. So the average is **O(n)**. (A bad pivot every time gives O(n²); sorting first would cost O(n log n).)
 
 - id: big-o-amortized-meaning
   topic: "Complexity"
@@ -148,3 +275,10 @@
   choices: ["Every single operation takes constant time", "The average cost per operation over a worst-case sequence is constant", "The operation is O(1) on random input only", "The cost is constant after a warm-up"]
   answer: 1
   explain: "Amortized analysis averages over a sequence of operations: one operation may be expensive (a vector reallocation), but any n operations together cost O(n), whatever the input."
+  worked: |
+    1. "Amortized" spreads the cost of **a sequence of operations** over the operations in it.
+    2. Take `vector::push_back`: most pushes cost 1, but a push that reallocates copies everything (cost n).
+    3. So *one* operation can be slow: "every operation is constant" is **false**.
+    4. But any sequence of n pushes costs at most about 3n in total (the copies add up to less than 2n), so the cost **per operation, averaged over the sequence, is a constant**.
+    5. This is a guarantee for **every** sequence (no luck or random input involved), which is what makes it different from an "average case".
+  lesson: core.data-and-memory.big-o

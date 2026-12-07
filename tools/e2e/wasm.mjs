@@ -106,7 +106,7 @@ try {
   await shot("w-vector");
 
   await open("core.data-and-memory.find-the-bug");
-  const bug = await solutionFiles("02-data-and-memory/07-find-the-bug");
+  const bug = await solutionFiles("02-data-and-memory/08-find-the-bug");
   await setFile("bugs.hpp", bug["bugs.hpp"]);
   await setFile("main.cpp", bug["main.cpp"]);
   b = await runTests(/All tests passed/);

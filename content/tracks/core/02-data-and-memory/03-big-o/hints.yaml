@@ -1,0 +1,13 @@
+ladder:
+  - level: 1
+    text: "Run the starter: it prints how many reads one search took. Then do the functions one at a time. halvings is a short loop; for the others, think about what the input being SORTED lets you skip."
+  - level: 2
+    text: "halvings: keep dividing by 2 while n > 1, counting. lower_bound_index: keep a range [lo, hi) that must contain the answer and look at its middle: if that element is smaller than x the answer is to its right, otherwise it is the middle or to its left. has_pair_with_sum: start one index at each end. count_distinct: a new value starts wherever an element differs from the one before it."
+  - level: 3
+    text: "Binary search: lo = 0, hi = size(); while lo < hi, mid = lo + (hi - lo) / 2; if sorted[mid] < x then lo = mid + 1 else hi = mid; return lo. Two pointers: if the two ends add up to less than the target, the left one is too small (move it right); if more, the right one is too big (move it left). Add the values as long long."
+  - level: 4
+    text: |
+      halvings: int steps = 0; while (n > 1) { n /= 2; ++steps; } return steps;
+      lower_bound_index: the binary search from level 3.
+      has_pair_with_sum: if size() < 2 return false; i = 0, j = size() - 1; while (i < j) { long long s = (long long)sorted[i] + sorted[j]; if (s == target) return true; if (s < target) ++i; else --j; } return false;
+      count_distinct: if empty return 0; count = 1; remember the previous value; for each later element, if it differs from the previous one, ++count.

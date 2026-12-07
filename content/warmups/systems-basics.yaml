@@ -4,6 +4,13 @@
   choices: ["Both on the stack", "Locals on the stack, `new` on the heap", "Locals on the heap, `new` on the stack", "Both in the CPU registers only"]
   answer: 1
   explain: "Locals are allocated by moving the stack pointer and vanish when the function returns. `new` asks the allocator for heap memory, which lives until you free it."
+  worked: |
+    1. A function call gets a **stack frame**: a block of memory on the stack, made by moving the stack pointer. Its local variables live there.
+    2. When the function returns, the stack pointer moves back and the frame (with its locals) is gone. That is cheap and automatic.
+    3. `new` asks the memory allocator for a block on the **heap**, which is not tied to any function call.
+    4. That block lives until you release it (`delete`, or a smart pointer does it for you).
+    5. So: **locals on the stack, `new` on the heap**.
+  lesson: core.data-and-memory.pointers
 
 - id: sys-process-vs-thread
   topic: "Systems basics"
@@ -11,6 +18,12 @@
   choices: ["Threads of a process share its memory; processes have separate address spaces", "A thread is always faster than a process", "Processes share memory; threads do not", "There is no difference"]
   answer: 0
   explain: "Threads in one process share the same heap and globals (and so can race on them), each with its own stack. Processes are isolated by the operating system, and talk through explicit channels."
+  worked: |
+    1. A **process** is a running program with its own **address space**: its own memory, which other processes cannot see.
+    2. A **thread** is one line of execution inside a process. A process can have many.
+    3. All the threads of a process share that process's memory (the heap and the globals); each has only its own stack and registers.
+    4. So threads can talk through shared variables (and race on them); processes must use explicit channels (pipes, sockets, shared memory).
+  lesson: core.concurrency.threads
 
 - id: sys-cache-line
   topic: "Systems basics"
@@ -18,6 +31,12 @@
   choices: ["A line of source code", "The unit (typically 64 bytes) in which memory is moved into the cache", "A pipe between two processes", "The CPU clock signal"]
   answer: 1
   explain: "Memory is cached in aligned blocks, usually 64 bytes. Touching one byte brings in its neighbors, which is why sequential access is fast, and why two threads writing neighboring variables can slow each other (false sharing)."
+  worked: |
+    1. Main memory is slow compared with the CPU, so recently used memory is copied into a small fast **cache**.
+    2. The cache does not copy single bytes: it copies fixed-size, aligned blocks, usually **64 bytes**. Each block is a **cache line**.
+    3. Reading one `int` therefore brings in its neighbours too, which is why walking an array in order is fast.
+    4. Two threads writing different variables that happen to share a line keep stealing the line from each other: that is **false sharing**.
+  lesson: core.performance.layout
 
 - id: sys-tcp-udp
   topic: "Systems basics"
@@ -25,6 +44,11 @@
   choices: ["TCP is reliable and ordered; UDP is not", "UDP is reliable and ordered; TCP is not", "Both guarantee delivery", "Neither uses ports"]
   answer: 0
   explain: "TCP provides a reliable, ordered byte stream (with retransmission and flow control). UDP sends independent datagrams that can be lost, reordered or duplicated, but with less latency and overhead."
+  worked: |
+    1. **TCP** sets up a connection, numbers the bytes, waits for acknowledgements, and resends what is lost. The receiver gets **every byte, in order**.
+    2. **UDP** just sends independent datagrams: no connection, no acknowledgement, no resending. A datagram can be **lost, duplicated or arrive out of order**.
+    3. So "TCP is reliable and ordered; UDP is not" is true.
+    4. The trade-off: UDP has less delay and overhead, so it suits games, voice and DNS, where a late packet is useless anyway.
 
 - id: sys-virtual-memory
   topic: "Systems basics"
@@ -32,6 +56,11 @@
   choices: ["The illusion of its own private address space, mapped to physical memory by the OS", "Direct access to physical RAM", "Unlimited physical memory", "A copy of the kernel"]
   answer: 0
   explain: "Each process sees its own addresses, which the CPU and OS translate to physical pages (or to disk). That gives isolation, lazy allocation and memory-mapped files."
+  worked: |
+    1. Every process uses addresses starting from the same range, yet processes do not overwrite each other. How?
+    2. The addresses a program uses are **virtual**. The CPU translates each one, page by page, through a table the OS maintains, into a **physical** address.
+    3. Each process has its own table, so the same virtual address can point to different physical memory in different processes.
+    4. So each process gets the **illusion of its own private address space**, and the OS decides what is actually in RAM.
 
 - id: sys-syscall
   topic: "Systems basics"
@@ -39,6 +68,11 @@
   choices: ["The program reads the disk hardware directly", "It makes a system call: control passes to the kernel, which does the I/O", "The compiler inlines the file contents", "Nothing: files are in the executable"]
   answer: 1
   explain: "User programs cannot touch hardware. A system call switches to kernel mode, the kernel does the work (often from its page cache), and returns to the program."
+  worked: |
+    1. Programs run in **user mode**, where the CPU forbids touching hardware such as the disk directly.
+    2. `read()` is a thin wrapper around a **system call**: a special instruction that switches the CPU into **kernel mode** and jumps into the operating system.
+    3. The kernel checks the request, does the I/O (often from its in-memory cache of the file), and copies the data into your buffer.
+    4. Then it returns to user mode, back in your program, with the number of bytes read.
 
 - id: sys-mutex-semaphore
   topic: "Systems basics"
@@ -46,6 +80,12 @@
   choices: ["A mutex provides mutual exclusion with an owner; a semaphore counts available permits and has no owner", "They are identical", "A semaphore only works between processes", "A mutex can be released by any thread"]
   answer: 0
   explain: "A mutex is locked and unlocked by the same thread to protect a critical section. A semaphore holds a count: `acquire` waits for a permit, `release` adds one, even from another thread."
+  worked: |
+    1. A **mutex** is a lock with an **owner**: the thread that locked it must be the one to unlock it. It lets one thread at a time into a critical section.
+    2. A **counting semaphore** is a counter of **permits**: `acquire` waits until the count is above 0 and takes one; `release` adds one back.
+    3. A semaphore has no owner: any thread may release, which makes it useful for signalling ("an item is ready") and for allowing up to N threads at once.
+    4. A semaphore with a count of 1 can act like a lock, but without the ownership rule.
+  lesson: core.concurrency.condition-variables
 
 - id: sys-deadlock-conditions
   topic: "Systems basics"
@@ -53,6 +93,12 @@
   choices: ["Mutual exclusion", "Hold and wait", "Circular wait", "Preemption of resources"]
   answer: 3
   explain: "The four conditions are mutual exclusion, hold and wait, no preemption, and circular wait. Breaking any one prevents deadlock, for example by always locking in the same order (no circular wait)."
+  worked: |
+    1. A deadlock needs all four **Coffman conditions** at once: **mutual exclusion** (a resource can be held by one thread only), **hold and wait** (a thread holds one resource while waiting for another), **no preemption** (a resource cannot be taken away from its holder), and **circular wait** (T1 waits for T2, which waits for T1).
+    2. Compare with the choices: "Mutual exclusion", "Hold and wait" and "Circular wait" are on the list.
+    3. "**Preemption** of resources" is the *opposite* of the third condition: if resources could be taken away, the wait could be broken.
+    4. So preemption is not a condition for deadlock. Breaking any one condition prevents deadlock; the usual fix is to always lock in the same order (no circular wait).
+  lesson: core.concurrency.data-races
 
 - id: sys-http-404
   topic: "Systems basics"
@@ -60,6 +106,11 @@
   choices: ["The server crashed", "The resource was not found", "The request was not authorized", "The request was redirected"]
   answer: 1
   explain: "4xx codes are client errors: 404 means not found, 401 unauthenticated, 403 forbidden. 5xx are server errors (500), 3xx redirects (301), and 2xx success (200)."
+  worked: |
+    1. HTTP status codes are grouped by their first digit: **2xx** success, **3xx** redirection, **4xx** client error (the request was wrong), **5xx** server error.
+    2. 404 starts with 4: the client asked for something wrong.
+    3. Specifically, **404 Not Found**: there is nothing at that URL.
+    4. Compare 401 (not authenticated), 403 (forbidden), 500 (the server failed).
 
 - id: sys-dns
   topic: "Systems basics"
@@ -67,6 +118,12 @@
   choices: ["Encrypts web traffic", "Translates names such as example.com into IP addresses", "Assigns IP addresses to computers", "Routes packets between networks"]
   answer: 1
   explain: "The Domain Name System is a distributed database mapping names to records, most often addresses. DHCP assigns addresses, TLS encrypts, and routers forward packets."
+  worked: |
+    1. Computers on the internet are reached by **IP address**, such as 93.184.215.14, but people use names like example.com.
+    2. Before connecting, your computer asks a DNS resolver: "what is the address of example.com?"
+    3. The resolver asks the DNS hierarchy (root, then .com, then example.com's own name servers) and answers with the address.
+    4. So DNS **translates names into IP addresses**. Assigning addresses is DHCP's job; encrypting is TLS's.
+  lesson: domain.networking.dns
 
 - id: sys-big-endian-network
   topic: "Systems basics"
@@ -74,6 +131,12 @@
   choices: ["Little-endian", "Big-endian (network byte order)", "Whatever the sender uses", "Mixed-endian"]
   answer: 1
   explain: "Network protocols fix the order, most significant byte first, so that machines of different endianness agree. `htons` and `htonl` convert from host order."
+  worked: |
+    1. Different CPUs store multi-byte integers in different byte orders (x86 is little-endian).
+    2. If each sender used its own order, a receiver with the other order would read garbage.
+    3. So network protocols fix one order: **big-endian**, the most significant byte first, called **network byte order**.
+    4. Programs convert on the way out and in: `htons`/`htonl` ("host to network short/long") and `ntohs`/`ntohl`.
+  lesson: domain.networking.binary-codec
 
 - id: sys-compile-link
   topic: "Systems basics"
@@ -81,6 +144,12 @@
   choices: ["Link, compile, preprocess", "Preprocess, compile, link", "Compile, preprocess, link", "Preprocess, link, compile"]
   answer: 1
   explain: "The preprocessor expands `#include` and macros, the compiler turns each translation unit into an object file, and the linker joins the object files and libraries into one executable."
+  worked: |
+    1. **Preprocess** first: `#include` pastes headers in and macros are expanded, giving one big source text per `.cpp` (a translation unit).
+    2. **Compile** next: each translation unit becomes machine code in an **object file** (`.o`). Calls to functions defined elsewhere are left as unresolved names.
+    3. **Link** last: the linker joins all the object files and libraries and resolves those names into one executable.
+    4. Order: **preprocess, compile, link**. A "multiple definition" or "undefined reference" error is therefore a *linker* error.
+  lesson: core.foundations.headers-and-build-model
 
 - id: sys-page-fault
   topic: "Systems basics"
@@ -88,6 +157,11 @@
   choices: ["A crash that always kills the program", "The CPU asking the OS to map a memory page that is not currently present", "A typo in a web page", "A full disk"]
   answer: 1
   explain: "A page fault is not necessarily an error: the first touch of lazily allocated memory, or of a swapped-out page, faults, and the OS fixes it. Only an access to an unmapped address ends in a segmentation fault."
+  worked: |
+    1. Memory is managed in **pages** (often 4 KB). A process's page table says where each of its virtual pages is, or that it is not in RAM right now.
+    2. When the program touches a page that is **not present**, the CPU stops and asks the OS: that is a **page fault**.
+    3. Usually this is normal: the page was allocated lazily, or swapped to disk, or belongs to a memory-mapped file. The OS loads or creates it, and the program continues without noticing.
+    4. Only an access to an address that is **not mapped at all** ends in a crash (a segmentation fault).
 
 - id: sys-atomic-vs-mutex
   topic: "Systems basics"
@@ -95,6 +169,13 @@
   choices: ["When you update a single variable and need no invariant across several", "When you protect several variables that must stay consistent", "Never: a mutex is always faster", "When the data is a large struct"]
   answer: 0
   explain: "An atomic makes one operation on one variable indivisible, usually without blocking. As soon as several variables must change together (an invariant), you need a mutex to protect them as a unit."
+  worked: |
+    1. Ask: how much data must change **together**?
+    2. One `int` counter (`++hits`): an atomic makes that single operation indivisible, usually with one CPU instruction and no blocking. **Atomic wins.**
+    3. Two values that must stay consistent (a balance and its transaction count): two separate atomics can still be seen half-updated by another thread.
+    4. Only a **mutex** can make several changes appear as one unit.
+    5. So: an atomic for a single, independent variable; a mutex as soon as there is an **invariant across several variables**.
+  lesson: core.concurrency.atomics
 
 - id: sys-garbage-vs-raii
   topic: "Systems basics"
@@ -102,3 +183,9 @@
   choices: ["By running destructors deterministically when an object goes out of scope (RAII)", "By pausing the program periodically to collect garbage", "It never releases anything", "By asking the programmer to call `free` on everything"]
   answer: 0
   explain: "C++ ties resource release to object lifetime, so a file, lock or memory block is released at a known point. That determinism is also why it works for resources other than memory."
+  worked: |
+    1. A garbage collector frees memory **some time later**, when it decides to run and finds the object unreachable.
+    2. C++ uses **RAII**: a resource (memory, a file, a lock) is owned by an object, and the object's **destructor** releases it.
+    3. The destructor runs at a known moment: when the object goes **out of scope** (or is deleted).
+    4. So release is **deterministic**: the file is closed and the lock released exactly at the closing `}`, not "eventually". It works for any resource, not just memory.
+  lesson: core.ownership.raii

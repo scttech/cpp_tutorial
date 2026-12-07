@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { CopyButton, PlayButton } from "./CopyButton";
 import { Markdown } from "./Markdown";
 import type { Demo, Gotcha } from "../content/gotchas";
 import { runner } from "../runner";
@@ -49,6 +50,8 @@ function Snip({ label, tone, initial, sanitize, server, thread }: { label: strin
       <div className="snip-head">
         <b>{label}</b>
         <span className="spacer" />
+        <PlayButton text={() => code} label={`Open ${label.toLowerCase()} code in the playground`} />
+        <CopyButton text={() => code} label={`Copy ${label.toLowerCase()} code`} />
         {code !== initial && (
           <button className="link" onClick={() => setCode(initial)}>
             Reset

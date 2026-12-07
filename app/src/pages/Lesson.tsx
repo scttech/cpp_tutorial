@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CodeEditor } from "../components/CodeEditor";
 import { CompareView } from "../components/CompareView";
 import { FlagButton } from "../components/FlagButton";
+import { CodeBlock } from "../components/CopyButton";
 import { summarizeResult } from "../state/flags";
 import { GotchaList } from "../components/GotchaList";
 import { HintLadder } from "../components/HintLadder";
@@ -259,7 +260,7 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
                 Object.entries(solution).map(([name, src]) => (
                   <div key={name}>
                     <h4>Reference solution: {name}</h4>
-                    <pre className="console">{src}</pre>
+                    <CodeBlock className="console" runnable>{src}</CodeBlock>
                   </div>
                 ))
               ) : (

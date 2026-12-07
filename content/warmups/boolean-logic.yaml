@@ -4,6 +4,19 @@
   choices: ["!a && !b", "!a || !b", "a || !b", "!a && b"]
   answer: 1
   explain: "De Morgan's law: the negation of an AND is the OR of the negations, `!(a && b) == !a || !b`. Check it with a truth table: when only one of a and b is true, both sides are true."
+  worked: |
+    Write out the truth table and compare the columns (T = true, F = false):
+
+    | a | b | a && b | !(a && b) | !a \|\| !b |
+    |---|---|---|---|---|
+    | F | F | F | **T** | **T** |
+    | F | T | F | **T** | **T** |
+    | T | F | F | **T** | **T** |
+    | T | T | T | **F** | **F** |
+
+    1. The last two columns match on every row, so `!(a && b)` equals `!a || !b`.
+    2. In words: "not (both)" means "at least one is not".
+    3. `!a && !b` would be "neither", which is false on rows 2 and 3, so it does not match.
 
 - id: de-morgan-or
   topic: "Boolean logic"
@@ -11,6 +24,17 @@
   choices: ["!a || !b", "!a && !b", "a && b", "!a && b"]
   answer: 1
   explain: "De Morgan's other law: the negation of an OR is the AND of the negations, `!(a || b) == !a && !b`. Both sides are true only when a and b are both false."
+  worked: |
+    | a | b | a \|\| b | !(a \|\| b) | !a && !b |
+    |---|---|---|---|---|
+    | F | F | F | **T** | **T** |
+    | F | T | T | **F** | **F** |
+    | T | F | T | **F** | **F** |
+    | T | T | T | **F** | **F** |
+
+    1. The last two columns match on every row: `!(a || b)` equals `!a && !b`.
+    2. In words: "not (either)" means "neither".
+    3. The rule: push the `!` inside and **flip `||` to `&&`** (and `&&` to `||`).
 
 - id: short-circuit-effect
   topic: "Boolean logic"
@@ -25,6 +49,12 @@
   choices: ["0", "1", "2", "It does not compile"]
   answer: 0
   explain: "`&&` short-circuits: when the left operand is false the right one is never evaluated, so `f()` is not called. `||` does the same when its left operand is true."
+  worked: |
+    1. `calls` starts at 0.
+    2. `false && f()`: C++ evaluates the left side first and gets **false**.
+    3. `false && anything` is false whatever `anything` is, so `&&` **does not evaluate the right side**: `f()` is never called.
+    4. `calls` stays **0**, which is what is printed.
+    5. Likewise `true || f()` would skip `f()`. This is "short-circuit" evaluation, and it is why `p != nullptr && p->ok()` is safe.
 
 - id: xor-truth
   topic: "Boolean logic"
@@ -32,6 +62,17 @@
   choices: ["When both are true", "When at least one is true", "When exactly one is true", "When both are false"]
   answer: 2
   explain: "XOR is \"exclusive or\": it is true when the inputs differ. Unlike OR it is false when both are true."
+  worked: |
+    | a | b | a XOR b |
+    |---|---|---|
+    | F | F | F |
+    | F | T | **T** |
+    | T | F | **T** |
+    | T | T | F |
+
+    1. XOR is true on exactly the rows where **a and b differ**.
+    2. So it is true when **exactly one** input is true.
+    3. Compare OR, which is also true on the last row (both true). That row is the whole difference.
 
 - id: implication-false
   topic: "Boolean logic"
@@ -39,6 +80,19 @@
   choices: ["a false, b true", "a true, b false", "a false, b false", "a true, b true"]
   answer: 1
   explain: "\"a implies b\" is the same as `!a || b`. It is only false when the premise a is true and the conclusion b is false; a false premise makes it true whatever b is."
+  worked: |
+    1. "a implies b" promises: **if a is true, then b is true**. It makes no promise when a is false.
+    2. Go through the four cases:
+
+    | a | b | a ⇒ b | why |
+    |---|---|---|---|
+    | F | F | T | no promise made |
+    | F | T | T | no promise made |
+    | T | F | **F** | promise broken |
+    | T | T | T | promise kept |
+
+    3. The only false row is **a true, b false**.
+    4. That is why "a implies b" can be written `!a || b`.
 
 - id: double-negation
   topic: "Boolean logic"
@@ -46,6 +100,12 @@
   choices: ["5", "1 (true)", "0 (false)", "-5"]
   answer: 1
   explain: "`!x` is false (0) for a non-zero value, and `!!x` turns it back into true: the value 1 of type bool. `!!x` is the old idiom for \"convert to bool\"."
+  worked: |
+    1. `x` is 5, which is non-zero, so as a boolean it counts as **true**.
+    2. `!x` negates it: **false**.
+    3. `!!x` negates again: **true**.
+    4. The result has type `bool`, and `true` prints as **1** (in arithmetic, true is 1).
+    5. So `!!x` "normalizes" any value to `true`/`false`. Today `static_cast<bool>(x)` says the same thing more clearly.
 
 - id: absorption
   topic: "Boolean logic"
@@ -53,6 +113,12 @@
   choices: ["a", "b", "a && b", "a || b"]
   answer: 0
   explain: "Absorption law: if a is true the whole thing is true, and if a is false both parts are false. So `a || (a && b) == a`, and the dual `a && (a || b) == a`."
+  worked: |
+    Try both values of a:
+
+    1. **a is true**: `true || (anything)` is true. That equals a.
+    2. **a is false**: the left part is false and `a && b` is `false && b`, which is false. So the whole thing is false. That equals a too.
+    3. In both cases the result is just **a**; b never matters. That is the absorption law: `a || (a && b) == a`.
 
 - id: distribution
   topic: "Boolean logic"
@@ -60,6 +126,11 @@
   choices: ["(a && b) || c", "(a && b) || (a && c)", "(a || b) && (a || c)", "a || (b && c)"]
   answer: 1
   explain: "AND distributes over OR: `a && (b || c) == (a && b) || (a && c)`. OR also distributes over AND, `a || (b && c) == (a || b) && (a || c)`, which surprises people who know only arithmetic."
+  worked: |
+    1. Think "a must hold, and so must b or c". Split on the `||`: that is "a and b" **or** "a and c".
+    2. Check with a truth table on the cases where it could differ: when a is false, both sides are false. When a is true, both sides reduce to `b || c`.
+    3. So `a && (b || c) == (a && b) || (a && c)`, just like a·(b + c) = a·b + a·c in arithmetic.
+    4. `(a && b) || c` is different: with a false and c true it is true, but the original is false.
 
 - id: nand-universal
   topic: "Boolean logic"
@@ -67,6 +138,14 @@
   choices: ["AND", "OR", "NAND", "XOR"]
   answer: 2
   explain: "NAND (and NOR) is universal: NOT is `NAND(a, a)`, AND is a NAND followed by that NOT, and OR follows by De Morgan. AND, OR and XOR alone cannot build NOT."
+  worked: |
+    NAND(x, y) = `!(x && y)`. Build the others from it:
+
+    1. **NOT**: NAND(a, a) = `!(a && a)` = `!a`.
+    2. **AND**: NAND gives "not AND", so NOT it again: NOT(NAND(a, b)) = `a && b`.
+    3. **OR**: by De Morgan, `a || b` = `!(!a && !b)` = NAND(NOT a, NOT b) = NAND(NAND(a,a), NAND(b,b)).
+    4. With NOT, AND and OR you can build every boolean function, so **NAND alone** can build them all.
+    5. AND, OR and XOR cannot make NOT on their own, so none of them is universal.
 
 - id: truth-table-rows
   topic: "Boolean logic"
@@ -74,6 +153,11 @@
   choices: ["8", "12", "16", "32"]
   answer: 2
   explain: "Each variable doubles the number of combinations, so n variables give 2^n rows: 2^4 = 16."
+  worked: |
+    1. Each variable can be true or false: **2** possibilities.
+    2. The variables are independent, so the possibilities multiply: 2 × 2 × 2 × 2.
+    3. 2⁴ = **16** rows.
+    4. In general n variables give 2ⁿ rows: 1 variable → 2, 2 → 4, 3 → 8, 4 → 16.
 
 - id: tautology
   topic: "Boolean logic"
@@ -81,6 +165,16 @@
   choices: ["a && !a", "a || !a", "a ^ a", "a && a"]
   answer: 1
   explain: "`a || !a` is the law of the excluded middle: exactly one of a and !a is true. `a && !a` is its opposite, a contradiction, always false."
+  worked: |
+    Check each option for both values of a:
+
+    | a | a && !a | a \|\| !a | a ^ a | a && a |
+    |---|---|---|---|---|
+    | F | F | **T** | F | F |
+    | T | F | **T** | F | T |
+
+    1. Only `a || !a` is true on both rows: one of a and !a is always true.
+    2. It is a **tautology** (always true); `a && !a` is a **contradiction** (always false).
 
 - id: precedence-and-or
   topic: "Boolean logic"
@@ -88,6 +182,12 @@
   choices: ["(a || b) && c", "a || (b && c)", "It depends on the compiler", "It does not compile"]
   answer: 1
   explain: "`&&` binds tighter than `||`, like multiplication over addition. Add parentheses anyway: `a || (b && c)` says what you mean, and compilers warn about the unparenthesized form."
+  worked: |
+    1. Like `*` before `+` in arithmetic, C++ applies **`&&` before `||`**.
+    2. So in `a || b && c` the `b && c` is grouped first.
+    3. The result is `a || (b && c)`.
+    4. Check that the grouping matters: with a = true, b = false, c = false, `a || (b && c)` is true but `(a || b) && c` is false.
+    5. Write the parentheses anyway; `-Wall` warns about mixing `&&` and `||` without them.
 
 - id: not-binds-tight
   topic: "Boolean logic"
@@ -95,6 +195,11 @@
   choices: ["!(a == b)", "(!a) == b", "a != b", "It is a syntax error"]
   answer: 1
   explain: "The unary `!` has a higher precedence than `==`, so it applies to `a` only. To negate the comparison write `!(a == b)` or `a != b`."
+  worked: |
+    1. Unary operators (`!`, `-`, `~`) bind tighter than the comparison operators.
+    2. So `!a == b` applies `!` to **a alone** first, then compares: `(!a) == b`.
+    3. They can differ. Take a = 5, b = 1: `(!a) == b` is `false == 1`, that is `0 == 1`, **false**; but `!(a == b)` is `!(5 == 1)` = `!false`, **true**.
+    4. To negate the comparison, write `!(a == b)` or simply `a != b`.
 
 - id: xnor
   topic: "Boolean logic"
@@ -102,6 +207,16 @@
   choices: ["a ^ b", "!(a ^ b)", "a && !b", "a || b"]
   answer: 1
   explain: "XNOR is the negation of XOR: it is true when both inputs are the same. In C++ you can simply write `a == b` for two bools."
+  worked: |
+    | a | b | a ^ b | !(a ^ b) |
+    |---|---|---|---|
+    | F | F | F | **T** |
+    | F | T | T | F |
+    | T | F | T | F |
+    | T | T | F | **T** |
+
+    1. XOR is true when the inputs **differ**, so its negation is true when they are **the same**.
+    2. That is XNOR, `!(a ^ b)`. For two bools it is the same as `a == b`.
 
 - id: simplify-split
   topic: "Boolean logic"
@@ -109,6 +224,12 @@
   choices: ["a", "b", "a && b", "true"]
   answer: 0
   explain: "Factor out a: `a && (b || !b)`, and `b || !b` is always true, so the result is `a`. This is the combining (or adjacency) law."
+  worked: |
+    1. Both terms contain `a &&`: factor it out, like a·b + a·c = a·(b + c).
+    2. `(a && b) || (a && !b)` = `a && (b || !b)`.
+    3. `b || !b` is always true (one of them must be).
+    4. `a && true` = **a**.
+    5. Sanity check: if a is true, one of b and !b is true, so one term is true. If a is false, both terms are false.
 
 - id: nor-of-falses
   topic: "Boolean logic"
@@ -116,6 +237,11 @@
   choices: ["false", "true", "It depends", "Undefined"]
   answer: 1
   explain: "NOR is NOT-OR: `!(false || false) == !false == true`. NOR is true only when every input is false."
+  worked: |
+    1. NOR is NOT-OR: NOR(x, y) = `!(x || y)`.
+    2. Inside first: `false || false` = **false**.
+    3. Then NOT: `!false` = **true**.
+    4. NOR is true only when every input is false, and this is exactly that case.
 
 - id: half-adder
   topic: "Boolean logic"
@@ -123,6 +249,19 @@
   choices: ["sum = a AND b, carry = a XOR b", "sum = a XOR b, carry = a AND b", "sum = a OR b, carry = a AND b", "sum = a XOR b, carry = a OR b"]
   answer: 1
   explain: "1 + 1 = 10 in binary: the sum bit is 0 (XOR) and the carry is 1 (AND). A full adder chains two half adders and ORs their carries."
+  worked: |
+    Add two bits by hand:
+
+    | a | b | a + b (binary) | sum bit | carry bit |
+    |---|---|---|---|---|
+    | 0 | 0 | 00 | 0 | 0 |
+    | 0 | 1 | 01 | 1 | 0 |
+    | 1 | 0 | 01 | 1 | 0 |
+    | 1 | 1 | 10 | 0 | 1 |
+
+    1. The sum column is 1 when exactly one input is 1: that is **XOR**.
+    2. The carry column is 1 only when both are 1: that is **AND**.
+    3. So sum = a XOR b, carry = a AND b.
 
 - id: multiplexer
   topic: "Boolean logic"
@@ -130,6 +269,12 @@
   choices: ["b", "a", "a && b", "Always false"]
   answer: 1
   explain: "When s is false the first term `s && b` is false and the second reduces to `a`. A multiplexer selects one of its inputs with the select line."
+  worked: |
+    1. Put s = false into `(s && b) || (!s && a)`.
+    2. First term: `false && b` = **false**.
+    3. Second term: `!false && a` = `true && a` = **a**.
+    4. `false || a` = **a**.
+    5. So with s false the output follows a; with s true it would follow b. The select line s chooses the input.
 
 - id: assignment-in-condition
   topic: "Boolean logic"
@@ -141,6 +286,12 @@
   choices: ["yes", "no", "It does not compile", "Nothing"]
   answer: 1
   explain: "`x = 0` is an assignment, not a comparison: it sets x to 0 and its value, 0, is false, so the else branch runs. Compilers warn about this; write `==` for comparison."
+  worked: |
+    1. `x = 0` is an **assignment** (one `=`), not a comparison (`==`).
+    2. It stores 0 in x, and the expression's value is the new value of x: **0**.
+    3. 0 converts to **false**, so the `if` takes the `else` branch.
+    4. It prints **no** (and x is now 0, not 3).
+    5. `-Wall` warns "suggest parentheses around assignment used as truth value": write `==` to compare.
 
 - id: truthy-integers
   topic: "Boolean logic"
@@ -148,6 +299,11 @@
   choices: ["False: only positive numbers are true", "True: any non-zero value is true", "False: negative numbers are false", "A compile error"]
   answer: 1
   explain: "Any non-zero scalar converts to true, and only 0 (or null) converts to false. So `-1`, `5` and `0.1` are all true."
+  worked: |
+    1. In a condition, a number is converted to `bool`.
+    2. The rule is: **0 → false, anything else → true**. The sign does not matter.
+    3. −1 is not 0, so it converts to **true** and the `if` branch runs.
+    4. The same goes for 5, −0.5 and any non-null pointer.
 
 - id: chained-comparison
   topic: "Boolean logic"
@@ -155,6 +311,12 @@
   choices: ["true, as in mathematics", "false", "A compile error", "It is undefined"]
   answer: 1
   explain: "It is parsed as `(3 > 2) > 1`. The inner comparison is true, which is the integer 1, and `1 > 1` is false. C++ has no chained comparisons; write `a > b && b > c`."
+  worked: |
+    1. `>` groups left to right, so `3 > 2 > 1` means `(3 > 2) > 1`.
+    2. `3 > 2` is **true**.
+    3. In the next comparison `true` is converted to the integer **1**, giving `1 > 1`.
+    4. `1 > 1` is **false**.
+    5. C++ does not chain comparisons like maths does: write `3 > 2 && 2 > 1`.
 
 - id: nan-detection
   topic: "Boolean logic"
@@ -162,6 +324,14 @@
   choices: ["x == NAN", "x != x", "x < 0 || x > 0", "x == 0"]
   answer: 1
   explain: "NaN is not equal to anything, itself included, so `x != x` is true exactly for NaN (this is what `std::isnan` does). `x == NAN` is always false."
+  worked: |
+    Try each option with x = NaN and with an ordinary number like x = 2:
+
+    1. `x == NAN`: every comparison with NaN is false, so this is false even when x is NaN. **Useless.**
+    2. `x != x`: for x = 2 it is false (2 equals itself). For NaN, `!=` is **true**, because NaN is not equal to anything, itself included. ✓
+    3. `x < 0 || x > 0`: false for NaN, but also false for 0, so it is not "only NaN".
+    4. `x == 0`: false for NaN.
+    5. So `x != x` picks out exactly NaN (`std::isnan(x)` says it more clearly).
 
 - id: karnaugh-or
   topic: "Boolean logic"
@@ -169,6 +339,19 @@
   choices: ["a && b", "a || b", "a ^ b", "!a || !b"]
   answer: 1
   explain: "The three terms cover every combination except a = b = false, which is exactly `a || b`. Karnaugh maps make this kind of simplification visible."
+  worked: |
+    List which (a, b) rows each term covers:
+
+    | a | b | !a && b | a && b | a && !b | any? |
+    |---|---|---|---|---|---|
+    | F | F | F | F | F | **F** |
+    | F | T | T | F | F | **T** |
+    | T | F | F | F | T | **T** |
+    | T | T | F | T | F | **T** |
+
+    1. The expression is true on every row except a = b = false.
+    2. "True unless both are false" is exactly **`a || b`**.
+    3. Algebraically: `(a && b) || (a && !b)` = a, and `a || (!a && b)` = `a || b`.
 
 - id: two-input-functions
   topic: "Boolean logic"
@@ -176,6 +359,11 @@
   choices: ["4", "8", "16", "256"]
   answer: 2
   explain: "A two-input function has 4 rows in its truth table, each giving 0 or 1, so there are 2^4 = 16 functions (AND, OR, XOR, NAND, NOR, XNOR, implications, constants, and so on)."
+  worked: |
+    1. A function of two inputs has a truth table with 2² = **4 rows**.
+    2. A function is defined by what it outputs on each row: 0 or 1 for each of the 4 rows.
+    3. Choices multiply: 2 × 2 × 2 × 2 = 2⁴ = **16** different tables, so 16 functions.
+    4. They include the constants (always 0, always 1), a, b, !a, !b, AND, OR, XOR, NAND, NOR, XNOR and the implications.
 
 - id: majority
   topic: "Boolean logic"
@@ -183,6 +371,11 @@
   choices: ["0", "1", "Undefined", "It depends on the order"]
   answer: 1
   explain: "Two of the three inputs are true, so the majority is 1: `(a && b) || (a && c) || (b && c)` evaluates to `false || true || false`."
+  worked: |
+    1. Count the inputs that are 1: a = 1, b = 0, c = 1 → **two** ones.
+    2. "At least two of three" is satisfied, so the majority is **1**.
+    3. With the formula `(a && b) || (a && c) || (b && c)`: `(1 && 0)` = 0, `(1 && 1)` = 1, `(0 && 1)` = 0.
+    4. `0 || 1 || 0` = **1**. ✓
 
 - id: de-morgan-three
   topic: "Boolean logic"
@@ -190,6 +383,12 @@
   choices: ["!a && !b && !c", "!a || !b || !c", "!a || b || c", "a || b || c"]
   answer: 1
   explain: "De Morgan's law extends to any number of terms: the negation of an AND is the OR of the negations, so `!(a && b && c) == !a || !b || !c`."
+  worked: |
+    1. Group it as two parts: `!(a && (b && c))`.
+    2. Apply De Morgan once: `!a || !(b && c)`.
+    3. Apply it again to the inner part: `!(b && c)` = `!b || !c`.
+    4. Put it together: **`!a || !b || !c`**.
+    5. In words: "not all three" = "at least one is not".
 
 - id: xor-parity
   topic: "Boolean logic"
@@ -197,6 +396,11 @@
   choices: ["0", "1", "3", "Undefined"]
   answer: 1
   explain: "A chain of XORs gives 1 when the number of ones is odd (the parity): three ones is odd, so the result is 1. XOR is associative, so the grouping does not matter."
+  worked: |
+    1. XOR is associative, so work left to right: `(1 XOR 1) XOR 1`.
+    2. `1 XOR 1` = **0** (the inputs are equal).
+    3. `0 XOR 1` = **1** (the inputs differ).
+    4. Shortcut: a chain of XORs is 1 exactly when the number of 1s is **odd**. Three 1s is odd, so 1.
 
 - id: boolean-identity
   topic: "Boolean logic"
@@ -204,3 +408,8 @@
   choices: ["true", "false", "a", "!a"]
   answer: 2
   explain: "True is the identity of AND (`a && true == a`), and false is the identity of OR (`a || false == a`). The opposite constants dominate: `a && false == false`, `a || true == true`."
+  worked: |
+    1. Try both values of a.
+    2. a = true: `true && true` = true = **a**.
+    3. a = false: `false && true` = false = **a**.
+    4. The result always equals a, so `a && true == a`: true is the "do nothing" value for AND (like 1 for multiplication).

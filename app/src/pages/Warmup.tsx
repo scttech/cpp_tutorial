@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { FlagButton } from "../components/FlagButton";
 import { DemoBlock } from "../components/GotchaList";
+import { CodeBlock } from "../components/CopyButton";
 import { Markdown } from "../components/Markdown";
+import { getLesson } from "../content/loader";
 import { getState, recordReview, useAllProgress } from "../state/store";
 import { localDate } from "../state/streak";
 import { allCards } from "../warmup/bank";
@@ -151,8 +153,11 @@ export function WarmupPage() {
           Card {index + 1} of {session.length} · {card.topic}
         </span>
       </div>
-      <p className="warm-prompt">{card.prompt}</p>
-      {card.code && <pre className="console warm-code">{card.code}</pre>}
+      <p className="warm-prompt">
+        {/* `backticks` in a question mark code */}
+        {card.prompt.split("`").map((part, i) => (i % 2 === 1 ? <code key={i}>{part}</code> : part))}
+      </p>
+      {card.code && <CodeBlock className="console warm-code" runnable>{card.code}</CodeBlock>}
       <fieldset className="choices" disabled={checked}>
         <legend className="sr">Choose an answer</legend>
         {card.choices.map((c, i) => {
@@ -187,6 +192,18 @@ export function WarmupPage() {
           </p>
           <div className="warm-explain">
             <Markdown>{card.explain}</Markdown>
+            {card.worked && (
+              // opens by itself after a wrong answer (or "I don't know"); folded after a right one
+              <details key={card.id} className="worked" open={!right || undefined}>
+                <summary>Worked solution</summary>
+                <Markdown>{card.worked}</Markdown>
+              </details>
+            )}
+            {card.learnMore && getLesson(card.learnMore) && (
+              <p className="small">
+                Learn more: <Link to={`/lesson/${card.learnMore}`}>{getLesson(card.learnMore)?.meta.title}</Link>
+              </p>
+            )}
             {card.demo && <DemoBlock demo={card.demo} defaultOpen />}
             {card.lessonId && (
               <p className="muted small">

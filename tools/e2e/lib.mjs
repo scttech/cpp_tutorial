@@ -41,6 +41,21 @@ export function createSuite({ app = "http://localhost:5173", track, timeoutMs = 
   async function newPage({ init, acceptDownloads = false } = {}) {
     const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads });
     if (init) await ctx.addInitScript(init);
+    // The runner only accepts the site's usual address (port 5173). When the site is served from another one (a second
+    // dev server next to a running container), let the runner's answers through as if it had allowed that address.
+    if (new URL(APP).port !== "5173") {
+      const origin = new URL(APP).origin;
+      const cors = { "access-control-allow-origin": origin, "access-control-allow-headers": "*", "access-control-allow-methods": "GET, POST, OPTIONS" };
+      await ctx.route(`${process.env.RUNNER_URL ?? "http://localhost:8080"}/**`, async (route) => {
+        try {
+          if (route.request().method() === "OPTIONS") return await route.fulfill({ status: 204, headers: cors });
+          const r = await route.fetch();
+          return await route.fulfill({ response: r, headers: { ...r.headers(), ...cors } });
+        } catch {
+          // the page closed while the request was in flight (the runner status poll): nothing to answer
+        }
+      });
+    }
     return watch(await ctx.newPage());
   }
 

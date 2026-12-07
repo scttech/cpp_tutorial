@@ -4,6 +4,12 @@
   choices: ["10000001", "11111111", "10000000", "01111111"]
   answer: 1
   explain: "-1 is all ones: adding 1 to 11111111 overflows to 00000000. In two's complement the negative of x is `~x + 1`."
+  worked: |
+    1. In two's complement, the negative of x is **invert every bit, then add 1** (`~x + 1`).
+    2. Start from +1 in 8 bits: `00000001`.
+    3. Invert every bit: `11111110`.
+    4. Add 1: `11111110 + 1 = 11111111`.
+    5. Check it: `11111111 + 00000001 = 1 00000000`; the 9th bit does not fit in 8 bits, so the result is `00000000` = 0. Since −1 + 1 = 0, **`11111111` is −1**.
 
 - id: bits-int8-range
   topic: "Bits and numbers"
@@ -11,6 +17,12 @@
   choices: ["-127 to 127", "-128 to 127", "-128 to 128", "0 to 255"]
   answer: 1
   explain: "There are 256 patterns: 128 negative (-128 to -1), zero, and 127 positive. The extra negative value, -128, has no positive counterpart, so negating it overflows."
+  worked: |
+    1. 8 bits give 2⁸ = **256** different patterns.
+    2. In two's complement the top bit means "negative": patterns starting with 1 are the negatives, starting with 0 are zero and the positives. That is 128 each.
+    3. Starting with 0: `00000000` to `01111111` = **0 to 127** (127 = 2⁷ − 1).
+    4. Starting with 1: `10000000` to `11111111` = **−128 to −1** (`10000000` is −2⁷ = −128).
+    5. So the range is **−128 to 127**. Zero takes one of the "non-negative" slots, which is why there is one more negative than positive (and −(−128) overflows).
 
 - id: bits-uint8-wrap
   topic: "Bits and numbers"
@@ -22,6 +34,13 @@
   choices: ["256", "0", "1", "Undefined behavior"]
   answer: 1
   explain: "`x + 1` is computed as an int (256) and converted back to uint8_t, which wraps modulo 256 to 0. Unsigned conversion and arithmetic wraparound are well defined; only signed overflow is undefined."
+  worked: |
+    1. `x` holds 255, the largest 8-bit unsigned value (`11111111`).
+    2. In `x + 1`, the uint8_t is first promoted to `int`, so the sum is the int **256**. No overflow yet.
+    3. Assigning 256 back to a `uint8_t` converts it: unsigned conversion keeps the value **modulo 2⁸ = 256**.
+    4. 256 mod 256 = **0** (in binary: `1 00000000`, keep the low 8 bits: `00000000`).
+    5. The cast to int prints the number: **0**. This is well defined, because only *signed* overflow is undefined.
+  lesson: core.foundations.operators-and-integers
 
 - id: bits-clear-lowest-set
   topic: "Bits and numbers"
@@ -29,6 +48,13 @@
   choices: ["Clears the lowest set bit", "Isolates the lowest set bit", "Sets the lowest clear bit", "Negates x"]
   answer: 0
   explain: "Subtracting 1 flips the lowest set bit and every bit below it, so ANDing with x clears exactly that bit. It is the basis of fast bit counting, and `x & (x - 1) == 0` tests for a power of two (or 0)."
+  worked: |
+    1. Take an example: x = 12 = `1100`. Its lowest set bit is the 4s bit.
+    2. x − 1 = 11 = `1011`: subtracting 1 turns the lowest set bit into 0 and every 0 below it into 1. The bits above stay the same.
+    3. AND them: `1100 & 1011 = 1000`.
+    4. Above the lowest set bit both numbers agree, so those bits survive; at and below it they never both have a 1, so those bits become 0.
+    5. Result: **the lowest set bit is cleared** (12 became 8). Repeating it until x is 0 counts the set bits.
+  lesson: core.foundations.operators-and-integers
 
 - id: bits-isolate-lowest-set
   topic: "Bits and numbers"
@@ -36,6 +62,13 @@
   choices: ["12", "4", "8", "1"]
   answer: 1
   explain: "-x is `~x + 1`, which keeps the lowest set bit and flips everything above it, so ANDing leaves only the lowest set bit: 0100 = 4."
+  worked: |
+    1. x = 12 = `00001100` (8 bits to keep it short).
+    2. Compute −x as `~x + 1`: `~x = 11110011`, plus 1 is `11110100`.
+    3. Compare the two: `00001100` and `11110100`. Below the lowest set bit both are 0, at it both are 1, and above it they are opposite.
+    4. AND them: `00001100 & 11110100 = 00000100`.
+    5. That is **4**: only the lowest set bit is left.
+  lesson: core.foundations.operators-and-integers
 
 - id: bits-power-of-two-test
   topic: "Bits and numbers"
@@ -43,6 +76,13 @@
   choices: ["(x & (x - 1)) == 0", "(x | (x - 1)) == 0", "(x ^ (x - 1)) == 0", "(x % 2) == 0"]
   answer: 0
   explain: "A power of two has a single set bit, and `x & (x - 1)` removes it, leaving 0. For x = 0 the test is also true, so check `x != 0` as well."
+  worked: |
+    1. A power of two has **exactly one** bit set: 8 = `1000`, 64 = `1000000`.
+    2. `x & (x - 1)` clears the lowest set bit (see the "clear lowest set bit" card).
+    3. If x has one set bit, clearing it leaves **0**. Example: `1000 & 0111 = 0000`.
+    4. If x has two or more set bits, one survives, so the result is not 0. Example: 12: `1100 & 1011 = 1000`.
+    5. So `(x & (x - 1)) == 0` is true exactly for powers of two (and for 0, which is why you also check `x != 0`).
+  lesson: core.foundations.operators-and-integers
 
 - id: bits-shift-left
   topic: "Bits and numbers"
@@ -50,6 +90,12 @@
   choices: ["4", "8", "16", "32"]
   answer: 2
   explain: "Shifting left by n multiplies by 2^n: 2^4 = 16 (binary 10000)."
+  worked: |
+    1. `1` in binary is `00001`.
+    2. `<< 4` moves every bit 4 places to the left, filling with zeros: `10000`.
+    3. `10000` in binary is 1 × 2⁴ = **16**.
+    4. In general `x << n` multiplies by 2ⁿ (as long as nothing is shifted out of the top).
+  lesson: core.foundations.operators-and-integers
 
 - id: bits-set-bit
   topic: "Bits and numbers"
@@ -57,6 +103,12 @@
   choices: ["x | (1u << k)", "x & (1u << k)", "x ^ (1u << k)", "x & ~(1u << k)"]
   answer: 0
   explain: "OR with a mask sets bits, `x & ~mask` clears them, `x ^ mask` toggles them, and `x & mask` tests them."
+  worked: |
+    1. `1u << k` is a **mask** with only bit k set. For k = 2: `00000100`.
+    2. OR (`|`) gives 1 wherever either side has a 1. With the mask, bit k becomes 1 and every other bit stays as x had it (x | 0 = x).
+    3. Example: x = `00010001`, k = 2: `00010001 | 00000100 = 00010101`.
+    4. So `x | (1u << k)` **sets** bit k. Compare: `&` with the mask *tests* it, `^` *toggles* it, `& ~mask` *clears* it.
+  lesson: core.foundations.operators-and-integers
 
 - id: bits-clear-bit
   topic: "Bits and numbers"
@@ -64,6 +116,13 @@
   choices: ["x | (1u << k)", "x & ~(1u << k)", "x ^ (1u << k)", "x & (1u << k)"]
   answer: 1
   explain: "`~(1u << k)` is a mask with every bit set except bit k; ANDing keeps all the other bits and clears bit k."
+  worked: |
+    1. Start with the mask for bit k: `1u << k`. For k = 2: `00000100`.
+    2. `~` inverts it: `11111011`, which is every bit set **except** bit k.
+    3. AND keeps a bit only where both sides have 1: the other bits of x are kept (x & 1 = x), bit k becomes 0 (x & 0 = 0).
+    4. Example: x = `00010101`: `00010101 & 11111011 = 00010001`.
+    5. So `x & ~(1u << k)` **clears** bit k.
+  lesson: core.foundations.operators-and-integers
 
 - id: bits-hex-ff
   topic: "Bits and numbers"
@@ -71,13 +130,23 @@
   choices: ["15", "127", "255", "256"]
   answer: 2
   explain: "0xFF = 15 * 16 + 15 = 255, the largest value of 8 bits. Each hexadecimal digit is exactly 4 bits."
+  worked: |
+    1. Hexadecimal digits go 0–9 then A=10, B=11, C=12, D=13, E=14, **F=15**.
+    2. Each position is worth 16 times the one to its right: `0xFF` = F × 16 + F × 1.
+    3. = 15 × 16 + 15 = 240 + 15 = **255**.
+    4. Check in binary: each hex digit is 4 bits, F = `1111`, so `0xFF` = `11111111`, the largest 8-bit value: 2⁸ − 1 = 255.
 
 - id: bits-bits-needed
   topic: "Bits and numbers"
   question: "How many bits are needed to represent 1000 different values?"
   choices: ["8", "10", "100", "1000"]
   answer: 1
-  explain: "2^10 = 1024 >= 1000 > 512 = 2^9, so 10 bits are enough and 9 are not: the answer is ceil(log2(1000)) = 10."
+  explain: "2^10 = 1024 >= 1000 > 512 = 2^9, so 10 bits are enough and 9 are not: the answer is ceil(log₂(1000)) = 10."
+  worked: |
+    1. With b bits you can write **2ᵇ** different patterns, so you need the smallest b with 2ᵇ ≥ 1000.
+    2. Try powers of two: 2⁹ = 512 (too few), 2¹⁰ = 1024 (enough).
+    3. So **10 bits** are needed (9 would cover only 512 values).
+    4. In general: b = ⌈log₂(N)⌉ (log₂ rounded **up**): ⌈log₂(1000)⌉ = ⌈9.97⌉ = 10.
 
 - id: bits-arithmetic-shift
   topic: "Bits and numbers"
@@ -85,6 +154,13 @@
   choices: ["4", "-4", "0", "Undefined behavior"]
   answer: 1
   explain: "Since C++20 a right shift of a negative signed value is an arithmetic shift (the sign bit is copied), so -8 >> 1 is -4. Before C++20 it was implementation-defined, though arithmetic on all common compilers."
+  worked: |
+    1. −8 in two's complement (8 bits shown): `11111000`.
+    2. An **arithmetic** right shift moves the bits right and copies the sign bit into the top, so the number keeps its sign: `11111100`.
+    3. `11111100` is −4 (invert: `00000011`, add 1: `00000100` = 4, so it is −4).
+    4. So `-8 >> 1` is **−4**: dividing by 2, rounding toward minus infinity.
+    5. C++20 guarantees this; before C++20 the result was implementation-defined, but every common compiler already did this.
+  lesson: core.foundations.operators-and-integers
 
 - id: bits-float-inexact
   topic: "Bits and numbers"
@@ -92,6 +168,12 @@
   choices: ["The compiler has a bug", "Neither 0.1 nor 0.2 nor 0.3 is exactly representable in binary floating point", "Doubles cannot add", "Because of integer overflow"]
   answer: 1
   explain: "0.1 is a repeating fraction in binary (0.000110011...), so each value is rounded, and the rounding errors do not cancel. Compare floating-point numbers with a tolerance."
+  worked: |
+    1. A double stores a number as a **binary** fraction: sums of 1/2, 1/4, 1/8, …
+    2. 0.1 = 1/10, and 10 has a factor of 5, so in binary it never ends: 0.0001100110011… It is rounded to the nearest double, slightly off.
+    3. The same happens to 0.2 and to 0.3, each rounded separately.
+    4. Adding the rounded 0.1 and 0.2 gives 0.30000000000000004, while the rounded 0.3 is 0.29999999999999998: **two different doubles**.
+    5. So `==` is false. Compare with a tolerance instead: `std::abs(a - b) < 1e-9`.
 
 - id: bits-ieee-nan-compare
   topic: "Bits and numbers"
@@ -99,6 +181,11 @@
   choices: ["true", "false", "NaN", "It throws an exception"]
   answer: 1
   explain: "NaN compares unequal to everything, itself included (and `NaN != NaN` is true). That is why `std::isnan` exists, and why sorting data that contains NaNs is dangerous."
+  worked: |
+    1. NaN ("not a number") is the result of operations with no meaningful answer, like 0.0 / 0.0.
+    2. IEEE 754 defines every comparison involving NaN as **unordered**: `<`, `>`, `<=`, `>=` and `==` are all false, even NaN with itself.
+    3. So `NaN == NaN` is **false** (and `NaN != NaN` is true).
+    4. That is why you test with `std::isnan(x)` (or the old trick `x != x`).
 
 - id: bits-endianness
   topic: "Bits and numbers"
@@ -106,6 +193,12 @@
   choices: ["0x01", "0x02", "0x03", "0x04"]
   answer: 3
   explain: "Little-endian stores the least significant byte first, so address 100 holds 0x04, then 0x03, 0x02 and 0x01. Network protocols use big-endian (\"network byte order\")."
+  worked: |
+    1. Split the 32-bit value into bytes, most significant first: `01 02 03 04`.
+    2. The **least** significant byte is `0x04` (the "ones" end of the number).
+    3. **Little**-endian means "little end first": the least significant byte goes at the lowest address.
+    4. So address 100 holds **0x04**, 101 holds 0x03, 102 holds 0x02, 103 holds 0x01.
+    5. A big-endian machine (and network byte order) would put 0x01 at address 100.
 
 - id: bits-ascii-a
   topic: "Bits and numbers"
@@ -113,6 +206,11 @@
   choices: ["0", "48", "65", "97"]
   answer: 2
   explain: "'A' is 65, 'a' is 97 (they differ by 32: one bit), and '0' is 48. That is why `c - '0'` converts a digit character to its value."
+  worked: |
+    1. ASCII gives each character a number from 0 to 127.
+    2. The digits '0' to '9' are 48 to 57; the capitals 'A' to 'Z' are **65** to 90; the lowercase letters 'a' to 'z' are 97 to 122.
+    3. So 'A' is **65** (`01000001`), and 'a' is 97 (`01100001`): they differ only in the 32s bit.
+    4. Because the digits are consecutive, `c - '0'` turns '7' (55) into 7.
 
 - id: bits-utf8-bytes
   topic: "Bits and numbers"
@@ -120,6 +218,12 @@
   choices: ["1", "2", "3", "4"]
   answer: 1
   explain: "UTF-8 uses 1 byte for U+0000 to U+007F (ASCII), 2 for up to U+07FF, 3 for up to U+FFFF and 4 beyond. That is why `std::string::size()` counts bytes, not characters."
+  worked: |
+    1. UTF-8 picks the number of bytes from the size of the code point: up to U+007F → 1 byte; up to U+07FF → **2 bytes**; up to U+FFFF → 3; beyond → 4.
+    2. "é" is U+00E9 = 233 in decimal.
+    3. 233 is above 127 (so not 1 byte) but below 0x7FF = 2047, so it takes **2 bytes**.
+    4. Concretely they are `0xC3 0xA9`. So `std::string("é").size()` is 2: a std::string counts bytes, not characters.
+  lesson: core.data-and-memory.strings
 
 - id: bits-negate-twos
   topic: "Bits and numbers"
@@ -127,6 +231,11 @@
   choices: ["Flip the sign bit only", "Invert all bits and add 1", "Subtract 1 and invert", "Shift left by 1"]
   answer: 1
   explain: "`-x == ~x + 1`: inverting turns x into -x - 1, and adding 1 corrects it. This is why a single addition circuit handles both signed and unsigned numbers."
+  worked: |
+    1. Inverting all the bits of x gives `~x`, and x + ~x is all ones, which is −1. So **`~x = −x − 1`**.
+    2. Add 1 to both sides: **`~x + 1 = −x`**.
+    3. Example with 5 (8 bits): `00000101` → invert → `11111010` → add 1 → `11111011` = −5.
+    4. Check: `00000101 + 11111011 = 1 00000000`; keep 8 bits → 0. And 5 + (−5) = 0. ✓
 
 - id: bits-signed-unsigned-compare
   topic: "Bits and numbers"
@@ -138,3 +247,10 @@
   choices: ["1", "0", "It does not compile", "Undefined behavior"]
   answer: 1
   explain: "The usual arithmetic conversions turn -1 into the unsigned value 4294967295, which is not less than 1: it prints 0. Compilers warn about comparing signed and unsigned."
+  worked: |
+    1. `a` is a signed `int`, `b` is `unsigned`. Before comparing, C++ converts both to a **common type**; when an int meets an unsigned int of the same size, the common type is `unsigned`.
+    2. Converting −1 to a 32-bit unsigned keeps it modulo 2³²: −1 becomes 2³² − 1 = **4294967295**.
+    3. Now the comparison is `4294967295 < 1`, which is false.
+    4. `false` printed as a number is **0**.
+    5. Turn on warnings (`-Wall -Wextra` warns about signed/unsigned comparisons), or use `std::cmp_less(a, b)` from C++20, which compares the real values.
+  lesson: core.foundations.operators-and-integers

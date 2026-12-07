@@ -4,6 +4,12 @@
   choices: ["First in, first out", "Last in, first out", "Smallest first", "Random order"]
   answer: 1
   explain: "A stack is LIFO: the most recently pushed element is popped first. Function calls, undo and depth-first search all use one."
+  worked: |
+    1. Picture a stack of plates: you can only put a plate **on top** and take one **off the top**.
+    2. Push 1, then 2, then 3: the top is now 3.
+    3. Pop: you get **3**, the last one pushed. Pop again: 2, then 1.
+    4. Last in, first out: **LIFO**. (A queue is the opposite, first in, first out.)
+  lesson: core.stdlib.containers
 
 - id: ds-queue-fifo
   topic: "Data structures"
@@ -11,6 +17,12 @@
   choices: ["A stack", "A queue", "A max-heap", "A set"]
   answer: 1
   explain: "A queue is FIFO: elements leave in the order they arrived, which makes it the natural structure for breadth-first search and for scheduling work."
+  worked: |
+    1. Picture a line at a shop: people join at the **back** and are served from the **front**.
+    2. Enqueue A, then B, then C. The front is A, the one that has waited longest.
+    3. Dequeue: **A** leaves first, then B, then C, in arrival order.
+    4. "Remove the oldest first" is first in, first out: a **queue** (FIFO). A stack would give back the newest first.
+  lesson: core.stdlib.containers
 
 - id: ds-bfs-queue
   topic: "Data structures"
@@ -18,6 +30,11 @@
   choices: ["A stack", "A queue", "A priority queue", "A hash set only"]
   answer: 1
   explain: "BFS visits vertices in order of distance from the start, which is exactly first-in, first-out. Depth-first search uses a stack (or recursion), and Dijkstra's algorithm a priority queue."
+  worked: |
+    1. BFS explores in rings: first the start's neighbours (distance 1), then their neighbours (distance 2), and so on.
+    2. So vertices must be visited **in the order they were discovered**: everything at distance 1 before anything at distance 2.
+    3. "Process in discovery order" is first in, first out, which is a **queue**.
+    4. Check with a stack instead: the most recently found vertex would go first, so you would run deep down one path. That is depth-first search.
 
 - id: ds-bst-inorder
   topic: "Data structures"
@@ -25,6 +42,12 @@
   choices: ["Pre-order (parents first)", "Sorted, from smallest to largest", "Level by level", "Random"]
   answer: 1
   explain: "In-order visits the left subtree, the node, then the right subtree. Because the left holds smaller keys and the right larger ones, the result is sorted."
+  worked: |
+    1. In a binary search tree, every key in a node's **left** subtree is smaller than the node, and every key in the **right** subtree is larger.
+    2. In-order traversal means: visit the left subtree, then the node, then the right subtree (recursively).
+    3. So for each node, everything smaller is printed before it and everything larger after it.
+    4. Example: root 5 with left 3 and right 8 gives 3, 5, 8.
+    5. Applied at every node, that is exactly **sorted order, smallest to largest**.
 
 - id: ds-balanced-tree
   topic: "Data structures"
@@ -32,6 +55,12 @@
   choices: ["To use less memory", "To keep lookups, inserts and erases at O(log n) in the worst case", "To make iteration unordered", "To allow duplicate keys"]
   answer: 1
   explain: "An unbalanced binary search tree can degrade into a linked list (O(n)) if keys arrive in order. Balancing keeps the height at O(log n) whatever the insertion order."
+  worked: |
+    1. A lookup in a binary search tree costs one step per level, so its cost is the tree's **height**.
+    2. Insert 1, 2, 3, 4, 5 into a plain BST: each key is bigger than all before it, so each goes to the right. The "tree" is a chain of height n: lookups are **O(n)**.
+    3. A self-balancing tree (red-black, AVL) rotates nodes as it inserts to keep the height around **log₂(n)**.
+    4. So lookups, inserts and erases stay **O(log n) in the worst case**, whatever order the keys arrive in. That is the guarantee `std::map` promises.
+  lesson: core.stdlib.containers
 
 - id: ds-hash-collision
   topic: "Data structures"
@@ -39,6 +68,11 @@
   choices: ["A collision, handled by chaining or probing", "An overflow, handled by crashing", "A rehash, which is always an error", "A deadlock, handled by locking"]
   answer: 0
   explain: "Collisions are unavoidable (more keys than buckets). Chaining keeps a list per bucket; open addressing probes for the next free slot. A good hash function keeps them rare."
+  worked: |
+    1. A hash table has a fixed number of buckets, and there are far more possible keys than buckets.
+    2. So some different keys must land in the same bucket (the pigeonhole principle): that is a **collision**.
+    3. The table still has to store both. **Chaining**: each bucket holds a small list of entries. **Open addressing (probing)**: try the next slots until a free one is found.
+    4. A lookup hashes to the bucket, then compares the keys there to find the right one.
 
 - id: ds-trie
   topic: "Data structures"
@@ -46,6 +80,12 @@
   choices: ["A hash table", "A trie (prefix tree)", "A binary heap", "A stack"]
   answer: 1
   explain: "A trie stores strings character by character along paths from the root, so all words sharing a prefix share a subtree: finding them costs O(length of the prefix + results)."
+  worked: |
+    1. A trie stores words letter by letter: the root's children are first letters, their children second letters, and so on.
+    2. "car", "cart" and "cat" all start with c → a, so they share that path.
+    3. To find every word starting with "ca": walk c, then a (**2 steps**, the length of the prefix), then list everything below that node.
+    4. A hash table cannot do this: it scatters words by their hash, so it would have to check every word.
+    5. So for prefix searches a **trie** wins: O(prefix length + number of results).
 
 - id: ds-heap-top
   topic: "Data structures"
@@ -53,6 +93,12 @@
   choices: ["The most recently inserted element", "The smallest element", "The median", "The largest element"]
   answer: 1
   explain: "A min-heap keeps the smallest element at the root, available in O(1); removing it costs O(log n). `std::priority_queue` is a max-heap by default."
+  worked: |
+    1. A **min**-heap keeps one rule: every parent is **≤ its children**.
+    2. Follow the rule up from any element: its parent is smaller or equal, that parent's parent too, and so on up to the root.
+    3. So the root is ≤ everything: it holds the **smallest element**.
+    4. Reading it is O(1); removing it (and repairing the heap) is O(log n). A max-heap, like `std::priority_queue` by default, keeps the largest on top.
+  lesson: core.stdlib.containers
 
 - id: ds-adjacency-list-vs-matrix
   topic: "Data structures"
@@ -60,6 +106,11 @@
   choices: ["An adjacency matrix", "Adjacency lists", "A 2D array of strings", "A single sorted array"]
   answer: 1
   explain: "A matrix needs V^2 entries however few edges there are; adjacency lists need only V + E. A matrix wins for dense graphs and for O(1) tests of whether an edge exists."
+  worked: |
+    1. An adjacency **matrix** is a V × V grid with one cell per possible edge: **V²** cells, even if most are empty.
+    2. Adjacency **lists** store, for each vertex, only its actual neighbours: **V + E** entries.
+    3. "Sparse" means E is far smaller than V². Example: V = 100,000 and E = 300,000. The matrix needs 10,000,000,000 cells; the lists need 400,000 entries.
+    4. So for a sparse graph, **adjacency lists** use far less memory, and iterating a vertex's neighbours costs its degree instead of V.
 
 - id: ds-union-find
   topic: "Data structures"
@@ -67,6 +118,12 @@
   choices: ["A linked list", "Union-find (disjoint set union)", "A binary heap", "A queue"]
   answer: 1
   explain: "Union-find with path compression and union by rank takes inverse-Ackermann time per operation, practically constant. It is used in Kruskal's minimum spanning tree algorithm and in connected-component labelling."
+  worked: |
+    1. The question is "are x and y in the same group?" plus "merge two groups", over and over.
+    2. Union-find gives each group a **representative**: every element points toward its group's representative, forming small trees.
+    3. "Same group?" = follow the pointers from x and from y to their representatives and compare.
+    4. "Merge" = point one representative at the other.
+    5. With **path compression** (repoint every visited element straight at the representative) and **union by rank** (hang the smaller tree under the bigger), the trees stay almost flat, so each operation is practically constant time.
 
 - id: ds-lru-cache
   topic: "Data structures"
@@ -74,6 +131,13 @@
   choices: ["A vector and a stack", "A hash map and a doubly linked list", "A binary tree and a queue", "Two arrays"]
   answer: 1
   explain: "The hash map finds an entry in O(1); the linked list keeps the entries in recency order, so moving an entry to the front and evicting the back are both O(1) with `splice`."
+  worked: |
+    1. An LRU cache needs two things fast: **find** a key, and **evict the least recently used** entry when full.
+    2. Finding by key in O(1): a **hash map** from key to entry.
+    3. Recency order: a **doubly linked list**, most recent at the front. On every get or put, move the entry to the front; to evict, drop the back.
+    4. Moving a node within a linked list is O(1) if you already know where the node is, and the hash map stores exactly that (an iterator to the node).
+    5. Hash map + doubly linked list = O(1) get and put.
+  lesson: domain.systems.lru-cache
 
 - id: ds-bloom-filter
   topic: "Data structures"
@@ -81,6 +145,12 @@
   choices: ["The item was probably not added", "The item was definitely never added", "The item was added but deleted", "Nothing"]
   answer: 1
   explain: "A Bloom filter has no false negatives: a \"no\" is certain. A \"yes\" may be wrong (a false positive), with a probability you choose by sizing the filter."
+  worked: |
+    1. Adding an item sets k bits (chosen by k hash functions) to 1. Bits are never cleared.
+    2. A query computes the same k bits. If the item had been added, **all k would be 1**.
+    3. So if the filter answers "no", at least one of those bits is 0, which is impossible for an added item: the item was **definitely never added**.
+    4. A "yes" is weaker: the bits might all have been set by *other* items (a false positive).
+  lesson: domain.systems.bloom-filter
 
 - id: ds-ring-buffer
   topic: "Data structures"
@@ -88,6 +158,12 @@
   choices: ["A ring (circular) buffer", "A skip list", "A trie", "A treap"]
   answer: 0
   explain: "A ring buffer keeps a head and a count and wraps indices with a modulo. It gives O(1) push and pop with no allocation, which suits logging, audio and producer-consumer queues."
+  worked: |
+    1. Take a fixed array of N slots and keep a **head** index and a **count**.
+    2. Writing goes to slot `(head + count) % N`: the `% N` makes the index wrap from the last slot back to slot 0, as if the ends were joined in a ring.
+    3. When the buffer is full, a new write overwrites the oldest element and head moves forward.
+    4. That is a **ring (circular) buffer**: O(1) push and pop, a fixed size, no allocation.
+  lesson: domain.systems.ring-logger
 
 - id: ds-sorted-array-vs-tree
   topic: "Data structures"
@@ -95,6 +171,13 @@
   choices: ["Faster binary search", "Inserts and erases in O(log n) instead of O(n)", "Less memory per element", "Better cache locality"]
   answer: 1
   explain: "A sorted array searches in O(log n) and is very cache-friendly, but each insert shifts elements. A tree inserts in O(log n) but pays with pointer chasing and memory overhead."
+  worked: |
+    1. Searching: both take **O(log n)** (binary search, or walking the tree), and the array is faster in practice thanks to the cache.
+    2. Inserting into a sorted array: find the spot (O(log n)), then **shift every later element** one slot right: O(n).
+    3. Inserting into a balanced tree: find the spot (O(log n)) and link a new node, then rebalance with a few rotations: **O(log n)**.
+    4. Erasing is the same story.
+    5. So the tree's advantage is **O(log n) inserts and erases**; the array wins on memory and cache locality.
+  lesson: core.stdlib.containers
 
 - id: ds-deque
   topic: "Data structures"
@@ -102,3 +185,11 @@
   choices: ["std::list", "std::vector", "std::deque", "std::forward_list"]
   answer: 2
   explain: "`std::deque` stores its elements in chunks, so both ends grow in O(1) and indexing is O(1). A `vector` is only O(1) at the back, and a `list` has no random access."
+  worked: |
+    Go through the requirements one at a time:
+
+    1. **O(1) push/pop at the back:** vector ✓, deque ✓, list ✓, forward_list ✗ (it has no back).
+    2. **O(1) push/pop at the front:** vector ✗ (it shifts everything), deque ✓, list ✓.
+    3. **O(1) random access `[i]`:** deque ✓ (it computes which chunk, then the slot), list ✗ (it walks node by node).
+    4. Only **`std::deque`** passes all three.
+  lesson: core.stdlib.containers

@@ -120,6 +120,11 @@
       "mutants": 10,
       "hash": "96723d09778c10db"
     },
+    "core.data-and-memory.big-o": {
+      "wasm": true,
+      "mutants": 10,
+      "hash": "db66a2dce9e9edcb"
+    },
     "core.data-and-memory.capstone-inventory": {
       "wasm": false,
       "reason": "uses a C++ library feature the browser build lacks",

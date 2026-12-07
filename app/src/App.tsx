@@ -4,6 +4,7 @@ import { getLesson } from "./content/loader";
 import { badgeDefs, catalog } from "./badges/catalog";
 import { isAvailable } from "./badges/engine";
 import { ToastHost } from "./components/ToastHost";
+import { PlaygroundHost, PlaygroundPage } from "./components/PlaygroundHost";
 import { Home } from "./pages/Home";
 import { Profile } from "./pages/Profile";
 import { Settings } from "./pages/Settings";
@@ -68,6 +69,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/profile/, "Profile"],
   [/^\/settings/, "Settings"],
   [/^\/stats/, "Learning stats"],
+  [/^\/playground/, "Playground"],
   [/^\/warmup/, "Warm-up"],
 ];
 
@@ -116,6 +118,7 @@ export function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/stats" element={<Stats />} />
+        <Route path="/playground" element={<PlaygroundPage />} />
         <Route path="/warmup" element={<WarmupPage />} />
         <Route
           path="/lesson/:id"
@@ -142,6 +145,7 @@ export function App() {
           }
         />
       </Routes>
+      <PlaygroundHost />
       <ToastHost />
     </HashRouter>
   );

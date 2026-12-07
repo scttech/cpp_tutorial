@@ -16,7 +16,7 @@ A **natural cubic spline** passes through the same points but is smooth: the slo
 
 | Method | Needs | Convergence | Fails when |
 |---|---|---|---|
-| **Bisection** | a sign change `f(a) f(b) < 0` | halves the bracket: `log2((b - a) / tol)` steps | the "sign change" is a **pole** (`1/x`, `tan`) |
+| **Bisection** | a sign change `f(a) f(b) < 0` | halves the bracket: `log₂((b - a) / tol)` steps | the "sign change" is a **pole** (`1/x`, `tan`) |
 | **Newton** | `f'` and a start near the root | doubles the correct digits per step | `f' = 0`; a cycle (`x^3 - 2x + 2` from 0); divergence (`atan` from 1.5) |
 | **Safeguarded Newton** | a bracket and `f'` | Newton's speed, bisection's guarantee | almost never |
 

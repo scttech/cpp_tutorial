@@ -1,0 +1,74 @@
+constants-still-matter:
+  title: "Big O hides the constant, and for small n the constant wins"
+  text: "O(n log n) beats O(n²) only once n is large enough. For a handful of elements a simple O(n²) loop over a contiguous array is often faster than a clever structure: that is why `std::sort` switches to insertion sort for small ranges. Measure before you optimize."
+hidden-loop-in-a-call:
+  title: "One line can hide a whole loop"
+  text: "`std::find`, `v.erase(v.begin())`, `v.insert(v.begin(), x)` and `std::count` are each O(n). Call one inside a loop over n items and the whole thing is O(n²), even though you wrote only one `for`."
+  demo:
+    bad:
+      code: |
+        #include <algorithm>
+        #include <iostream>
+        #include <vector>
+
+        int main() {
+            std::vector<int> v;
+            long long steps = 0;
+            for (int i = 0; i < 1000; ++i) {
+                v.insert(v.begin(), i);
+                steps += static_cast<long long>(v.size());
+            }
+            std::cout << steps << " element moves\n";
+        }
+      out: "500500 element moves\n"
+    fix:
+      code: |
+        #include <algorithm>
+        #include <iostream>
+        #include <vector>
+
+        int main() {
+            std::vector<int> v;
+            long long steps = 0;
+            for (int i = 0; i < 1000; ++i) {
+                v.push_back(i);
+                steps += 1;
+            }
+            std::reverse(v.begin(), v.end());
+            steps += static_cast<long long>(v.size());
+            std::cout << steps << " element moves\n";
+        }
+      out: "2000 element moves\n"
+string-plus-in-a-loop:
+  title: "`s = s + x` in a loop is O(n²)"
+  text: "`s + x` builds a brand-new string, copying all of `s` every time. Over n appends that is 1 + 2 + … + n copies. `s += x` appends in place (amortized O(1)), so the loop becomes O(n)."
+midpoint-overflow:
+  title: "`(lo + hi) / 2` can overflow"
+  text: "With `int` indices near the top of their range, `lo + hi` overflows before the division (undefined behavior). Write `lo + (hi - lo) / 2`, which never exceeds `hi`. This bug sat in Java's own binary search for years."
+  demo:
+    sanitize: true
+    bad:
+      code: |
+        #include <iostream>
+
+        int main() {
+            int lo = 2'000'000'000;
+            int hi = 2'100'000'000;
+            int mid = (lo + hi) / 2;
+            std::cout << mid << "\n";
+        }
+      reports: "signed integer overflow"
+    fix:
+      code: |
+        #include <iostream>
+
+        int main() {
+            int lo = 2'000'000'000;
+            int hi = 2'100'000'000;
+            int mid = lo + (hi - lo) / 2;
+            std::cout << mid << "\n";
+        }
+      out: "2050000000\n"
+log-base-does-not-matter:
+  title: "In Big O the base of the logarithm does not matter"
+  text: "log₂(n) and log₁₀(n) differ only by a constant factor (log₂(n) is about 3.32 × log₁₀(n)), and Big O drops constant factors. So O(log₂ n), O(log₁₀ n) and O(ln n) are all just O(log n)."

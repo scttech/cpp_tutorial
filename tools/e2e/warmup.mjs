@@ -52,6 +52,13 @@ try {
   // "I don't know" counts as a miss; then the remaining cards
   await page.getByRole("button", { name: /I don.t know/ }).click();
   check(/No problem/.test((await page.locator(".banner[role=status]").textContent()) ?? ""), "'I don't know' is a gentle miss, not a failure");
+  // a new learner's cards are general questions; all but design patterns show their working
+  const worked = page.locator("details.worked");
+  if ((await worked.count()) > 0) {
+    check(await worked.evaluate((d) => d.open), "after a miss the Worked solution is open");
+    check(((await worked.textContent()) ?? "").length > 80 && (await worked.locator("ol li, table").count()) > 0, "it shows numbered steps or a truth table");
+    await shot(page, "w-worked");
+  } else check(true, "(this card is a design-pattern question, which has no worked solution)");
   for (let i = 3; i <= 5; i++) {
     await page.getByRole("button", { name: /Next card/ }).click();
     await page.locator(".warm-head", { hasText: `Card ${i} of 5` }).waitFor();

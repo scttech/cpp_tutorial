@@ -27,20 +27,34 @@ try {
   b = await runTests(page, /All tests passed/);
   check(/All tests passed/.test(b), `vector: the reference solution passes all tiers: ${b}`);
 
-  await solve(page, "core.data-and-memory.strings", "03-strings-and-string-view", "strings");
-  await solve(page, "core.data-and-memory.references", "04-references", "references");
+  // ---------------- Big O: the Fast tier counts element reads ----------------
+  await open(page, "core.data-and-memory.big-o");
+  check(((await page.locator(".md h1").textContent()) ?? "").includes("Big O"), "big-o: the lesson opens after the vector lesson's position (3)");
+  const linear = (await solutionFiles("03-big-o"))["main.cpp"].replace(
+    "    std::size_t lo = 0;\n    std::size_t hi = sorted.size();",
+    "    for (std::size_t k = 0; k < sorted.size(); ++k) if (sorted[k] >= x) return k;\n    return sorted.size();\n    std::size_t lo = 0;\n    std::size_t hi = sorted.size();",
+  );
+  await setCode(page, linear);
+  b = await runTests(page, /failed|tests passed/);
+  check(!/All tests passed/.test(b) && /log2/.test((await page.locator(".results").textContent()) ?? ""), `big-o: a linear search fails the Fast tier's read count (${b})`);
+  await setCode(page, (await solutionFiles("03-big-o"))["main.cpp"]);
+  b = await runTests(page, /All tests passed/);
+  check(/All tests passed/.test(b), `big-o: the reference solution passes all tiers: ${b}`);
+
+  await solve(page, "core.data-and-memory.strings", "04-strings-and-string-view", "strings");
+  await solve(page, "core.data-and-memory.references", "05-references", "references");
 
   // ---------------- pointers: leak / double-free detection through the UI ----------------
   await open(page, "core.data-and-memory.pointers");
-  const leaky = (await solutionFiles("05-pointers-and-the-heap"))["main.cpp"].replace("    delete cur;                                                 // ...then delete\n", "");
+  const leaky = (await solutionFiles("06-pointers-and-the-heap"))["main.cpp"].replace("    delete cur;                                                 // ...then delete\n", "");
   await setCode(page, leaky);
   b = await runTests(page, /failed|tests passed/);
   check(!/All tests passed/.test(b), `pointers: a remove_first that forgets to delete does not pass (${b})`);
   check(/memory leak/.test((await page.locator(".results .panel-body").first().textContent()) ?? ""), "pointers: the Clean tier reports the leak");
   await shot(page, "m2-pointers-leak");
-  await solve(page, "core.data-and-memory.pointers", "05-pointers-and-the-heap", "pointers");
+  await solve(page, "core.data-and-memory.pointers", "06-pointers-and-the-heap", "pointers");
 
-  await solve(page, "core.data-and-memory.structs", "06-structs-and-classes", "structs (geometry.hpp)");
+  await solve(page, "core.data-and-memory.structs", "07-structs-and-classes", "structs (geometry.hpp)");
 
   // ---------------- find the bug: two files ----------------
   await open(page, "core.data-and-memory.find-the-bug");
@@ -48,7 +62,7 @@ try {
   const bugText = (await page.locator(".results .panel-body").first().textContent()) ?? "";
   check(/-572662307/.test(bugText), "find-the-bug: the use-after-free shows the 0xDDDDDDDD pattern");
   await shot(page, "m2-find-the-bug");
-  const bugSol = await solutionFiles("07-find-the-bug");
+  const bugSol = await solutionFiles("08-find-the-bug");
   await setFile(page, "bugs.hpp", bugSol["bugs.hpp"]);
   await setFile(page, "main.cpp", bugSol["main.cpp"]);
   b = await runTests(page, /All tests passed/);
@@ -56,7 +70,7 @@ try {
 
   // ---------------- capstone ----------------
   await open(page, "core.data-and-memory.capstone-inventory");
-  await setCode(page, (await solutionFiles("08-capstone-inventory-tracker"))["main.cpp"]);
+  await setCode(page, (await solutionFiles("09-capstone-inventory-tracker"))["main.cpp"]);
   await page.locator("details.stdin summary").click();
   await page.locator("details.stdin textarea").fill("add widget 5 2.50\nadd bolt 10 0.25\nreport\nremove widget 9\nquit\n");
   await page.getByRole("button", { name: /^▶ Run$/ }).click();
@@ -74,7 +88,7 @@ try {
   await module2.waitFor();
   const head = (await module2.locator("h2").textContent()) ?? "";
   check(/module complete/.test(head) && !/tested out/.test(head), `Module 2 is complete by finishing the lessons (${head.trim()})`);
-  check((await module2.locator(".lesson-list a").count()) === 9, "Module 2 lists test-out + 7 lessons + capstone");
+  check((await module2.locator(".lesson-list a").count()) === 10, "Module 2 lists test-out + 8 lessons + capstone");
   check(!/More lessons are on the way/.test((await module2.textContent()) ?? ""), "the 'more lessons are on the way' note is gone");
   await shot(page, "m2-home");
 

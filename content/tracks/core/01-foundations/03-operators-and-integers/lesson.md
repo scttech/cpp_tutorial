@@ -14,6 +14,12 @@ The arithmetic operators are the familiar `+ - * / %`. What is different in C++ 
 `a % m` is *not* a mathematical "mod" for negative `a`. If you want a result in `[0, m)`, you have to fix it up.
 Dividing by zero (integers) is undefined behavior.
 
+> **Reading `[0, m)`.** This is *interval notation* from math. A square bracket means the end is **included**; a round
+> parenthesis means it is **excluded**. So `[0, m)` means "from 0 up to, but not including, `m`": for `m = 5` that is
+> 0, 1, 2, 3 or 4, exactly the remainders you can get when dividing by 5. (`[0, m]` would include `m`; `(0, m)` would
+> leave out both ends.) This "half-open" form is everywhere in C++: an array of `n` elements has valid indices
+> `[0, n)`, and later you will meet ranges written `[first, last)`, where `last` is one past the end.
+
 ## Signed overflow is undefined behavior
 
 ```cpp
@@ -56,7 +62,7 @@ Implement these in `main.cpp` (keep the names and signatures):
 | Function | Behavior |
 |---|---|
 | `bool safe_add(int a, int b, int& out)` | If `a + b` fits in an `int`, store it in `out` and return `true`. Otherwise return `false` **and leave `out` unchanged**. You must not trigger overflow while checking. |
-| `int floor_mod(int a, int m)` | For `m > 0`, return the remainder in `[0, m)`, even when `a` is negative. `floor_mod(-1, 5)` is `4`. |
+| `int floor_mod(int a, int m)` | For `m > 0`, return the remainder in `[0, m)` (0 up to `m - 1`), even when `a` is negative. `floor_mod(-1, 5)` is `4`. |
 | `bool is_power_of_two(unsigned int x)` | True for 1, 2, 4, 8, ...; false for 0. Use a bitwise trick, not a loop. |
 | `int count_set_bits(std::uint32_t x)` | The number of 1 bits in `x`. |
 

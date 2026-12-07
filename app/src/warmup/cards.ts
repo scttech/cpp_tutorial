@@ -2,6 +2,7 @@ import { parse } from "yaml";
 import type { Demo } from "../content/gotchas";
 import type { Lesson } from "../content/types";
 import { hashString, shuffled } from "./rand";
+import { stripComments } from "./stripComments";
 
 // A warm-up card is a multiple-choice question. Two sources:
 //  - gotcha demos: the trap program of a gotcha you have met, asking what it prints, whether it compiles, or what the sanitizer says;
@@ -21,6 +22,10 @@ export interface Card {
   answer: number;
   /** Markdown shown after the answer. */
   explain: string;
+  /** Bank cards: a step-by-step worked solution (Markdown), shown under the explanation. */
+  worked?: string;
+  /** Bank cards: a lesson that teaches the topic ("Learn more"). Unlike lessonId it does not gate the card. */
+  learnMore?: string;
   /** Demo cards: the lesson that must be complete before the card is asked, and the gotcha it comes from. */
   lessonId?: string;
   gotchaId?: string;
@@ -75,7 +80,8 @@ export function buildDemoCards(lessons: Lesson[]): Card[] {
     for (const g of l.gotchas) {
       const d = g.demo;
       if (!d) continue;
-      const base = { source: "demo" as const, topic: "Gotchas", lessonId: l.meta.id, gotchaId: g.id, demo: d, code: d.bad.code };
+      // the program without its comments: they tend to name the trap (the explanation after the answer shows them)
+      const base = { source: "demo" as const, topic: "Gotchas", lessonId: l.meta.id, gotchaId: g.id, demo: d, code: stripComments(d.bad.code) };
       const idOf = (kind: string) => `d:${l.meta.id}:${g.id}:${kind}`;
 
       if (d.bad.error !== undefined) {
@@ -154,6 +160,10 @@ export interface BankQuestion {
   /** Index of the right choice in `choices` as written. */
   answer: number;
   explain: string;
+  /** A step-by-step worked solution (Markdown). */
+  worked?: string;
+  /** The id of a lesson that teaches this. */
+  lesson?: string;
   /** Keep the choices in the order written (for "all of the above" style choices). */
   ordered?: boolean;
 }
@@ -173,6 +183,8 @@ export function checkQuestion(q: unknown): string[] {
   else if (new Set((q.choices as string[]).map((c) => c.trim())).size !== q.choices.length) bad.push("choices must be different from each other");
   if (typeof q.answer !== "number" || !Number.isInteger(q.answer) || !Array.isArray(q.choices) || q.answer < 0 || q.answer >= q.choices.length) bad.push("answer must be the index of a choice");
   if (q.code !== undefined && typeof q.code !== "string") bad.push("code must be a string");
+  if (q.worked !== undefined && (typeof q.worked !== "string" || q.worked.trim().length < 20)) bad.push("worked must be a string of at least 20 characters");
+  if (q.lesson !== undefined && (typeof q.lesson !== "string" || !/^[a-z0-9.-]+$/.test(q.lesson))) bad.push("lesson must be a lesson id");
   return bad;
 }
 
@@ -201,6 +213,8 @@ export function buildBankCards(questions: BankQuestion[]): Card[] {
       choices,
       answer: order.indexOf(q.answer),
       explain: q.explain,
+      ...(q.worked ? { worked: q.worked } : {}),
+      ...(q.lesson ? { learnMore: q.lesson } : {}),
     };
   });
 }
