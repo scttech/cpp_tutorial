@@ -2,7 +2,7 @@ import Docker from "dockerode";
 import type { Config } from "./config.js";
 import type { Sandbox, SandboxJob, SandboxOutput } from "./types.js";
 
-const CAPTURE_CAP = 2 * 1024 * 1024; // protects the service from a runaway container
+const CAPTURE_CAP = 4 * 1024 * 1024; // protects the service from a runaway container (a debug recording is up to ~2 MB)
 
 class Capped {
   private chunks: Buffer[] = [];
@@ -54,7 +54,8 @@ export class DockerSandbox implements Sandbox {
     });
 
     // Outer deadline: compile + run + slack. Python enforces the precise limits inside.
-    const deadlineMs = this.cfg.compileMs + job.limits.wallMs + 5000;
+    // Debug: the tracer stops the program at wallMs and then still has to write the recording.
+    const deadlineMs = this.cfg.compileMs + job.limits.wallMs + (job.mode === "debug" ? 10_000 : 5000);
     let killedByDeadline = false;
     const timer = setTimeout(() => {
       killedByDeadline = true;

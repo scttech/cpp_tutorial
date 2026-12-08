@@ -3,12 +3,13 @@
 
 job = {
   "files": {"main.cpp": "..."}, "testFiles": {...}, "flags": [...],
-  "stdin": "", "mode": "run" | "test" | "grade",
+  "stdin": "", "mode": "run" | "test" | "grade" | "debug",
   "libs": ["gtest", "gmock", "catch2", "doctest"],           # test frameworks to link
   "analyzers": [{"tool": "clang-tidy" | "cppcheck" | "clang-format", "files": [...], "checks": "...", "config": "file"}],
   "limits": {"wallMs": 5000, "maxOutputBytes": 65536, "compileMs": 30000}
 }
 Runs inside a throwaway, network-less container; the work dir is a tmpfs.
+Debug mode also returns "trace": the run recorded line by line (see zth-trace.py), for the Playground debugger.
 """
 import json, os, resource, selectors, signal, subprocess, sys, time
 
@@ -245,6 +246,86 @@ def run_analyzers(analyzers, flags, budget_s):
     return lines, "\n".join(findings)
 
 
+# ---- debug mode: the run is recorded line by line under gdb for the Playground debugger ------------------------------------
+
+TRACER = "/opt/zth/zth-trace.py"
+DEBUG_DIR = "/tmp/zth-debug"   # not in /work, so it cannot clash with the learner's file names
+DEBUG_MAX_STEPS = 5000
+DEBUG_MAX_TRACE_BYTES = 2 * 1024 * 1024
+
+
+def debug_flags(flags):
+    """No optimisation (every line and variable is where the source says), debug info, no sanitizers (they would report
+    into a recording that the debugger already shows)."""
+    kept = [f for f in flags if not f.startswith(("-fsanitize", "-fno-sanitize", "-O", "-g"))]
+    return [*kept, "-g", "-O0", "-fno-omit-frame-pointer"]
+
+
+def utf16_offsets(raw, offsets):
+    """Byte offsets into the program's output -> offsets into the decoded text as JavaScript counts it (UTF-16 units)."""
+    cache = {}
+    for o in offsets:
+        if o not in cache:
+            cache[o] = len(raw[:o].decode("utf-8", "replace").encode("utf-16-le")) // 2
+    return cache
+
+
+def read_capped(path, max_out):
+    try:
+        with open(path, "rb") as f:
+            raw = f.read(max_out + 1)
+    except OSError:
+        return b"", False
+    return raw[:max_out], len(raw) > max_out
+
+
+def debug(files, flags, stdin_data, lim, result):
+    user_sources = [n for n in files if is_source(n)]
+    compile_s = int(lim.get("compileMs", 30000)) / 1000
+    wall_s = int(lim.get("wallMs", 5000)) / 1000
+    max_out = int(lim.get("maxOutputBytes", 65536))
+    t0 = time.monotonic()
+    ok, output, _ = build(debug_flags(flags), user_sources, [], compile_s)
+    result["compileMs"] = int((time.monotonic() - t0) * 1000)
+    result["compileOutput"] = output
+    if not ok:
+        return
+    result["compiled"] = True
+    os.makedirs(DEBUG_DIR, exist_ok=True)
+    paths = {k: f"{DEBUG_DIR}/{k}" for k in ("stdin", "stdout", "stderr", "trace", "config")}
+    with open(paths["stdin"], "w", encoding="utf-8") as f:
+        f.write(stdin_data)
+    config = {"program": "/work/a.out", "files": [n for n in files if NAME_OK.match(n)],
+              "stdin": paths["stdin"], "stdout": paths["stdout"], "stderr": paths["stderr"], "out": paths["trace"],
+              "wallS": wall_s, "maxSteps": DEBUG_MAX_STEPS, "maxBytes": DEBUG_MAX_TRACE_BYTES}
+    with open(paths["config"], "w", encoding="utf-8") as f:
+        json.dump(config, f)
+    t1 = time.monotonic()
+    # The tracer stops the program at wall_s itself and still writes what it recorded; the extra time is for that.
+    gdb_run = run_capped(["gdb", "-batch", "-nx", "-x", TRACER], "", wall_s + 5, 65536,
+                         env={**os.environ, "ZTH_TRACE_CONFIG": paths["config"]})
+    result["runMs"] = int((time.monotonic() - t1) * 1000)
+    out_raw, out_cut = read_capped(paths["stdout"], max_out)
+    err_raw, err_cut = read_capped(paths["stderr"], max_out)
+    result["stdout"] = out_raw.decode("utf-8", "replace") + ("\n[output truncated]" if out_cut else "")
+    result["stderr"] = err_raw.decode("utf-8", "replace") + ("\n[output truncated]" if err_cut else "")
+    try:
+        with open(paths["trace"], encoding="utf-8") as f:
+            trace = json.load(f)
+    except (OSError, ValueError):
+        raise RuntimeError("the debugger recorded nothing: " + (gdb_run["stderr"] or gdb_run["stdout"])[-300:])
+    steps = trace.get("steps", [])
+    out_at = utf16_offsets(out_raw, [s.get("o", 0) for s in steps])
+    err_at = utf16_offsets(err_raw, [s.get("e", 0) for s in steps])
+    for s in steps:
+        s["o"], s["e"] = out_at[s.get("o", 0)], err_at[s.get("e", 0)]
+    end = trace.get("end", {})
+    result["exitCode"] = end.get("exitCode") if end.get("reason") == "exited" else None
+    result["signal"] = end.get("signal")
+    result["timedOut"] = end.get("reason") == "time"
+    result["trace"] = trace
+
+
 # ---- grade mode: the learner's tests are graded against the correct code and against hidden buggy copies -----------------
 
 def grade(files, tests, flags, libs, lim, result, env):
@@ -346,6 +427,8 @@ def main():
         test_sources = [n for n in tests if is_source(n)] if test_mode else []
         if not user_sources and not test_sources:
             result["compileOutput"] = "no .cpp files to compile"
+        elif mode == "debug":
+            debug(files, job.get("flags") or DEFAULT_FLAGS, job.get("stdin", ""), lim, result)
         elif grade_mode:
             extra = grade(files, tests, flags, libs, lim, result, sanitizer_env(True) if sanitized else None)
             if result["compiled"]:

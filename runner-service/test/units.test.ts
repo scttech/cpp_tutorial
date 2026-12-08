@@ -4,6 +4,7 @@ import { parseDiagnostics } from "../src/diagnostics.js";
 import { JobQueue, QueueFullError } from "../src/queue.js";
 import { buildServer } from "../src/server.js";
 import type { Sandbox, SandboxOutput } from "../src/types.js";
+import { parseTrace } from "../src/trace.js";
 import { normalize, runBodySchema } from "../src/validate.js";
 import { extractTestResults } from "../src/zth.js";
 
@@ -167,5 +168,67 @@ describe("POST /run (fake sandbox)", () => {
     const res = await app.inject({ method: "POST", url: "/run", payload: { userFiles: { "../x.cpp": "" } } });
     expect(res.statusCode).toBe(400);
     await app.close();
+  });
+});
+
+describe("debug recordings", () => {
+  const good = () => ({
+    steps: [
+      { s: [0], d: 1, g: -1, o: 0, e: 0 },
+      { s: [1, 0], d: 2, g: 0, o: 3, e: 0 },
+    ],
+    frames: [
+      { fn: "main", file: "main.cpp", line: 4, vars: [["v", "std::vector<int>", 0]] },
+      { fn: "f", file: "main.cpp", line: 2, vars: null },
+    ],
+    globals: [[["g_count", "int", 1]]],
+    values: [{ v: "std::vector of length 2", c: [["[0]", { v: "1" }], ["[1]", { v: "2" }]] }, { v: "0" }],
+    end: { reason: "exited", exitCode: 0 },
+  });
+
+  it("accepts a well-formed recording", () => {
+    expect(parseTrace(good())).toEqual(good());
+  });
+  it.each([
+    ["a frame id that does not exist", (t: ReturnType<typeof good>) => void (t.steps[1]!.s = [7])],
+    ["a value id that does not exist", (t: ReturnType<typeof good>) => void (t.frames[0]!.vars![0]![2] = 9)],
+    ["a globals id that does not exist", (t: ReturnType<typeof good>) => void (t.steps[0]!.g = 3)],
+    ["a depth smaller than the stack", (t: ReturnType<typeof good>) => void (t.steps[1]!.d = 1)],
+    ["an unknown end", (t: ReturnType<typeof good>) => void ((t.end as { reason: string }).reason = "nope")],
+    ["a signal that is not a signal name", (t: ReturnType<typeof good>) => void Object.assign(t.end, { reason: "signal", signal: "<b>x</b>" })],
+    ["an overlong value", (t: ReturnType<typeof good>) => void (t.values[1]!.v = "x".repeat(5000))],
+  ])("rejects %s", (_, spoil) => {
+    const t = good();
+    spoil(t);
+    expect(parseTrace(t)).toBeUndefined();
+  });
+  it("rejects what is not a recording", () => {
+    expect(parseTrace(null)).toBeUndefined();
+    expect(parseTrace("trace")).toBeUndefined();
+    expect(parseTrace({ steps: [] })).toBeUndefined();
+  });
+
+  const sandboxWith = (trace: unknown): Sandbox => ({
+    async execute(job) {
+      expect(job.mode).toBe("debug");
+      return { compiled: true, compileOutput: "", stdout: "hi\n", stderr: "", exitCode: 0, signal: null, timedOut: false, compileMs: 1, runMs: 1, trace };
+    },
+  });
+  const debugRun = async (sandbox: Sandbox) => {
+    const app = await buildServer({ sandbox, config, logger: false });
+    const res = await app.inject({ method: "POST", url: "/run", payload: { mode: "debug", userFiles: { "main.cpp": "int main(){}" } } });
+    await app.close();
+    return res;
+  };
+  it("are passed on in a debug run's result", async () => {
+    const res = await debugRun(sandboxWith(good()));
+    expect(res.statusCode).toBe(200);
+    expect(res.json().trace).toEqual(good());
+  });
+  it("are dropped, not passed on, when they fail the check", async () => {
+    const res = await debugRun(sandboxWith({ ...good(), steps: "lots" }));
+    expect(res.statusCode).toBe(200);
+    expect(res.json().trace).toBeUndefined();
+    expect(res.json().stdout).toBe("hi\n");
   });
 });

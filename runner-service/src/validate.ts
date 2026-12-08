@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Config } from "./config.js";
 import type { RunRequest } from "./types.js";
 
-const MODES = ["run", "test", "grade"] as const;
+const MODES = ["run", "test", "grade", "debug"] as const;
 
 const FILE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_\-./]*$/;
 const MAX_FILES = 24;

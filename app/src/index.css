@@ -458,3 +458,45 @@ kbd { border: 1px solid var(--field-edge); border-radius: 4px; padding: 0 5px; f
 .note-field { display: block; margin: 8px 0; }
 .note-field textarea { display: block; width: 100%; margin-top: 4px; font: inherit; }
 .coding-list .badge { margin-left: 8px; }
+
+/* Playground debugger: the editor's current line and breakpoints, then the panel (toolbar, call stack, variables, output) */
+.dbg-bp { cursor: pointer; }
+.dbg-bp::before { content: ""; display: block; width: 10px; height: 10px; margin: 5px auto 0; border-radius: 50%; background: var(--bad); }
+.dbg-at::after { content: "▶"; display: block; text-align: center; color: var(--gold); font-size: 11px; line-height: 19px; }
+.dbg-at.caller::after { color: var(--muted); }
+.dbg-at.crash::after { content: "✘"; color: var(--bad); }
+.dbg-line { background: var(--tint-gold); outline: 1px solid var(--gold); outline-offset: -1px; }
+.dbg-line.caller { background: transparent; outline: 1px dashed var(--muted); }
+.dbg-line.crash { background: var(--tint-bad); outline-color: var(--bad); }
+.pg.debugging .pg-out { flex: 3 1 0; }
+.dbg-bps { margin: 0 0 6px; }
+.dbg { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.dbg-bar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.dbg-btn { min-width: 34px; padding: 3px 8px; font-size: 1rem; line-height: 1.2; }
+.dbg-btn[data-action="into"] { margin-left: 10px; }
+.dbg-slider { flex: 1 1 160px; display: flex; margin-left: 10px; }
+.dbg-slider input { width: 100%; accent-color: var(--gold); }
+.dbg-count { color: var(--muted); font-size: 0.85rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dbg-end { margin: 0; }
+.dbg-limit { margin: 0; }
+.dbg-panes { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(260px, 2fr) minmax(220px, 1.5fr); gap: 12px; align-items: start; }
+@media (max-width: 900px) { .dbg-panes { grid-template-columns: 1fr; } }
+.pg-drawer .dbg-panes { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.dbg-pane { min-width: 0; }
+.dbg-stack { list-style: none; margin: 0; padding: 0; }
+.dbg-frame { display: block; width: 100%; text-align: left; background: none; border: 1px solid transparent; border-radius: 4px; color: var(--fg); font: inherit; padding: 3px 6px; cursor: pointer; }
+.dbg-frame:hover { border-color: var(--edge); }
+.dbg-frame.on { border-color: var(--gold); background: var(--tint-gold); }
+.dbg-frame .fn { font-family: ui-monospace, Consolas, monospace; }
+.dbg-tree, .dbg-tree ul { list-style: none; margin: 0; padding: 0; font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; }
+.dbg-tree ul { padding-left: 16px; border-left: 1px solid var(--edge); margin-left: 6px; }
+.dbg-toggle, .dbg-leaf { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--fg); font: inherit; padding: 2px 0 2px 14px; overflow-wrap: anywhere; }
+.dbg-toggle { cursor: pointer; padding-left: 0; }
+.dbg-toggle .caret { display: inline-block; width: 14px; color: var(--muted); }
+.dbg-tree .type { color: var(--muted); font-size: 0.8rem; }
+.dbg-tree .eq { color: var(--muted); }
+.dbg-tree .name { color: var(--blue); }
+.dbg-changed > .dbg-toggle .val, .dbg-changed > .dbg-leaf .val { color: var(--gold); font-weight: 700; }
+.dbg-new > .dbg-toggle .name, .dbg-new > .dbg-leaf .name { text-decoration: underline; text-decoration-color: var(--ok); }
+.dbg-mark { color: var(--muted); font-size: 0.75rem; font-family: system-ui, sans-serif; font-style: italic; }
+.dbg-console { max-height: 40vh; margin: 0 0 6px; }

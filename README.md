@@ -27,6 +27,7 @@ I wanted to create a way to refresh and expand my C++ knowledge as I have been w
 | Exceptions (`try`/`catch`) | No | Yes |
 | Threads / concurrency | No | Yes |
 | Sanitizers (ASan/UBSan/TSan) | No | Yes (AddressSanitizer, LeakSanitizer and UBSan; reports explained in plain language) |
+| Playground debugger | No | Yes: the run is recorded under gdb, then stepped through forwards and backwards (call stack, variables, output, breakpoints) |
 | First load | ~90 MB toolchain download (cached) | Nothing to download |
 | Lessons needing the server | Shown greyed out, marked "server needed" | Available |
 

@@ -2,8 +2,9 @@
 // server-backed runner and the in-browser WASM runner are interchangeable.
 // Keep in sync with runner-service/src/types.ts.
 
-/** "testing-tools": the test frameworks (GoogleTest, Catch2) and analyzers (clang-tidy, cppcheck, clang-format) in the Docker image. */
-export type Capability = "exceptions" | "threads" | "sanitizers" | "testing-tools";
+/** "testing-tools": the test frameworks (GoogleTest, Catch2) and analyzers (clang-tidy, cppcheck, clang-format) in the Docker image.
+ *  "debugger": mode "debug", the Playground's step-through debugger (gdb in the Docker image). */
+export type Capability = "exceptions" | "threads" | "sanitizers" | "testing-tools" | "debugger";
 export type Tier = "works" | "robust" | "fast" | "clean";
 
 export interface RunLimits {
@@ -23,8 +24,9 @@ export interface AnalyzerSpec {
 }
 
 export interface RunRequest {
-  /** "grade": the learner's own tests are run against the correct code and hidden buggy variants (Docker runner only). */
-  mode: "run" | "test" | "grade";
+  /** "grade": the learner's own tests are run against the correct code and hidden buggy variants (Docker runner only).
+   *  "debug": the run is recorded line by line for the debugger (Docker runner only; built with -g -O0, no sanitizers). */
+  mode: "run" | "test" | "grade" | "debug";
   userFiles: Record<string, string>;
   testFiles: Record<string, string>;
   flags: string[];
@@ -93,7 +95,53 @@ export interface RunResult {
   timedOut: boolean;
   /** Set when a sanitizer reported a problem. */
   report?: RuntimeReport;
+  /** Mode "debug": the run recorded line by line. */
+  trace?: DebugTrace;
   timings: { compileMs: number; runMs: number };
+}
+
+// ---- the debugger's recording (mode "debug"; written by runner-image/zth-trace.py, checked by runner-service/src/trace.ts) ----
+
+/** A value: its text, and what it contains (container elements, struct fields, the target of a pointer). */
+export interface DebugValue {
+  v: string;
+  c?: [name: string, value: DebugValue][];
+  /** Elements not recorded (containers show their first 50). */
+  more?: number;
+}
+
+/** A variable: its name, its type as written, and its value (an index into DebugTrace.values). */
+export type DebugVar = [name: string, type: string, value: number];
+
+export interface DebugFrame {
+  fn: string;
+  file: string;
+  line: number;
+  /** null for frames too deep in the stack to record. */
+  vars: DebugVar[] | null;
+}
+
+export interface DebugStep {
+  /** The call stack, newest frame first (indexes into frames; at most the newest 64). */
+  s: number[];
+  /** The real depth of the stack. */
+  d: number;
+  /** The global variables (an index into globals), or -1 for none. */
+  g: number;
+  /** How much of stdout and stderr had been written: offsets into RunResult.stdout and .stderr. */
+  o: number;
+  e: number;
+}
+
+export type DebugEnd = { reason: "exited" | "signal" | "steps" | "size" | "time" | "error"; exitCode?: number; signal?: string; message?: string };
+
+export interface DebugTrace {
+  steps: DebugStep[];
+  frames: DebugFrame[];
+  globals: DebugVar[][];
+  values: DebugValue[];
+  /** Why the recording ends: the program exited or crashed, or a limit (steps, size, time) was reached. */
+  end: DebugEnd;
 }
 
 export interface WarmUpProgress {

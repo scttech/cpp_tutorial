@@ -166,3 +166,113 @@ describe("sanitizers", () => {
     expect(res.statusCode).toBe(400);
   });
 });
+
+describe("debug mode (the Playground debugger)", () => {
+  type Trace = {
+    steps: { s: number[]; d: number; g: number; o: number; e: number }[];
+    frames: { fn: string; line: number; vars: [string, string, number][] | null }[];
+    globals: [string, string, number][][];
+    values: { v: string; c?: [string, { v: string }][] }[];
+    end: { reason: string; exitCode?: number; signal?: string };
+  };
+  const debug = (source: string, opts: { stdin?: string; wallMs?: number } = {}) =>
+    run(source, { mode: "debug", flags: ["-std=c++20", "-Wall", "-pthread", "-fsanitize=address,undefined"], wallMs: opts.wallMs ?? 10_000, stdin: opts.stdin });
+  /** "line: name=value, ..." for the newest frame of each step. */
+  const lines = (t: Trace) =>
+    t.steps.map((s) => {
+      const f = t.frames[s.s[0]!]!;
+      return `${f.fn}:${f.line} ${(f.vars ?? []).map(([n, , v]) => `${n}=${t.values[v]!.v}`).join(", ")}`.trim();
+    });
+
+  it("records each line with its variables, the call stack, the output so far, and the exit code", async () => {
+    const src = [
+      "#include <iostream>",
+      "#include <vector>",
+      "int twice(int n) {",
+      "    return n * 2;",
+      "}",
+      "int main() {",
+      "    std::vector<int> v{1, 2};",
+      "    int x = twice(v[1]);",
+      '    std::cout << "x=" << x << "\\n";',
+      "    return x;",
+      "}",
+    ].join("\n");
+    const r = await debug(src);
+    expect(r.compileOutput).toBe("");
+    expect(r.compiled).toBe(true);
+    expect(r.stdout).toBe("x=4\n");
+    expect(r.exitCode).toBe(4);
+    const t = r.trace as Trace;
+    expect(t.end).toEqual({ reason: "exited", exitCode: 4 });
+    expect(lines(t)).toEqual([
+      "main:7",
+      "main:8 v=std::vector of length 2, capacity 2",
+      "twice:4 n=2",
+      "main:9 v=std::vector of length 2, capacity 2, x=4",
+      "main:10 v=std::vector of length 2, capacity 2, x=4",
+      "main:11 v=std::vector of length 2, capacity 2, x=4",
+    ]);
+    const inTwice = t.steps[2]!;
+    expect(inTwice.d).toBe(2);
+    expect(t.frames[inTwice.s[1]!]).toMatchObject({ fn: "main", line: 8 });
+    expect(t.values[t.frames[t.steps[1]!.s[0]!]!.vars![0]![2]]!.c).toEqual([["[0]", { v: "1" }], ["[1]", { v: "2" }]]);
+    expect(r.stdout.slice(0, t.steps[3]!.o)).toBe("");
+    expect(r.stdout.slice(0, t.steps[4]!.o)).toBe("x=4\n");
+    expect(r.report).toBeUndefined(); // built without the sanitizers it asked for
+  }, 60_000);
+
+  it("ends a crash at the line that crashed, with the signal", async () => {
+    const r = await debug("struct Node { int v; Node* next; };\nint sum(Node* n) {\n    return n->v + sum(n->next);\n}\nint main() {\n    Node b{2, nullptr}, a{1, &b};\n    return sum(&a);\n}\n");
+    const t = r.trace as Trace;
+    expect(t.end).toEqual({ reason: "signal", signal: "SIGSEGV" });
+    expect(r.signal).toBe("SIGSEGV");
+    expect(lines(t).at(-1)).toBe("sum:3 n=0x0");
+    expect(t.steps.at(-1)!.d).toBe(4);
+  }, 60_000);
+
+  it("stops a program that never ends at the time limit, keeping what it recorded and where it was", async () => {
+    const r = await debug("int main() {\n    long n = 0;\n    for (;;) { ++n; }\n}\n", { wallMs: 3000 });
+    const t = r.trace as Trace;
+    expect(r.timedOut).toBe(true);
+    expect(t.end.reason).toBe("time");
+    expect(lines(t).at(-1)).toMatch(/^main:3 n=\d+$/);
+    expect(await leftoverSandboxes()).toBe(0);
+  }, 60_000);
+
+  it("a fast loop over several lines fills the recording up to its step limit (gdb's own echo of each stop must not flood the output cap)", async () => {
+    const r = await debug("int main() {\n    long n = 0;\n    while (true) {\n        ++n;\n    }\n}\n");
+    const t = r.trace as Trace;
+    expect(t.end.reason).toBe("steps");
+    expect(t.steps).toHaveLength(5000);
+    expect(lines(t).at(-1)).toMatch(/^main:[34] n=\d+$/);
+  }, 60_000);
+
+  it("stops a program blocked in a system call (sleep_for) at the time limit", async () => {
+    const r = await debug("#include <chrono>\n#include <thread>\nint main() {\n    int x = 1;\n    std::this_thread::sleep_for(std::chrono::seconds(60));\n    return x;\n}\n", { wallMs: 3000 });
+    const t = r.trace as Trace;
+    expect(t.end.reason).toBe("time");
+    expect(lines(t).at(-1)).toBe("main:5 x=1");
+  }, 60_000);
+
+  it("passes stdin through and shows global variables", async () => {
+    const r = await debug("#include <iostream>\nint total = 0;\nint main() {\n    int a, b;\n    std::cin >> a >> b;\n    total = a + b;\n    std::cout << total;\n}\n", { stdin: "3 4" });
+    const t = r.trace as Trace;
+    expect(r.stdout).toBe("7");
+    const last = t.steps.at(-1)!;
+    expect(t.globals[last.g]!.map(([n, , v]) => `${n}=${t.values[v]!.v}`)).toEqual(["total=7"]);
+  }, 60_000);
+
+  it("a program that kills its debugger gets no recording, and the service carries on", async () => {
+    const r = await debug("#include <signal.h>\n#include <unistd.h>\nint main() {\n    kill(getppid(), SIGKILL);\n    return 0;\n}\n");
+    expect(r.trace).toBeUndefined();
+    const ok = await debug("int main() {\n    return 3;\n}\n");
+    expect(ok.trace.end).toEqual({ reason: "exited", exitCode: 3 });
+    expect(await leftoverSandboxes()).toBe(0);
+  }, 90_000);
+
+  it("is rejected with a flag outside the allow-list, like any run", async () => {
+    const res = await app.inject({ method: "POST", url: "/run", payload: { mode: "debug", userFiles: { "main.cpp": "int main(){}" }, flags: ["-fplugin=x.so"] } });
+    expect(res.statusCode).toBe(400);
+  });
+});

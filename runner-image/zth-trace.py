@@ -1,0 +1,519 @@
+"""Records a step-by-step trace of a program for the Playground debugger. Run by zth-run.py (mode "debug") as
+    gdb -batch -nx -x /opt/zth/zth-trace.py      with ZTH_TRACE_CONFIG=<path of a JSON config>
+config = {"program": "/work/a.out", "files": ["main.cpp", ...], "stdin": path, "stdout": path, "stderr": path,
+          "out": path of the trace, "wallS": seconds, "maxSteps": n, "maxBytes": n}
+
+The program runs once; every time it reaches a new line of the learner's own code, the call stack (the learner's frames
+only), each frame's variables and the amount of output so far are recorded. Frames, global sets and values are each stored once and shared
+between the steps that have them. The browser then steps through the
+recording, forwards and backwards. Standard-library code is stepped over, but a breakpoint on every function in the
+learner's files still stops inside callbacks (a comparator passed to std::sort, a lambda given to std::for_each).
+
+trace = {
+  "steps":  [{"s": [frame ids, newest first], "g": globals id or -1, "o": stdout bytes so far, "e": stderr bytes so far}],
+  "frames": [{"fn": name, "file": "main.cpp", "line": n, "vars": [var, ...] or null}],  # null: too deep to record
+  "globals": [[var, ...]],
+  "values": [node, ...],
+  "end": {"reason": "exited" | "signal" | "steps" | "size" | "time" | "error", "exitCode"?: n, "signal"?: "SIGSEGV", "message"?: str}
+}
+var = [name, type, id in values]; node = {"v": text, "c"?: [[name, node], ...], "more"?: number of children not shown}
+"""
+import gdb  # gdb.error (and gdb.MemoryError, a gdb.error) are RuntimeErrors
+import json
+import os
+import re
+import signal
+import threading
+import time
+
+CFG = json.load(open(os.environ["ZTH_TRACE_CONFIG"], encoding="utf-8"))
+USER_DIR = "/work/"
+MAX_CHILDREN = 50   # elements shown per container / array
+MAX_DEPTH = 3       # levels of nesting shown under a variable
+MAX_TEXT = 300      # characters of one value's text
+MAX_FRAMES = 64     # user frames recorded per step (deep recursion shows the newest ones)
+VAR_FRAMES = 16     # of those, the newest whose variables are recorded
+
+started = time.monotonic()
+state = {"signal": None, "exitCode": None, "exited": False, "timeUp": False}
+
+
+def cmd(c):
+    return gdb.execute(c, to_string=True)
+
+
+# ---- readable names and values -----------------------------------------------------------------------------------------
+
+DROP_ARG = re.compile(r"^std::(allocator|char_traits|less|hash|equal_to|default_delete)<")
+
+
+def split_top(s):
+    """Split template arguments at the top-level commas."""
+    parts, depth, start = [], 0, 0
+    for i, ch in enumerate(s):
+        if ch in "<([":
+            depth += 1
+        elif ch in ">)]":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            parts.append(s[start:i])
+            start = i + 1
+    parts.append(s[start:])
+    return parts
+
+
+def rewrite(s):
+    i = s.find("<")
+    if i < 0:
+        return s
+    depth, j = 0, len(s) - 1
+    for j in range(i, len(s)):
+        if s[j] == "<":
+            depth += 1
+        elif s[j] == ">":
+            depth -= 1
+            if depth == 0:
+                break
+    head, inner, tail = s[:i].strip(), s[i + 1:j], s[j + 1:]
+    args = [rewrite(a.strip()) for a in split_top(inner)]
+    args = [a for a in args if not DROP_ARG.match(a)]
+    if head == "std::basic_string" and args == ["char"]:
+        out = "std::string"
+    elif head == "std::basic_string_view" and args == ["char"]:
+        out = "std::string_view"
+    else:
+        out = f"{head}<{', '.join(args)}>"
+    return out + rewrite(tail)
+
+
+_type_names = {}
+
+
+def type_name(t):
+    """The type as a learner would write it: std::map<std::string, int>, not the fully spelled-out template."""
+    try:
+        plain = str(t)
+    except gdb.error:
+        return "?"
+    if "<" not in plain:
+        return plain  # keeps size_t, std::string and the learner's own aliases
+    if plain not in _type_names:
+        s = str(t.strip_typedefs()).replace("std::__cxx11::", "std::").replace("std::__1::", "std::")
+        _type_names[plain] = re.sub(r" +>", ">", rewrite(s))
+    return _type_names[plain]
+
+
+LAMBDA = re.compile(r"([\w:~]+)::\$_\d+::operator\(\)")  # clang names a lambda main::$_0::operator()
+
+
+def fn_name(name):
+    if not name:
+        return "??"
+    name = LAMBDA.sub(r"lambda in \1", name)
+    paren = name.find("(")
+    return name[:paren] if paren > 0 else name
+
+
+def clip(s):
+    s = s if isinstance(s, str) else str(s)
+    return s if len(s) <= MAX_TEXT else s[:MAX_TEXT] + "…"
+
+
+def fmt(v, elements=MAX_CHILDREN):
+    try:
+        return clip(v.format_string(max_elements=elements, max_depth=1, repeat_threshold=elements, symbols=False))
+    except (RuntimeError, UnicodeDecodeError) as e:
+        return f"<{e}>"
+
+
+def leaf(text):
+    return {"v": clip(text)}
+
+
+def printer_kids(vis, hint):
+    """The children a pretty-printer gives (one more than shown, to know there are more); a map's come as key, value, ..."""
+    kids = []
+    it = iter(vis.children())
+    if hint == "map":
+        for (_, key), (_, val) in zip(it, it):
+            kids.append([f"[{fmt(key) if isinstance(key, gdb.Value) else key}]", val])
+            if len(kids) > MAX_CHILDREN:
+                break
+    else:
+        for name, val in it:
+            kids.append([name, val])
+            if len(kids) > MAX_CHILDREN:
+                break
+    return kids
+
+
+def plain_kids(v, t, code):
+    """Struct fields, array elements, the target of a pointer."""
+    if code in (gdb.TYPE_CODE_STRUCT, gdb.TYPE_CODE_UNION):
+        # skip the vtable pointer (artificial) and static members (no bitpos)
+        return [[f.name or "<anonymous>", v[f]] for f in t.fields() if not f.artificial and hasattr(f, "bitpos")]
+    if code == gdb.TYPE_CODE_ARRAY:
+        lo, hi = t.range()
+        return [[f"[{i}]", v[i]] for i in range(lo, min(hi, lo + MAX_CHILDREN) + 1)]
+    if code == gdb.TYPE_CODE_PTR:
+        target = t.target().strip_typedefs()
+        if int(v) != 0 and target.code not in (gdb.TYPE_CODE_VOID, gdb.TYPE_CODE_FUNC) and target.sizeof != 1:
+            d = v.dereference()
+            d.fetch_lazy()  # unreadable memory raises here, not later
+            return [["*", d]]
+    return []
+
+
+def node(v, depth=0):
+    """A value with its children (container elements, struct fields, the target of a pointer), to MAX_DEPTH levels."""
+    if not isinstance(v, gdb.Value):
+        return leaf(v)
+    try:
+        t = v.type.strip_typedefs()
+        code = t.code
+        if code in (gdb.TYPE_CODE_REF, gdb.TYPE_CODE_RVALUE_REF):
+            return node(v.referenced_value(), depth)
+    except gdb.error as e:
+        return leaf(f"<{e}>")
+    try:
+        vis = gdb.default_visualizer(v)
+    except Exception:  # a pretty-printer that fails on garbage memory
+        vis = None
+    hint = vis.display_hint() if vis is not None and hasattr(vis, "display_hint") else None
+    summary = None
+    if vis is not None and hint != "string" and hasattr(vis, "to_string"):
+        try:
+            summary = vis.to_string()
+        except RuntimeError:
+            summary = None
+    # The text: the printer's own summary ("std::vector of length 3"), else gdb's (a short preview for aggregates).
+    aggregate = code in (gdb.TYPE_CODE_STRUCT, gdb.TYPE_CODE_UNION, gdb.TYPE_CODE_ARRAY)
+    out = {"v": clip(summary) if isinstance(summary, str) else fmt(v, 8 if aggregate and vis is None else MAX_CHILDREN)}
+    if depth >= MAX_DEPTH:
+        return out
+    try:
+        if vis is not None:
+            kids = printer_kids(vis, hint) if hint != "string" and hasattr(vis, "children") else []
+        else:
+            kids = plain_kids(v, t, code)
+    except RuntimeError as e:
+        kids = [["!", f"<{e}>"]]
+    if not kids:
+        return out
+    out["c"] = [[str(name), node(val, depth + 1)] for name, val in kids[:MAX_CHILDREN]]
+    total = None
+    if code == gdb.TYPE_CODE_ARRAY and vis is None:
+        lo, hi = t.range()
+        total = hi - lo + 1
+    elif len(kids) > MAX_CHILDREN:
+        m = re.search(r"(?:length|with) (\d+)", out["v"])
+        total = int(m.group(1)) if m else MAX_CHILDREN + 1
+    if total is not None and total > MAX_CHILDREN:
+        out["more"] = total - MAX_CHILDREN
+    return out
+
+
+def entry(name, type_text, value_node):
+    return [name, type_text, intern(value_node, values_tab, value_ids)]
+
+
+def var(sym, frame):
+    try:
+        val = sym.value(frame) if frame is not None else sym.value()
+        return entry(sym.print_name, type_name(sym.type), node(val))
+    except RuntimeError as e:
+        return entry(sym.print_name, type_name(sym.type), leaf(f"<{e}>"))
+
+
+# ---- the recording -----------------------------------------------------------------------------------------------------
+
+frames_tab, frame_ids = [], {}
+values_tab, value_ids = [], {}
+globals_tab, global_ids = [], {}
+steps = []
+size = [0]
+visited = []  # per user frame (outermost first): (function, set of lines already recorded there)
+
+
+def intern(obj, tab, ids):
+    key = json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
+    found = ids.get(key)
+    if found is None:
+        found = ids[key] = len(tab)
+        tab.append(obj)
+        size[0] += len(key)
+    return found
+
+
+def user_file(frame):
+    sal = frame.find_sal()
+    if sal.symtab is None:
+        return None, sal
+    full = sal.symtab.fullname()
+    return (full[len(USER_DIR):] if full.startswith(USER_DIR) else None), sal
+
+
+def captures(sym, frame):
+    """A lambda's `this` is its closure object: show the captured variables instead of an address."""
+    try:
+        closure = sym.value(frame).dereference()
+        fields = closure.type.strip_typedefs().fields()
+        return [entry(f.name.lstrip("_") or "?", type_name(f.type), node(closure[f])) for f in fields if f.name]
+    except RuntimeError as e:
+        return [entry("this", type_name(sym.type), leaf(f"<{e}>"))]
+
+
+def frame_vars(frame, line, seen_lines, is_lambda):
+    """Arguments and the locals in scope. A local appears once its declaration has run: declared on an earlier line, or on
+    this line when the line has run before (a for-loop's counter on the second pass)."""
+    try:
+        block = frame.block()
+    except RuntimeError:
+        return []
+    levels, names = [], set()  # innermost block first
+    while block is not None and not block.is_global and not block.is_static:
+        level = []
+        for sym in block:
+            if not (sym.is_variable or sym.is_argument) or sym.print_name in names:
+                continue  # an inner variable hides an outer one of the same name
+            if not sym.is_argument and not (sym.line < line or (sym.line == line and line in seen_lines)):
+                continue
+            names.add(sym.print_name)
+            if is_lambda and sym.print_name == "this":
+                level.extend((True, cap) for cap in captures(sym, frame))
+                continue
+            level.append((sym.is_argument, var(sym, frame)))
+        levels.append(level)
+        if block.function is not None:
+            break
+        block = block.superblock
+    ordered = [item for level in reversed(levels) for item in level]  # outer blocks first, each in declaration order
+    return [v for is_arg, v in ordered if is_arg] + [v for is_arg, v in ordered if not is_arg]
+
+
+def global_vars(frame):
+    out = []
+    try:
+        blk = frame.block()
+    except RuntimeError:
+        return out
+    seen = set()
+    for b in (blk.static_block, blk.global_block):
+        if b is None:
+            continue
+        for sym in b:
+            if not sym.is_variable or sym.print_name in seen or sym.symtab is None:
+                continue
+            if not sym.symtab.fullname().startswith(USER_DIR):
+                continue
+            seen.add(sym.print_name)
+            out.append(var(sym, None))
+    return sorted(out, key=lambda v: v[0])
+
+
+last_stack = []  # the previous stop's user frames, newest first
+
+
+def on_last_stack(f):
+    """Where f is among the newest few frames of the previous stop, or None. Only a few frames are pushed or popped
+    between two stops, so looking further would only cost time."""
+    for j in range(min(len(last_stack), 8)):
+        try:
+            if last_stack[j][0] == f:
+                return j
+        except RuntimeError:
+            return None
+    return None
+
+
+def user_frames():
+    """The learner's frames, newest first, as (frame, file, line, function). The frames older than one that was already on
+    the stack at the previous stop are suspended in a call, so they are taken from there instead of unwinding the whole
+    stack again (deep recursion would otherwise cost time proportional to its depth at every step)."""
+    global last_stack
+    out = []
+    f = gdb.newest_frame()
+    while f is not None:
+        name, sal = user_file(f)
+        if name is not None:
+            out.append((f, name, sal.line, fn_name(f.name())))
+            j = on_last_stack(f)
+            if j is not None:
+                out.extend(last_stack[j + 1:])
+                break
+        f = f.older()
+    last_stack = out
+    return out
+
+
+def record(anywhere=False):
+    """Record the current stop if it is in the learner's code. Returns False when the newest frame is library code (unless
+    anywhere: a crash inside the library is shown at the learner's line that called it)."""
+    frames = user_frames()
+    if not frames or (not anywhere and user_file(gdb.newest_frame())[0] is None):
+        return False
+    stack = list(reversed(frames))  # outermost first
+    # The frames that are the same function at the same depth as last time keep the lines they have run.
+    for i, (_, _, _, fn) in enumerate(stack):
+        if i >= len(visited) or visited[i][0] != fn:
+            del visited[i:]
+            visited.append((fn, set()))
+    del visited[len(stack):]
+    ids = []
+    for i, (f, file, line, fn) in enumerate(stack):
+        if len(stack) - i > MAX_FRAMES:
+            continue
+        with_vars = len(stack) - i <= VAR_FRAMES
+        rec = {"fn": fn, "file": file, "line": line,
+               "vars": frame_vars(f, line, visited[i][1], fn.startswith("lambda in ")) if with_vars else None}
+        ids.append(intern(rec, frames_tab, frame_ids))
+    for i, (_, _, line, _) in enumerate(stack):
+        visited[i][1].add(line)
+    g = global_vars(frames[0][0])
+    step = {
+        "s": ids[::-1],
+        "d": len(stack),  # the real depth, also when only the newest MAX_FRAMES frames are kept
+        "g": intern(g, globals_tab, global_ids) if g else -1,
+        "o": file_size(CFG["stdout"]),
+        "e": file_size(CFG["stderr"]),
+    }
+    if anywhere and steps and steps[-1] == step:
+        return True  # the crash or the time limit hit on the line just recorded
+    steps.append(step)
+    size[0] += 50
+    return True
+
+
+def file_size(p):
+    try:
+        return os.path.getsize(p)
+    except OSError:
+        return 0
+
+
+def on_stop(ev):
+    if isinstance(ev, gdb.SignalEvent):
+        state["signal"] = ev.stop_signal
+
+
+def on_exit(ev):
+    state["exited"] = True
+    state["exitCode"] = getattr(ev, "exit_code", None)
+
+
+def alarm():
+    """Runs on the timer thread. gdb.interrupt() stops a program that gdb is stepping; a program blocked in a system call
+    (sleep_for, a read) while gdb waits for it to come back is stopped by sending it SIGINT directly."""
+    state["timeUp"] = True
+    try:
+        gdb.interrupt()
+    except Exception:
+        pass
+    if state.get("pid"):
+        try:
+            os.kill(state["pid"], signal.SIGINT)
+        except OSError:
+            pass
+
+
+def write_trace(reason, **extra):
+    end = {"reason": reason, **extra}
+    if state["exited"]:
+        end["exitCode"] = state["exitCode"] if state["exitCode"] is not None else 0
+    else:
+        try:
+            cmd("kill")
+        except gdb.error:
+            pass
+    trace = {"steps": steps, "frames": frames_tab, "globals": globals_tab, "values": values_tab, "end": end}
+    with open(CFG["out"], "w", encoding="utf-8") as f:
+        json.dump(trace, f, separators=(",", ":"), ensure_ascii=False)
+
+
+def end_reason():
+    """Why the recording must stop now, or None to go on."""
+    if state["exited"]:
+        return "exited", {}
+    if state["timeUp"]:
+        return "time", {}
+    if state["signal"] and state["signal"] not in ("SIGTRAP", "SIGINT"):
+        return "signal", {"signal": state["signal"]}
+    if len(steps) >= CFG["maxSteps"]:
+        return "steps", {}
+    if size[0] >= CFG["maxBytes"]:
+        return "size", {}
+    return None
+
+
+def record_last_stop():
+    """Where the program was when it crashed or ran out of time (it may be inside the library, or already gone)."""
+    try:
+        record(anywhere=True)
+    except RuntimeError:
+        pass
+
+
+def advance():
+    """One step of the learner's code. In library code (or before or after main), run on to the next line of theirs: the
+    breakpoints on their functions still stop inside callbacks."""
+    if record():
+        cmd("step")
+        return
+    try:
+        cmd("finish")
+    except gdb.error:
+        cmd("continue")  # the outermost frame: nothing to return to
+
+
+def setup():
+    for c in ("set pagination off", "set confirm off", "set width 0", "set print pretty off", "set startup-with-shell on",
+              "set print object on", "set print static-members off",
+              "set environment LD_PRELOAD /usr/libexec/coreutils/libstdbuf.so",  # unbuffered stdio: output appears at the line that wrote it
+              "set environment _STDBUF_O 0", "set environment _STDBUF_E 0"):
+        cmd(c)
+    cmd(f"file {CFG['program']}")
+    cmd(r"skip -rfu ^(std|__gnu_cxx|__cxxabiv1|__gnu_debug|__pstl)::")
+    for name in CFG["files"]:
+        try:
+            cmd(f"rbreak {name}:.")  # names are checked by zth-run.py (no spaces or quotes)
+        except gdb.error:
+            pass
+    try:
+        cmd("break main")
+    except gdb.error:
+        pass
+    gdb.events.stop.connect(on_stop)
+    gdb.events.exited.connect(on_exit)
+
+
+def main():
+    # gdb echoes every stop ("4\t    ++n;") on its own stdout even when the command's output is captured; a fast loop
+    # would flood the runner's output cap (which kills the process). The recording is written to a file instead.
+    devnull = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(devnull, 1)
+    os.close(devnull)
+    setup()
+    timer = threading.Timer(CFG["wallS"], alarm)
+    timer.daemon = True
+    timer.start()
+    try:
+        cmd(f"run < {CFG['stdin']} > {CFG['stdout']} 2> {CFG['stderr']}")
+        state["pid"] = gdb.selected_inferior().pid
+        try:
+            cmd("set scheduler-locking step")  # stepping one thread does not run the others (threads still run on continue)
+        except gdb.error:
+            pass
+        while (end := end_reason()) is None:
+            state["signal"] = None
+            advance()
+    except gdb.error as e:
+        end = end_reason() or ("error", {"message": str(e)[:300]})
+    finally:
+        timer.cancel()
+    reason, extra = end
+    if reason in ("time", "signal"):
+        record_last_stop()
+    write_trace(reason, **extra)
+
+
+main()

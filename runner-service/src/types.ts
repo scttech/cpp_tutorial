@@ -91,7 +91,49 @@ export interface RunResult {
   metrics?: Record<string, number>;
   /** Set when a sanitizer reported a problem (only for jobs built with -fsanitize). */
   report?: RuntimeReport;
+  /** Mode "debug": the run recorded line by line, for the Playground debugger. */
+  trace?: DebugTrace;
   timings: { compileMs: number; runMs: number };
+}
+
+/** A value in the debugger: its text, and what it contains (container elements, struct fields, the target of a pointer). */
+export interface DebugValue {
+  v: string;
+  c?: [name: string, value: DebugValue][];
+  /** Elements not recorded (containers show their first 50). */
+  more?: number;
+}
+
+/** A variable: its name, its type as written, and its value (an index into DebugTrace.values). */
+export type DebugVar = [name: string, type: string, value: number];
+
+export interface DebugFrame {
+  fn: string;
+  file: string;
+  line: number;
+  /** null for frames too deep in the stack to record. */
+  vars: DebugVar[] | null;
+}
+
+export interface DebugStep {
+  /** The call stack, newest frame first (indexes into frames; at most the newest 64). */
+  s: number[];
+  /** The real depth of the stack. */
+  d: number;
+  /** The global variables (an index into globals), or -1 for none. */
+  g: number;
+  /** How much of stdout and stderr had been written (JavaScript string offsets). */
+  o: number;
+  e: number;
+}
+
+export interface DebugTrace {
+  steps: DebugStep[];
+  frames: DebugFrame[];
+  globals: DebugVar[][];
+  values: DebugValue[];
+  /** Why the recording ends: the program exited or crashed, or a limit (steps, size, time) was reached. */
+  end: { reason: "exited" | "signal" | "steps" | "size" | "time" | "error"; exitCode?: number; signal?: string; message?: string };
 }
 
 /** What zth-run.py inside the sandbox prints (one JSON object). */
@@ -105,6 +147,8 @@ export interface SandboxOutput {
   timedOut: boolean;
   compileMs: number;
   runMs: number;
+  /** Mode "debug" only: unchecked until parseTrace. */
+  trace?: unknown;
   internalError?: string;
 }
 
@@ -118,7 +162,7 @@ export interface SandboxJob {
   testFiles: Record<string, string>;
   flags: string[];
   stdin: string;
-  mode: "run" | "test" | "grade";
+  mode: "run" | "test" | "grade" | "debug";
   libs: Lib[];
   analyzers: AnalyzerSpec[];
   limits: RunLimits;

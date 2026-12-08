@@ -4,6 +4,7 @@ import Fastify from "fastify";
 import type { Config } from "./config.js";
 import { parseDiagnostics } from "./diagnostics.js";
 import { parseRuntimeReport } from "./runtimeReport.js";
+import { parseTrace } from "./trace.js";
 import { JobQueue, QueueFullError } from "./queue.js";
 import type { RunResult, Sandbox } from "./types.js";
 import { normalize, runBodySchema } from "./validate.js";
@@ -66,7 +67,11 @@ export async function buildServer(deps: { sandbox: Sandbox; config: Config; logg
       timedOut: raw.timedOut,
       timings: { compileMs: raw.compileMs, runMs: raw.runMs },
     };
-    if (job.flags.some((f) => f.startsWith("-fsanitize="))) {
+    if (job.mode === "debug" && raw.trace !== undefined) {
+      const trace = parseTrace(raw.trace);
+      if (trace) result.trace = trace;
+      else req.log.error("debug trace failed validation");
+    } else if (job.flags.some((f) => f.startsWith("-fsanitize="))) {
       const report = parseRuntimeReport(raw.stderr);
       if (report) result.report = report;
     }
