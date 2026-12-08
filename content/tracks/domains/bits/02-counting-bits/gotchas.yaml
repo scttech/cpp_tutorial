@@ -1,0 +1,55 @@
+popcount-needs-unsigned:
+  title: "std::popcount only takes unsigned types"
+  text: "`std::popcount(-1)` does not compile: the `<bit>` functions accept only unsigned integer types, because the bits of a negative number depend on its width. Cast to the unsigned type of the width you mean, such as `static_cast<std::uint32_t>(x)`."
+  demo:
+    bad:
+      code: |
+        #include <bit>
+        #include <iostream>
+
+        int main() {
+            int flags = -1;
+            std::cout << std::popcount(flags) << "\n";
+        }
+      error: "no matching function"
+    fix:
+      code: |
+        #include <bit>
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            int flags = -1;
+            std::cout << std::popcount(static_cast<std::uint32_t>(flags)) << "\n";
+        }
+      out: "32\n"
+char-may-be-signed:
+  title: "A char above 127 is negative on most PCs"
+  text: "`char` is signed on x86, so `static_cast<unsigned>(c)` for the byte 0xE9 gives 0xFFFFFFE9 and 24 extra 1 bits. Convert a byte through `unsigned char` (or use `std::byte` / `std::uint8_t`) before doing bit work."
+  demo:
+    bad:
+      code: |
+        #include <bit>
+        #include <iostream>
+
+        int main() {
+            char c = static_cast<char>(0xE9);    // the byte of 'é' in Latin-1
+            std::cout << std::popcount(static_cast<unsigned>(c)) << "\n";
+        }
+      out: "29\n"
+    fix:
+      code: |
+        #include <bit>
+        #include <iostream>
+
+        int main() {
+            char c = static_cast<char>(0xE9);
+            std::cout << std::popcount(static_cast<unsigned>(static_cast<unsigned char>(c))) << "\n";
+        }
+      out: "5\n"
+swar-constants-must-be-64-bit:
+  title: "A 32-bit mask in 64-bit code clears the high half"
+  text: "Copying the 32-bit SWAR count to 64 bits and keeping `0x55555555u` masks off the top 32 bits, so the high half is counted wrong. Every constant of a 64-bit bit trick must be 64 bits wide, and the final shift becomes `>> 56`."
+inline-constexpr-table:
+  title: "Put a table in a header as inline constexpr"
+  text: "A `constexpr` variable at namespace scope has internal linkage, so every .cpp file that includes the header gets its own copy. `inline constexpr` (C++17) makes it one object for the whole program, still built at compile time."

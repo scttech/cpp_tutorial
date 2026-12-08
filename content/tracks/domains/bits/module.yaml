@@ -1,0 +1,6 @@
+id: domain.bits
+title: "Bit Twiddling"
+track: bits
+order: 110
+summary: "The classic bit hacks, worked out bit by bit: masks and single bits, counting bits, finding the highest and lowest bit, branch-free integer tricks, reversing and interleaving bits, and treating a 64-bit word as eight bytes at once. Each one is checked against the standard library function that does the same job."
+recommends: "Module 1 (Foundations), especially Operators and integer behavior"

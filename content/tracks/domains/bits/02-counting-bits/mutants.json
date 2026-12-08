@@ -1,0 +1,22 @@
+[
+  { "name": "loop-shifts-instead-of-clearing", "why": "the loop shifts right, so it counts the bit length instead of the 1 bits", "edits": [ { "file": "bits.hpp", "old": "for (; x != 0u; x &= x - 1u) ++n;", "new": "for (; x != 0u; x >>= 1) ++n;" } ] },
+  { "name": "table-adds-one-always", "why": "the table adds 1 for every byte, not only odd ones", "edits": [ { "file": "bits.hpp", "old": "t[i] = static_cast<std::uint8_t>(t[i / 2] + (i & 1u));", "new": "t[i] = static_cast<std::uint8_t>(t[i / 2] + 1u);" } ] },
+  { "name": "table-uses-previous-entry", "why": "the table builds from entry i - 1 instead of i / 2", "edits": [ { "file": "bits.hpp", "old": "t[i] = static_cast<std::uint8_t>(t[i / 2] + (i & 1u));", "new": "t[i] = static_cast<std::uint8_t>(t[i - 1] + (i & 1u));" } ] },
+  { "name": "table-drops-top-bit", "why": "the lookup of the top byte loses its highest bit", "edits": [ { "file": "bits.hpp", "old": "kByteCounts[x >> 24];", "new": "kByteCounts[(x >> 24) & 0x7Fu];" } ] },
+  { "name": "table-wrong-shift", "why": "the third byte is read from a 12-bit shift", "edits": [ { "file": "bits.hpp", "old": "kByteCounts[(x >> 16) & 0xFFu]", "new": "kByteCounts[(x >> 12) & 0xFFu]" } ] },
+  { "name": "table-three-bytes", "why": "popcount_table forgets the top byte", "edits": [ { "file": "bits.hpp", "old": " + kByteCounts[x >> 24];", "new": ";" } ] },
+  { "name": "swar32-wrong-pair-mask", "why": "the pair step masks the odd bits instead of the even ones", "edits": [ { "file": "bits.hpp", "old": "x = x - ((x >> 1) & 0x55555555u);", "new": "x = x - ((x >> 1) & 0xAAAAAAAAu);" } ] },
+  { "name": "swar32-pairs-unmasked-shift", "why": "the nibble step does not mask the shifted copy", "edits": [ { "file": "bits.hpp", "old": "x = (x & 0x33333333u) + ((x >> 2) & 0x33333333u);", "new": "x = (x & 0x33333333u) + (x >> 2);" } ] },
+  { "name": "swar32-no-nibble-mask", "why": "the byte step forgets to mask away the upper nibbles", "edits": [ { "file": "bits.hpp", "old": "x = (x + (x >> 4)) & 0x0F0F0F0Fu;", "new": "x = x + (x >> 4);" } ] },
+  { "name": "swar32-shift-16", "why": "the final sum is read from the wrong byte", "edits": [ { "file": "bits.hpp", "old": "return static_cast<int>((x * 0x01010101u) >> 24);", "new": "return static_cast<int>(((x * 0x01010101u) >> 16) & 0xFFu);" } ] },
+  { "name": "swar32-adds-only-two-bytes", "why": "the multiplier adds only two of the four byte counts", "edits": [ { "file": "bits.hpp", "old": "x * 0x01010101u", "new": "x * 0x01010000u" } ] },
+  { "name": "swar64-32-bit-mask", "why": "the 64-bit pair mask only covers the low half", "edits": [ { "file": "bits.hpp", "old": "x = x - ((x >> 1) & 0x5555555555555555ull);", "new": "x = x - ((x >> 1) & 0x55555555ull);" } ] },
+  { "name": "swar64-shift-24", "why": "the 64-bit sum is read from byte 3 instead of byte 7", "edits": [ { "file": "bits.hpp", "old": "return static_cast<int>((x * 0x0101010101010101ull) >> 56);", "new": "return static_cast<int>(((x * 0x0101010101010101ull) >> 24) & 0xFFu);" } ] },
+  { "name": "swar64-32-bit-nibble-mask", "why": "the 64-bit byte step masks with a 32-bit constant", "edits": [ { "file": "bits.hpp", "old": "x = (x + (x >> 4)) & 0x0F0F0F0F0F0F0F0Full;", "new": "x = (x + (x >> 4)) & 0x0F0F0F0Full;" } ] },
+  { "name": "parity-skips-the-high-half", "why": "parity never folds the high 16 bits down", "edits": [ { "file": "bits.hpp", "old": "    x ^= x >> 16;\n", "new": "" } ] },
+  { "name": "parity-inverted-table", "why": "parity uses the inverted table 0x9669", "edits": [ { "file": "bits.hpp", "old": "0x6996u >> (x & 0xFu)", "new": "0x9669u >> (x & 0xFu)" } ] },
+  { "name": "parity-three-bit-index", "why": "parity looks up only 3 of the 4 folded bits", "edits": [ { "file": "bits.hpp", "old": "0x6996u >> (x & 0xFu)", "new": "0x6996u >> (x & 0x7u)" } ] },
+  { "name": "parity-ors-instead-of-xors", "why": "parity folds with OR, which loses pairs of ones", "edits": [ { "file": "bits.hpp", "old": "    x ^= x >> 8;\n", "new": "    x |= x >> 8;\n" } ] },
+  { "name": "hamming-uses-and", "why": "hamming_distance counts the common 1 bits instead of the differences", "edits": [ { "file": "bits.hpp", "old": "return popcount_swar64(a ^ b); }", "new": "return popcount_swar64(a & b); }" } ] },
+  { "name": "hamming-low-half-only", "why": "hamming_distance compares only the low 32 bits", "edits": [ { "file": "bits.hpp", "old": "return popcount_swar64(a ^ b); }", "new": "return popcount_swar32(static_cast<std::uint32_t>(a ^ b)); }" } ] }
+]

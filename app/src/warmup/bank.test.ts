@@ -23,7 +23,7 @@ describe("worked solutions and lesson links on bank questions", () => {
 describe("the real bank", () => {
   const cs = allCards.filter((c) => c.source === "cs");
   it("every card of the worked topics shows its working", () => {
-    for (const topic of ["Complexity", "Bits and numbers", "Boolean logic", "Data structures", "Systems basics"]) {
+    for (const topic of ["Complexity", "Bits and numbers", "Bit twiddling", "Boolean logic", "Data structures", "Systems basics"]) {
       const cards = cs.filter((c) => c.topic === topic);
       expect(cards.length, topic).toBeGreaterThan(10);
       for (const c of cards) expect(c.worked?.length ?? 0, c.id).toBeGreaterThan(40);

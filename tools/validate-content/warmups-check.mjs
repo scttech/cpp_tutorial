@@ -11,7 +11,7 @@ import { parse } from "yaml";
 
 const DIR = resolve(fileURLToPath(new URL("../../content/warmups", import.meta.url)));
 /** Banks where the point is to work it out: every question shows the working (so does every interview deck, interview-*.yaml). */
-const WORKED_FILES = new Set(["complexity.yaml", "bits-and-numbers.yaml", "boolean-logic.yaml", "data-structures.yaml", "systems-basics.yaml"]);
+const WORKED_FILES = new Set(["complexity.yaml", "bits-and-numbers.yaml", "bit-twiddling.yaml", "boolean-logic.yaml", "data-structures.yaml", "systems-basics.yaml"]);
 
 /** Every lesson id, so a question's `lesson:` link can be checked. */
 async function collectLessonIds(dir, out = new Set()) {

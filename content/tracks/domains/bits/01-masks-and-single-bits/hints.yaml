@@ -1,0 +1,13 @@
+ladder:
+  - level: 1
+    text: "Every single-bit operation uses the mask m = 1u << k. set: x | m. clear: x & ~m. toggle: x ^ m. test: ((x >> k) & 1u) != 0. Use 1u, not 1: the mask must be unsigned."
+  - level: 2
+    text: "assign_bit: all = 0u - static_cast<std::uint32_t>(value) is all ones for true and 0 for false; then x ^ ((all ^ x) & m) flips bit k only if it differs from what you want. merge_bits(a, b, mask) = a ^ ((a ^ b) & mask). low_mask(n): shift a 64-bit one so that n == 32 is fine: static_cast<std::uint32_t>((std::uint64_t{1} << n) - 1u)."
+  - level: 3
+    text: "The lowest bits: lowest_set_bit = x & (0u - x); clear_lowest_set_bit = x & (x - 1u); lowest_clear_bit = ~x & (x + 1u); set_lowest_clear_bit = x | (x + 1u). is_power_of_two = x != 0u && (x & (x - 1u)) == 0u."
+  - level: 4
+    text: |
+      // a is a power of two, so a - 1 is a mask of the bits below it
+      constexpr std::uint32_t align_down(std::uint32_t x, std::uint32_t a) { return x & ~(a - 1u); }
+      constexpr std::uint32_t align_up(std::uint32_t x, std::uint32_t a) { return (x + (a - 1u)) & ~(a - 1u); }
+      constexpr bool is_aligned(std::uint32_t x, std::uint32_t a) { return (x & (a - 1u)) == 0u; }

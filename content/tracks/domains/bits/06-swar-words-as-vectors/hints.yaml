@@ -1,0 +1,13 @@
+ladder:
+  - level: 1
+    text: "has_zero_byte = ((v - kOnes) & ~v & kHighs) != 0. has_less(v, n) is the same with kOnes * n subtracted. first_zero_byte = std::countr_zero((v - kOnes) & ~v & kHighs) / 8 (the lowest flag is always right, and countr_zero(0) = 64 gives 8). has_byte = has_zero_byte(v ^ (kOnes * b))."
+  - level: 2
+    text: "The exact mask: zero_bytes(v) = ~(((v & kLows7) + kLows7) | v | kLows7). count_byte = std::popcount(zero_bytes(v ^ (kOnes * b))). load_le64: start from 0 and for i from 7 down to 0 do v = (v << 8) | static_cast<unsigned char>(p[i])."
+  - level: 3
+    text: "find_byte: pattern = kOnes * static_cast<unsigned char>(c). While i + 8 <= s.size(): k = first_zero_byte(load_le64(s.data() + i) ^ pattern); if k < 8 return i + k; i += 8. Then check the remaining bytes one by one; return std::string_view::npos at the end. next_subset = (subset - 1u) & mask."
+  - level: 4
+    text: |
+      constexpr std::uint32_t next_bit_permutation(std::uint32_t v) {
+          const std::uint32_t t = v | (v - 1u);   // fill the trailing zeros
+          return (t + 1u) | (((~t & (0u - ~t)) - 1u) >> (std::countr_zero(v) + 1));
+      }

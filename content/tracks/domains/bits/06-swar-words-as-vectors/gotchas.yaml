@@ -1,0 +1,89 @@
+zero-byte-mask-false-positives:
+  title: "The fast zero-byte mask can flag the byte above a zero"
+  text: "In `(v - 0x01..01) & ~v & 0x80..80`, the borrow out of a zero byte also hits the byte above it, so a 0x01 byte there is flagged too. The yes/no answer and the lowest flag are right; to count or list zero bytes use the exact `~(((v & 0x7F..) + 0x7F..) | v | 0x7F..)`."
+  demo:
+    bad:
+      code: |
+        #include <bit>
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            std::uint64_t v = 0xFFFFFFFFFFFF0100ull;   // one zero byte, with 0x01 above it
+            std::uint64_t mask = (v - 0x0101010101010101ull) & ~v & 0x8080808080808080ull;
+            std::cout << "zero bytes: " << std::popcount(mask) << "\n";
+        }
+      out: "zero bytes: 2\n"
+    fix:
+      code: |
+        #include <bit>
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            std::uint64_t v = 0xFFFFFFFFFFFF0100ull, low7 = 0x7F7F7F7F7F7F7F7Full;
+            std::uint64_t mask = ~(((v & low7) + low7) | v | low7);
+            std::cout << "zero bytes: " << std::popcount(mask) << "\n";
+        }
+      out: "zero bytes: 1\n"
+reading-past-the-end:
+  title: "A word-at-a-time loop must not read past the end"
+  text: "Loading 8 bytes when only 3 remain reads memory that does not belong to the string: undefined behavior, and a crash at a page boundary. C libraries get away with it by aligning their loads; portable C++ stops the word loop while 8 bytes remain and finishes byte by byte."
+  demo:
+    sanitize: true
+    bad:
+      code: |
+        #include <cstdint>
+        #include <cstring>
+        #include <iostream>
+
+        int main() {
+            char* text = new char[3]{'a', 'b', 'c'};
+            std::uint64_t word;
+            std::memcpy(&word, text, 8);       // 5 bytes too many
+            std::cout << (word & 0xFF) << "\n";
+            delete[] text;
+        }
+      reports: "heap-buffer-overflow"
+    fix:
+      code: |
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            char* text = new char[3]{'a', 'b', 'c'};
+            std::uint64_t word = 0;
+            for (int i = 2; i >= 0; --i) word = (word << 8) | static_cast<unsigned char>(text[i]);
+            std::cout << (word & 0xFF) << "\n";
+            delete[] text;
+        }
+      out: "97\n"
+char-is-not-uint8:
+  title: "Multiplying a char by 0x0101...01 sign-extends it"
+  text: "To repeat a byte across a word you multiply it by `0x0101010101010101`, but a `char` of 0x80 or more is negative on x86, so the product is all wrong in the high bytes. Convert through `unsigned char` first: `kOnes * static_cast<unsigned char>(c)`."
+  demo:
+    bad:
+      code: |
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            char c = static_cast<char>(0xE9);
+            std::uint64_t pattern = 0x0101010101010101ull * static_cast<std::uint64_t>(c);
+            std::cout << std::hex << pattern << "\n";
+        }
+      out: "e8e8e8e8e8e8e8e9\n"
+    fix:
+      code: |
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            char c = static_cast<char>(0xE9);
+            std::uint64_t pattern = 0x0101010101010101ull * static_cast<unsigned char>(c);
+            std::cout << std::hex << pattern << "\n";
+        }
+      out: "e9e9e9e9e9e9e9e9\n"
+gosper-last-combination:
+  title: "Gosper's hack does not stop by itself"
+  text: "After the last combination (all k ones at the top), the next value wraps around, and the shift count can reach the full width. Loop while the value is below `1u << n` for n items, or count the C(n, k) combinations, and never call it on 0."

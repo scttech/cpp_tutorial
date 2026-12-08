@@ -57,6 +57,13 @@
   description: "Reach the Works tier on every Developer Tooling challenge."
   rule: { type: track-complete, module: domain.tooling, tier: works }
 
+- id: bit-wizard
+  name: "Bit Wizard"
+  category: domain
+  icon: "🔢"
+  description: "Reach the Works tier on every Bit Twiddling challenge."
+  rule: { type: track-complete, module: domain.bits, tier: works }
+
 - id: domain-polyglot
   name: "Domain Polyglot"
   category: domain
@@ -73,6 +80,7 @@
       - { type: lesson-count, where: { module: domain.networking, status: complete }, atLeast: 1 }
       - { type: lesson-count, where: { module: domain.graphics, status: complete }, atLeast: 1 }
       - { type: lesson-count, where: { module: domain.tooling, status: complete }, atLeast: 1 }
+      - { type: lesson-count, where: { module: domain.bits, status: complete }, atLeast: 1 }
 
 - id: interview-ready
   name: "Interview Ready"

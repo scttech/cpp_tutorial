@@ -1,0 +1,15 @@
+ladder:
+  - level: 1
+    text: "popcount_loop: int n = 0; for (; x != 0u; x &= x - 1u) ++n; return n; (each step clears one 1 bit). The table: t[i] = t[i / 2] + (i & 1u) for i from 1 to 255, with t[0] = 0 (the default). popcount_table adds kByteCounts of each of the four bytes: x & 0xFF, (x >> 8) & 0xFF, (x >> 16) & 0xFF, x >> 24."
+  - level: 2
+    text: "SWAR, 32 bits: x = x - ((x >> 1) & 0x55555555u) gives 2-bit counts; x = (x & 0x33333333u) + ((x >> 2) & 0x33333333u) gives 4-bit counts; x = (x + (x >> 4)) & 0x0F0F0F0Fu gives byte counts; (x * 0x01010101u) >> 24 adds the four bytes."
+  - level: 3
+    text: "SWAR, 64 bits: the same four steps with 64-bit constants (0x5555555555555555ull, 0x3333333333333333ull, 0x0F0F0F0F0F0F0F0Full, multiply by 0x0101010101010101ull) and >> 56 at the end. hamming_distance(a, b) = popcount_swar64(a ^ b)."
+  - level: 4
+    text: |
+      constexpr bool parity(std::uint32_t x) {
+          x ^= x >> 16;   // XOR keeps the parity, so fold the word onto its low nibble
+          x ^= x >> 8;
+          x ^= x >> 4;
+          return ((0x6996u >> (x & 0xFu)) & 1u) != 0u;   // bit i of 0x6996 is the parity of i
+      }

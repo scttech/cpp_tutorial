@@ -1,0 +1,13 @@
+ladder:
+  - level: 1
+    text: "make_debruijn_table: for (unsigned i = 0; i < 32; ++i) t[(kDeBruijn << i) >> 27] = static_cast<std::uint8_t>(i); trailing_zeros: return 32 for x == 0, otherwise kDeBruijnTable[((x & (0u - x)) * kDeBruijn) >> 27]."
+  - level: 2
+    text: "smear_right: x |= x >> 1; x |= x >> 2; x |= x >> 4; x |= x >> 8; x |= x >> 16; return x. floor_pow2: s = smear_right(x); return s - (s >> 1) (0 stays 0). ceil_pow2: 1 for x <= 1, otherwise smear_right(x - 1u) + 1u (the -1 keeps exact powers of two where they are)."
+  - level: 3
+    text: "bit_width: 0 for x == 0, otherwise trailing_zeros(floor_pow2(x)) + 1. leading_zeros: 32 - bit_width(x)."
+  - level: 4
+    text: |
+      constexpr int decimal_digits(std::uint32_t x) {
+          const int t = (bit_width(x) * 1233) >> 12;   // log10(2) ~ 1233/4096: the digits minus one, or one too many
+          return t - (x < kPowersOf10[static_cast<std::size_t>(t)] ? 1 : 0) + 1 + (x == 0u ? 1 : 0);
+      }

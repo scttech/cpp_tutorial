@@ -1,0 +1,22 @@
+[
+  { "name": "table-reversed", "why": "the de Bruijn table stores 31 - i instead of i", "edits": [ { "file": "bits.hpp", "old": "t[(kDeBruijn << i) >> 27] = static_cast<std::uint8_t>(i);", "new": "t[(kDeBruijn << i) >> 27] = static_cast<std::uint8_t>(31 - i);" } ] },
+  { "name": "tz-of-zero-is-zero", "why": "trailing_zeros(0) is 0 instead of 32", "edits": [ { "file": "bits.hpp", "old": "    if (x == 0u) return 32;\n", "new": "" } ] },
+  { "name": "tz-clears-instead-of-isolating", "why": "trailing_zeros multiplies by x & (x - 1) instead of the lowest bit", "edits": [ { "file": "bits.hpp", "old": "((x & (0u - x)) * kDeBruijn) >> 27", "new": "((x & (x - 1u)) * kDeBruijn) >> 27" } ] },
+  { "name": "tz-forgets-to-isolate", "why": "trailing_zeros multiplies by x itself", "edits": [ { "file": "bits.hpp", "old": "((x & (0u - x)) * kDeBruijn) >> 27", "new": "(x * kDeBruijn) >> 27" } ] },
+  { "name": "tz-reads-four-bits", "why": "trailing_zeros looks at only the top 4 bits of the product", "edits": [ { "file": "bits.hpp", "old": "((x & (0u - x)) * kDeBruijn) >> 27", "new": "((x & (0u - x)) * kDeBruijn) >> 28" } ] },
+  { "name": "smear-skips-16", "why": "smear_right stops before folding the high half down", "edits": [ { "file": "bits.hpp", "old": "    x |= x >> 16;\n", "new": "" } ] },
+  { "name": "smear-skips-1", "why": "smear_right skips the first step", "edits": [ { "file": "bits.hpp", "old": "    x |= x >> 1;\n", "new": "" } ] },
+  { "name": "smear-xor", "why": "smear_right folds with XOR, which clears bits that should stay set", "edits": [ { "file": "bits.hpp", "old": "    x |= x >> 2;\n", "new": "    x ^= x >> 2;\n" } ] },
+  { "name": "floor-pow2-of-zero-is-one", "why": "floor_pow2 rebuilds the power from s >> 1, which gives 1 for x == 0", "edits": [ { "file": "bits.hpp", "old": "return s - (s >> 1);", "new": "return (s >> 1) + 1u;" } ] },
+  { "name": "floor-pow2-returns-smear", "why": "floor_pow2 returns the smeared mask", "edits": [ { "file": "bits.hpp", "old": "return s - (s >> 1);", "new": "return s;" } ] },
+  { "name": "ceil-pow2-without-minus-one", "why": "ceil_pow2 doubles exact powers of two", "edits": [ { "file": "bits.hpp", "old": "smear_right(x - 1u) + 1u;", "new": "smear_right(x) + 1u;" } ] },
+  { "name": "ceil-pow2-of-zero-wraps", "why": "ceil_pow2(0) wraps around to 0", "edits": [ { "file": "bits.hpp", "old": "return x <= 1u ? 1u : smear_right(x - 1u) + 1u;", "new": "return x == 1u ? 1u : smear_right(x - 1u) + 1u;" } ] },
+  { "name": "bit-width-of-zero", "why": "bit_width forgets the zero case", "edits": [ { "file": "bits.hpp", "old": "return x == 0u ? 0 : trailing_zeros(floor_pow2(x)) + 1;", "new": "return trailing_zeros(floor_pow2(x)) + 1;" } ] },
+  { "name": "bit-width-is-the-index", "why": "bit_width returns the index of the highest bit, one too few", "edits": [ { "file": "bits.hpp", "old": "trailing_zeros(floor_pow2(x)) + 1;", "new": "trailing_zeros(floor_pow2(x));" } ] },
+  { "name": "bit-width-uses-lowest-bit", "why": "bit_width looks at the lowest set bit instead of the highest", "edits": [ { "file": "bits.hpp", "old": "trailing_zeros(floor_pow2(x)) + 1;", "new": "trailing_zeros(x) + 1;" } ] },
+  { "name": "leading-zeros-from-31", "why": "leading_zeros counts from 31", "edits": [ { "file": "bits.hpp", "old": "return 32 - bit_width(x);", "new": "return 31 - bit_width(x);" } ] },
+  { "name": "digits-wrong-log-constant", "why": "decimal_digits uses 1233 / 2048, twice log10(2)", "edits": [ { "file": "bits.hpp", "old": "(bit_width(x) * 1233) >> 12", "new": "(bit_width(x) * 1233) >> 11" } ] },
+  { "name": "digits-no-correction", "why": "decimal_digits trusts the estimate, which is one too high below each power of ten", "edits": [ { "file": "bits.hpp", "old": "return t - (x < kPowersOf10[static_cast<std::size_t>(t)] ? 1 : 0) + 1 + (x == 0u ? 1 : 0);", "new": "return t + 1;" } ] },
+  { "name": "digits-zero-has-none", "why": "decimal_digits(0) is 0", "edits": [ { "file": "bits.hpp", "old": " + 1 + (x == 0u ? 1 : 0);", "new": " + 1;" } ] },
+  { "name": "digits-less-or-equal", "why": "decimal_digits compares with <=, so a power of ten loses a digit", "edits": [ { "file": "bits.hpp", "old": "x < kPowersOf10[", "new": "x <= kPowersOf10[" } ] }
+]

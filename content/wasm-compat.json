@@ -7,7 +7,7 @@
       "details": [
         "solution does not build: In file included from main.cpp:4: | ./library.hpp:32:23: error: cannot use 'throw' with exceptions disabled |    32 |         if (id_ <= 0) throw std::invalid_argument(\"Book: the id must be positive\"); |       |                       ^"
       ],
-      "hash": "d43cb949545364ca"
+      "hash": "fd354988087c79f7"
     },
     "core.classes.const-correctness": {
       "wasm": false,
@@ -15,7 +15,7 @@
       "details": [
         "solution does not build: In file included from main.cpp:4: | ./grid.hpp:14:37: error: cannot use 'throw' with exceptions disabled |    14 |         if (rows == 0 || cols == 0) throw std::invalid_argument(\"Grid: rows and cols must each be at least 1\"); |       |                                     ^"
       ],
-      "hash": "cce81811da24beb0"
+      "hash": "1146edf3a6fa9fbb"
     },
     "core.classes.constructors": {
       "wasm": false,
@@ -23,7 +23,7 @@
       "details": [
         "solution does not build: In file included from main.cpp:5: | ./money.hpp:39:13: error: cannot use 'throw' with exceptions disabled |    39 |             throw std::overflow_error(\"Money: the sum does not fit\"); |       |             ^"
       ],
-      "hash": "6cdb04a50bf22a47"
+      "hash": "a23ca61c74db8e7c"
     },
     "core.classes.encapsulation": {
       "wasm": false,
@@ -31,7 +31,7 @@
       "details": [
         "solution does not build: In file included from main.cpp:5: | ./account.hpp:18:29: error: cannot use 'throw' with exceptions disabled |    18 |         if (owner_.empty()) throw std::invalid_argument(\"BankAccount: the owner's name is empty\"); |       |                             ^"
       ],
-      "hash": "b21709a88be80ad9"
+      "hash": "80f8741b38024f2c"
     },
     "core.classes.namespaces": {
       "wasm": false,
@@ -39,7 +39,7 @@
       "details": [
         "solution does not build: In file included from main.cpp:5: | ./geometry.hpp:58:25: error: cannot use 'throw' with exceptions disabled |    58 |     if (points.empty()) throw std::invalid_argument(\"bounding_box: no points\"); |       |                         ^"
       ],
-      "hash": "44bd20062c403294"
+      "hash": "5fc6e018022bc8e4"
     },
     "core.classes.operators": {
       "wasm": false,
@@ -47,12 +47,12 @@
       "details": [
         "solution does not build: In file included from main.cpp:4: | ./vec2.hpp:39:20: error: cannot use 'throw' with exceptions disabled |    39 |         if (i > 1) throw std::out_of_range(\"Vec2: index must be 0 or 1\"); |       |                    ^"
       ],
-      "hash": "e1beb5541aeaa40d"
+      "hash": "a45d4f003b3c25fe"
     },
     "core.classes.static-and-enums": {
       "wasm": true,
       "mutants": 28,
-      "hash": "d902574e786473b2"
+      "hash": "2022aa9f974c70a1"
     },
     "core.classes.test-out": {
       "wasm": false,
@@ -60,70 +60,70 @@
       "details": [
         "solution does not build: In file included from main.cpp:4: | ./fraction.hpp:14:24: error: cannot use 'throw' with exceptions disabled |    14 |         if (den_ == 0) throw std::invalid_argument(\"Fraction: the denominator is zero\"); |       |                        ^"
       ],
-      "hash": "f1df21dd9e9a2d8d"
+      "hash": "104abaa8d1b26d4d"
     },
     "core.concurrency.atomics": {
       "wasm": false,
       "reason": "needs threads, sanitizers",
       "declared": true,
-      "hash": "55be2b41904205c6"
+      "hash": "5c71e5858e82e123"
     },
     "core.concurrency.capstone-job-scheduler": {
       "wasm": false,
       "reason": "needs threads, sanitizers",
       "declared": true,
-      "hash": "11bfc87ea7b60e75"
+      "hash": "03bc7d453ae3eba5"
     },
     "core.concurrency.condition-variables": {
       "wasm": false,
       "reason": "needs threads, sanitizers",
       "declared": true,
-      "hash": "bdc10f265abd1109"
+      "hash": "6741fced6d90dce8"
     },
     "core.concurrency.coroutines": {
       "wasm": true,
       "mutants": 14,
-      "hash": "2cdd79a7625b82fe"
+      "hash": "72a7d971328ab274"
     },
     "core.concurrency.data-races": {
       "wasm": false,
       "reason": "needs threads, sanitizers",
       "declared": true,
-      "hash": "ddb6ff20eb72a25c"
+      "hash": "f47508df983dd286"
     },
     "core.concurrency.futures": {
       "wasm": false,
       "reason": "needs threads, sanitizers",
       "declared": true,
-      "hash": "4fd7530125e331a4"
+      "hash": "7bcb573dac01aac5"
     },
     "core.concurrency.reading-bugs": {
       "wasm": false,
       "reason": "needs threads, sanitizers",
       "declared": true,
-      "hash": "e045b99daf06cb98"
+      "hash": "4e4809e6f558707d"
     },
     "core.concurrency.test-out": {
       "wasm": false,
       "reason": "needs threads, sanitizers",
       "declared": true,
-      "hash": "cc2e9271e2b7a329"
+      "hash": "717217bcaf1f62ab"
     },
     "core.concurrency.threads": {
       "wasm": false,
       "reason": "needs threads, sanitizers",
       "declared": true,
-      "hash": "797e05f829250528"
+      "hash": "464bf88bdf994775"
     },
     "core.data-and-memory.arrays": {
       "wasm": true,
       "mutants": 10,
-      "hash": "96723d09778c10db"
+      "hash": "87db36312851f8db"
     },
     "core.data-and-memory.big-o": {
       "wasm": true,
       "mutants": 10,
-      "hash": "db66a2dce9e9edcb"
+      "hash": "567265ced881fb30"
     },
     "core.data-and-memory.capstone-inventory": {
       "wasm": false,
@@ -131,42 +131,42 @@
       "details": [
         "solution does not build: main.cpp:37:28: error: call to deleted function 'from_chars' |    37 |     const auto [ptr, ec] = std::from_chars(s.data(), end, out); |       |                            ^~~~~~~~~~~~~~~ | /include/c++/v1/__charconv/from_chars_integral.h:38:19: note: candidate function has been "
       ],
-      "hash": "085d3d4c181bc257"
+      "hash": "60f2941f5f0bd335"
     },
     "core.data-and-memory.find-the-bug": {
       "wasm": true,
       "mutants": 14,
-      "hash": "d133e2c35beb6c26"
+      "hash": "228d30dfe0029b33"
     },
     "core.data-and-memory.pointers": {
       "wasm": true,
       "mutants": 17,
-      "hash": "d6dae49109494451"
+      "hash": "f03bbefc2fd447e6"
     },
     "core.data-and-memory.references": {
       "wasm": true,
       "mutants": 13,
-      "hash": "b1f85c7bff5dc77d"
+      "hash": "d18a4f424a9079f7"
     },
     "core.data-and-memory.strings": {
       "wasm": true,
       "mutants": 13,
-      "hash": "aff51871318cfcd3"
+      "hash": "4f0e48326cf667e6"
     },
     "core.data-and-memory.structs": {
       "wasm": true,
       "mutants": 19,
-      "hash": "e76ffc8db29f0424"
+      "hash": "f4cfdbf3f17a8ecc"
     },
     "core.data-and-memory.test-out": {
       "wasm": true,
       "mutants": 8,
-      "hash": "a7be44e34fcfe1d0"
+      "hash": "ead3d9d5fb69498b"
     },
     "core.data-and-memory.vector": {
       "wasm": true,
       "mutants": 12,
-      "hash": "14659cd6b168fa94"
+      "hash": "353fbbc0ff32162b"
     },
     "core.foundations.capstone-unit-converter": {
       "wasm": false,
@@ -174,7 +174,7 @@
       "details": [
         "solution does not build: main.cpp:71:28: error: call to deleted function 'from_chars' |    71 |     const auto [ptr, ec] = std::from_chars(first, last, value); |       |                            ^~~~~~~~~~~~~~~ | /include/c++/v1/__charconv/from_chars_integral.h:38:19: note: candidate function has been "
       ],
-      "hash": "64483396bd674952"
+      "hash": "45e036e534ee6b01"
     },
     "core.foundations.control-flow": {
       "wasm": false,
@@ -182,92 +182,92 @@
       "details": [
         "solution fails \"primes_up_to(5,000,000) finishes in time and finds 348513 primes\" [fail]: expected 348513, got 348425"
       ],
-      "hash": "1ebd3c6259f02974"
+      "hash": "364805396d4239e9"
     },
     "core.foundations.functions": {
       "wasm": true,
       "mutants": 5,
-      "hash": "4275b7ecc575ce0a"
+      "hash": "c6f95f3507a06dc5"
     },
     "core.foundations.headers-and-build-model": {
       "wasm": true,
       "mutants": 4,
-      "hash": "f03afecb98f28f0b"
+      "hash": "0164051fc7d26c8c"
     },
     "core.foundations.hello-world": {
       "wasm": true,
       "mutants": 0,
-      "hash": "497b37da49b41f10"
+      "hash": "11a3d1fa5f039cdb"
     },
     "core.foundations.io-basics": {
       "wasm": true,
       "mutants": 5,
-      "hash": "0250cd7e57b74825"
+      "hash": "9da6014b0b8bcd44"
     },
     "core.foundations.operators-and-integers": {
       "wasm": true,
       "mutants": 4,
-      "hash": "68955ad101f62214"
+      "hash": "a65f3c6e58a8c379"
     },
     "core.foundations.test-out": {
       "wasm": true,
       "mutants": 4,
-      "hash": "ca6de37caf00637b"
+      "hash": "bfee6f270a9ba9b0"
     },
     "core.foundations.variables-and-types": {
       "wasm": true,
       "mutants": 2,
-      "hash": "5db59c828a4cb174"
+      "hash": "a5f6d33d4411c9bb"
     },
     "core.generics.capstone-ring-buffer": {
       "wasm": true,
       "mutants": 30,
-      "hash": "99683bc6c1b4f829"
+      "hash": "31c9889a3b8ffab8"
     },
     "core.generics.capstone-static-vector": {
       "wasm": true,
       "mutants": 26,
-      "hash": "b4b51c2eb58eeef2"
+      "hash": "7b53d5168bdc9b49"
     },
     "core.generics.class-templates": {
       "wasm": true,
       "mutants": 22,
-      "hash": "ebfc9c98cdee88b1"
+      "hash": "4132dd6f82c3f2ee"
     },
     "core.generics.concepts": {
       "wasm": true,
       "mutants": 17,
-      "hash": "da7c0f0589f18fb1"
+      "hash": "ff95359d1d449492"
     },
     "core.generics.function-templates": {
       "wasm": true,
       "mutants": 14,
-      "hash": "0de5f993ba1e5138"
+      "hash": "db6b85ff43f6ea48"
     },
     "core.generics.reading-errors": {
       "wasm": true,
       "mutants": 16,
-      "hash": "e18de2b25e4fea6a"
+      "hash": "22275d6cb0d63c57"
     },
     "core.generics.specialization": {
       "wasm": true,
       "mutants": 19,
-      "hash": "3d7b9a68004e4b89"
+      "hash": "dfd3f87be5cbf1ed"
     },
     "core.generics.test-out": {
       "wasm": true,
       "mutants": 9,
-      "hash": "0e8b61e4e6d44dd6"
+      "hash": "003189c2dbbf52f4"
     },
     "core.generics.type-traits": {
       "wasm": true,
       "mutants": 27,
-      "hash": "d2cb88aaf3355eae"
+      "hash": "557dd8aa8a135479"
     },
     "core.generics.variadic": {
       "wasm": true,
       "mutants": 27,
-      "hash": "2e009ec02c2d22b8"
+      "hash": "2c12d6afcc612ca4"
     },
     "core.heroes.allocator": {
       "wasm": false,
@@ -279,7 +279,7 @@
         "solution fails \"deallocate returns the memory: the same request can be made again\" [fail]: expected 0, got 1",
         "solution fails \"allocate(0) gives a valid, distinct, freeable block\" [fail]: blocks are still in use: 2"
       ],
-      "hash": "faba0212bf9c36b8"
+      "hash": "2d86fdf4cca52c6a"
     },
     "core.heroes.expression-compiler": {
       "wasm": false,
@@ -291,32 +291,32 @@
         "solution fails \"optimize: a tree with nothing to simplify is rewritten in place (at most 50 allocations for 50000 nodes)\" [error]: crashed: stack overflow (recursion too deep?)",
         "solution fails \"optimize: identities do not copy the Env, names or subtrees (stats and allocations stay flat)\" [error]: crashed: stack overflow (recursion too deep?)"
       ],
-      "hash": "8c887ec9ea32c41d"
+      "hash": "ca7921f563c94afd"
     },
     "core.heroes.json": {
       "wasm": true,
       "mutants": 51,
-      "hash": "f2dd2beca7b8167e"
+      "hash": "4858450a0a639cc4"
     },
     "core.heroes.mini-database": {
       "wasm": true,
       "mutants": 59,
-      "hash": "42b4b9dc646073a6"
+      "hash": "8359dba6186b479b"
     },
     "core.heroes.regex": {
       "wasm": true,
       "mutants": 68,
-      "hash": "5128ec3d91107546"
+      "hash": "87009c15324e1039"
     },
     "core.heroes.text-adventure": {
       "wasm": true,
       "mutants": 104,
-      "hash": "caf228d0d178ecce"
+      "hash": "49c9d8d4bcebb186"
     },
     "core.inherit.alternatives": {
       "wasm": true,
       "mutants": 41,
-      "hash": "fb850291c49ed8f0"
+      "hash": "ec7756394577cc80"
     },
     "core.inherit.basics": {
       "wasm": false,
@@ -324,7 +324,7 @@
       "details": [
         "solution does not build: In file included from main.cpp:6: | ./animals.hpp:95:28: error: cannot use 'throw' with exceptions disabled |    95 |         if (Base::empty()) throw std::out_of_range(\"top of an empty IntStack\"); |       |                            ^"
       ],
-      "hash": "5af563709e0fdabe"
+      "hash": "20452f3576587d77"
     },
     "core.inherit.capstone-plugin-pipeline": {
       "wasm": false,
@@ -332,7 +332,7 @@
       "details": [
         "solution does not build: In file included from main.cpp:5: | ./pipeline.hpp:117:28: error: cannot use 'throw' with exceptions disabled |   117 |         if (from_.empty()) throw std::invalid_argument(\"replace: the text to find must not be empty\"); |       |                            ^"
       ],
-      "hash": "50fea20cb07a1e18"
+      "hash": "5b8f86cf42fa2139"
     },
     "core.inherit.composition": {
       "wasm": false,
@@ -340,7 +340,7 @@
       "details": [
         "solution does not build: In file included from main.cpp:6: | ./composition.hpp:98:22: error: cannot use 'throw' with exceptions disabled |    98 |         if (hp <= 0) throw std::invalid_argument(\"hp must be positive\"); |       |                      ^"
       ],
-      "hash": "0cbaed48785676fb"
+      "hash": "36efbe4c1492fd0f"
     },
     "core.inherit.interfaces": {
       "wasm": false,
@@ -348,12 +348,12 @@
       "details": [
         "solution does not build: In file included from main.cpp:5: | ./logging.hpp:118:20: error: cannot use 'throw' with exceptions disabled |   118 |         if (!sink) throw std::invalid_argument(\"a null sink\"); |       |                    ^"
       ],
-      "hash": "3b170c603b51ad8c"
+      "hash": "38f65db273c521f1"
     },
     "core.inherit.reading-bugs": {
       "wasm": true,
       "mutants": 30,
-      "hash": "4c3740ea0d168a9d"
+      "hash": "906e63872cf26636"
     },
     "core.inherit.test-out": {
       "wasm": false,
@@ -361,7 +361,7 @@
       "details": [
         "solution does not build: In file included from main.cpp:7: | ./shapes.hpp:27:29: error: cannot use 'throw' with exceptions disabled |    27 |         if (!(radius >= 0)) throw std::invalid_argument(\"a radius must not be negative\"); |       |                             ^"
       ],
-      "hash": "a0be74f9e9ea6657"
+      "hash": "9b930f7a1b6fe5a5"
     },
     "core.inherit.virtual": {
       "wasm": false,
@@ -369,80 +369,80 @@
       "details": [
         "solution does not build: In file included from main.cpp:7: | ./payroll.hpp:34:29: error: cannot use 'throw' with exceptions disabled |    34 |         if (!(annual >= 0)) throw std::invalid_argument(\"a salary must not be negative\"); |       |                             ^"
       ],
-      "hash": "91c518dd36d1e18e"
+      "hash": "86c2908cba8e4896"
     },
     "core.ownership.capstone-vector": {
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "0445eebe75d0b84e"
+      "hash": "1e8edb28d40226d5"
     },
     "core.ownership.find-the-bug": {
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "954766187eab73cf"
+      "hash": "19481dd865409f74"
     },
     "core.ownership.raii": {
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "dfd2e772fdf28b8a"
+      "hash": "6acf62a61139d113"
     },
     "core.ownership.rule-of-five": {
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "fc83795f3a14471d"
+      "hash": "fadf606ba37c5787"
     },
     "core.ownership.rule-of-three": {
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "70c14d9c87762f75"
+      "hash": "c953b1fb3cef650a"
     },
     "core.ownership.shared-ptr": {
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "7599f25b9929d02b"
+      "hash": "ac6da0341a50b334"
     },
     "core.ownership.test-out": {
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "da1f32a9a9673d51"
+      "hash": "8cf50d32ed797b6b"
     },
     "core.ownership.unique-ptr": {
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "107a251165c23052"
+      "hash": "c577011fe4828cc5"
     },
     "core.performance.allocators": {
       "wasm": true,
       "mutants": 19,
-      "hash": "70bede90990aa038"
+      "hash": "a9e62648f9a5d755"
     },
     "core.performance.capstone-optimize-the-pipeline": {
       "wasm": true,
       "mutants": 20,
-      "hash": "1989d91b464570c4"
+      "hash": "0630e45ec39208b5"
     },
     "core.performance.constexpr": {
       "wasm": true,
       "mutants": 22,
-      "hash": "52fdd1385e9c74d3"
+      "hash": "11926feb86d6e8dc"
     },
     "core.performance.layout": {
       "wasm": true,
       "mutants": 14,
-      "hash": "21a3d21fddc150e3"
+      "hash": "928770a06198b30c"
     },
     "core.performance.measuring": {
       "wasm": true,
       "mutants": 11,
-      "hash": "4c57ccfeee9a670e"
+      "hash": "00e18cfb50137878"
     },
     "core.performance.reading-slowness": {
       "wasm": false,
@@ -450,22 +450,22 @@
       "details": [
         "mutant \"duplicates-sorts-twice\" passes every test (it is only caught on the server)"
       ],
-      "hash": "8a078f73694c7911"
+      "hash": "531d70c276192dc0"
     },
     "core.performance.test-out": {
       "wasm": true,
       "mutants": 10,
-      "hash": "4d00f0ac7583574c"
+      "hash": "94173952f8ff7c76"
     },
     "core.performance.tools": {
       "wasm": true,
       "mutants": 12,
-      "hash": "4d0fa0acd5099143"
+      "hash": "5061d2cce902d716"
     },
     "core.stdlib.algorithms": {
       "wasm": true,
       "mutants": 33,
-      "hash": "3f82d260746a5a00"
+      "hash": "c052cbe7c3d7fa82"
     },
     "core.stdlib.capstone-log-analyzer": {
       "wasm": false,
@@ -473,7 +473,7 @@
       "details": [
         "solution fails \"analyze handles 200000 lines quickly\" [timeout]: test did not finish in 2s (infinite loop?)"
       ],
-      "hash": "e77a2964d76637e7"
+      "hash": "7eb293599650d12b"
     },
     "core.stdlib.containers": {
       "wasm": false,
@@ -481,22 +481,22 @@
       "details": [
         "mutant \"k-smallest-of-zero-reads-an-empty-heap\" passes every test (it is only caught on the server)"
       ],
-      "hash": "a806d5b9fec8a687"
+      "hash": "9944534675137d46"
     },
     "core.stdlib.iterators": {
       "wasm": true,
       "mutants": 20,
-      "hash": "7350f2109a0d4ed7"
+      "hash": "2e7c022b484ce32b"
     },
     "core.stdlib.lambdas": {
       "wasm": true,
       "mutants": 25,
-      "hash": "cc6476eecf4d39f0"
+      "hash": "be5ef4b2bf562db0"
     },
     "core.stdlib.test-out": {
       "wasm": true,
       "mutants": 12,
-      "hash": "f0adb41732619a71"
+      "hash": "bdb7ae2aa0c7d5ab"
     },
     "core.stdlib.text": {
       "wasm": false,
@@ -504,12 +504,12 @@
       "details": [
         "solution does not build: In file included from main.cpp:4: | ./text_tools.hpp:34:29: error: call to deleted function 'from_chars' |    34 |     const auto [stop, ec] = std::from_chars(text.data(), end, value); |       |                             ^~~~~~~~~~~~~~~"
       ],
-      "hash": "324b30adee1c1ae6"
+      "hash": "25c48edcbcb275ad"
     },
     "core.stdlib.time-random": {
       "wasm": true,
       "mutants": 37,
-      "hash": "e67dc169060f13ea"
+      "hash": "03395230e4512610"
     },
     "core.stdlib.vocabulary": {
       "wasm": false,
@@ -519,95 +519,126 @@
         "solution fails \"node_count allocates nothing\" [error]: crashed: stack overflow (recursion too deep?)",
         "solution fails \"a tree of 2000 nodes is handled (cloned, simplified, evaluated) quickly\" [error]: crashed: stack overflow (recursion too deep?)"
       ],
-      "hash": "c1295d57876a300d"
+      "hash": "02530c0f73091bb6"
     },
     "core.testing.capstone-csv": {
       "wasm": false,
       "reason": "needs testing-tools, sanitizers",
       "declared": true,
-      "hash": "f65d4225797cccab"
+      "hash": "2c19eb531c635d52"
     },
     "core.testing.catch2": {
       "wasm": false,
       "reason": "needs testing-tools",
       "declared": true,
-      "hash": "b9fcc8ac0ce82bb0"
+      "hash": "66970954fb5909b1"
     },
     "core.testing.format-and-build": {
       "wasm": false,
       "reason": "needs testing-tools",
       "declared": true,
-      "hash": "dc2e6703cbfa1359"
+      "hash": "d3ec34e30d5cdbe6"
     },
     "core.testing.fuzzing": {
       "wasm": false,
       "reason": "needs testing-tools, sanitizers",
       "declared": true,
-      "hash": "1f0322ecc2000bc7"
+      "hash": "31276249d4296687"
     },
     "core.testing.googletest": {
       "wasm": false,
       "reason": "needs testing-tools",
       "declared": true,
-      "hash": "b234e77befd4f749"
+      "hash": "df41ae93b92ab48f"
     },
     "core.testing.mocks": {
       "wasm": false,
       "reason": "needs testing-tools",
       "declared": true,
-      "hash": "75e294af6ab0786b"
+      "hash": "b789c33d7f990303"
     },
     "core.testing.reading-output": {
       "wasm": false,
       "reason": "needs testing-tools, sanitizers",
       "declared": true,
-      "hash": "dca59d4042b854ca"
+      "hash": "932e833c8109a499"
     },
     "core.testing.static-analysis": {
       "wasm": false,
       "reason": "needs testing-tools",
       "declared": true,
-      "hash": "15b14d0aaae1ad45"
+      "hash": "3b698b06616b07ba"
     },
     "core.testing.test-out": {
       "wasm": false,
       "reason": "needs testing-tools",
       "declared": true,
-      "hash": "290c137efddfda9f"
+      "hash": "2a8df422ed605be5"
     },
     "core.testing.warnings": {
       "wasm": true,
       "mutants": 11,
-      "hash": "24af83106045ad96"
+      "hash": "36cfdc5bbd1c851d"
     },
     "core.testing.why-test": {
       "wasm": true,
       "mutants": 16,
-      "hash": "5f8f0198b29d0963"
+      "hash": "7010fb80adee863c"
+    },
+    "domain.bits.branchless": {
+      "wasm": false,
+      "reason": "needs sanitizers",
+      "declared": true,
+      "hash": "163867229a9be9c8"
+    },
+    "domain.bits.counting": {
+      "wasm": true,
+      "mutants": 20,
+      "hash": "9348b932ab068ff2"
+    },
+    "domain.bits.finding": {
+      "wasm": true,
+      "mutants": 20,
+      "hash": "bd8468e0f580977c"
+    },
+    "domain.bits.masks": {
+      "wasm": true,
+      "mutants": 23,
+      "hash": "2a2b061d759f3b0b"
+    },
+    "domain.bits.reorder": {
+      "wasm": true,
+      "mutants": 23,
+      "hash": "2a7fa6ff247eade8"
+    },
+    "domain.bits.swar": {
+      "wasm": true,
+      "mutants": 22,
+      "hash": "fab383e07302505f"
     },
     "domain.data.csv": {
       "wasm": true,
       "mutants": 32,
-      "hash": "36ee1490b0ec208f"
+      "hash": "c5485f82ee554a89"
     },
     "domain.data.interpolation-and-roots": {
       "wasm": true,
       "mutants": 40,
-      "hash": "dc61292d559b0dd9"
+      "hash": "94909ece76dc2c00"
     },
     "domain.data.matrix": {
       "wasm": true,
       "mutants": 24,
-      "hash": "8bdf8280d0aa83d4"
+      "hash": "8bf59769bc743482"
     },
     "domain.data.sparse-matrices": {
       "wasm": false,
       "reason": "gives different results in the browser (it is a 32-bit build)",
       "details": [
-        "solution builds with diagnostics: test.cpp:135:59: warning: shift count >= width of type [-Wshift-count-overflow] |   135 |     ZTH_EXPECT_FALSE(Csr::from_triplets(3, std::size_t{1} << 40, {}).has_value()); |       |                                                           ^  ~~ | /zth/zth_test.hpp:727:14: note:",
+        "solution builds with diagnostics: test.cpp:135:59: warning: shift count >= width of type [-Wshift-count-overflow] |   135 |     ZTH_EXPECT_FALSE(Csr::from_triplets(3, std::size_t{1} << 40, {}).has_value()); |       |                                                           ^  ~~ | /zth/zth_test.hpp:749:14: note:",
         "solution fails \"from_triplets refuses what does not fit, and huge dimensions without allocating them\" [fail]: expected Csr::from_triplets(3, std::size_t{1} << 40, {}).has_value() to be false"
       ],
-      "hash": "d53b94618e55bb04"
+      "hash": "6ca0bd87f5c8267a"
     },
     "domain.data.stable-statistics": {
       "wasm": false,
@@ -615,7 +646,7 @@
       "details": [
         "mutant \"percentile-upper-neighbour-wrong\" passes every test (it is only caught on the server)"
       ],
-      "hash": "325bee1de761f64b"
+      "hash": "a8a201793d1b14e0"
     },
     "domain.data.time-series-resampling": {
       "wasm": false,
@@ -623,43 +654,43 @@
       "details": [
         "mutant \"aggregate-end-inclusive\" passes every test (it is only caught on the server)"
       ],
-      "hash": "51af49b983f56d72"
+      "hash": "095328cfef77c6fd"
     },
     "domain.embedded.crc": {
       "wasm": true,
       "mutants": 26,
-      "hash": "94e307cdc964ef8b"
+      "hash": "71fe4244341da68c"
     },
     "domain.embedded.debouncer": {
       "wasm": true,
       "mutants": 23,
-      "hash": "8c575e816407e485"
+      "hash": "4c76844e750cacb9"
     },
     "domain.embedded.pid": {
       "wasm": true,
       "mutants": 36,
-      "hash": "974e5132cfcce240"
+      "hash": "9b50bb84a54845ec"
     },
     "domain.embedded.registers": {
       "wasm": true,
       "mutants": 28,
-      "hash": "359c45c77618c3b4"
+      "hash": "c1db28fbdb36b720"
     },
     "domain.embedded.state-machine": {
       "wasm": true,
       "mutants": 24,
-      "hash": "e82e12a70079a9ac"
+      "hash": "e170f7f08600657b"
     },
     "domain.embedded.static-vector": {
       "wasm": true,
       "mutants": 26,
-      "hash": "e6d70bae89424f6b"
+      "hash": "61201ff2203f3c0b"
     },
     "domain.finance.event-queue": {
       "wasm": false,
       "reason": "needs threads, sanitizers",
       "declared": true,
-      "hash": "d050878899b661a2"
+      "hash": "f51280d80382b7cd"
     },
     "domain.finance.fix-parser": {
       "wasm": false,
@@ -672,43 +703,43 @@
         "mutant \"starts-vector-reserved-big\" passes every test (it is only caught on the server)",
         "mutant \"value-trimmed\" passes every test (it is only caught on the server)"
       ],
-      "hash": "e4beba53ebc12621"
+      "hash": "695afaf8f6727d70"
     },
     "domain.finance.money": {
       "wasm": true,
       "mutants": 47,
-      "hash": "f4b670afe0ad5c7e"
+      "hash": "892686331b55cc06"
     },
     "domain.finance.moving-averages": {
       "wasm": false,
       "reason": "gives different results in the browser (it is a 32-bit build)",
       "details": [
-        "solution builds with diagnostics: test.cpp:42:20: warning: object backing the pointer will be destroyed at the end of the full-expression [-Wdangling-gsl] |    42 |     ZTH_EXPECT_EQ(*sma.push(30), 20.0); |       |                    ^~~~~~~~~~~~ | /zth/zth_test.hpp:735:30: note: expanded from macro 'ZTH_EXPECT_E"
+        "solution builds with diagnostics: test.cpp:42:20: warning: object backing the pointer will be destroyed at the end of the full-expression [-Wdangling-gsl] |    42 |     ZTH_EXPECT_EQ(*sma.push(30), 20.0); |       |                    ^~~~~~~~~~~~ | /zth/zth_test.hpp:757:30: note: expanded from macro 'ZTH_EXPECT_E"
       ],
-      "hash": "ddba1348b3ef9e7c"
+      "hash": "07322329d2bd3176"
     },
     "domain.finance.order-book": {
       "wasm": false,
       "reason": "gives different results in the browser (it is a 32-bit build)",
       "details": [
-        "solution builds with diagnostics: test.cpp:107:20: warning: object backing the pointer will be destroyed at the end of the full-expression [-Wdangling-gsl] |   107 |     ZTH_EXPECT_EQ(*book.remaining(OrderId{1}), 10LL); |       |                    ^~~~~~~~~~~~~~~~~~~~~~~~~~ | /zth/zth_test.hpp:735:30: note: expa"
+        "solution builds with diagnostics: test.cpp:107:20: warning: object backing the pointer will be destroyed at the end of the full-expression [-Wdangling-gsl] |   107 |     ZTH_EXPECT_EQ(*book.remaining(OrderId{1}), 10LL); |       |                    ^~~~~~~~~~~~~~~~~~~~~~~~~~ | /zth/zth_test.hpp:757:30: note: expa"
       ],
-      "hash": "671e5ed8b954afb4"
+      "hash": "0b4e065006345d17"
     },
     "domain.finance.risk-metrics": {
       "wasm": true,
       "mutants": 42,
-      "hash": "34e4536496e74a7e"
+      "hash": "d261acdb973c063e"
     },
     "domain.games.astar": {
       "wasm": true,
       "mutants": 25,
-      "hash": "5c91836786246135"
+      "hash": "ef16523bde72f510"
     },
     "domain.games.collision": {
       "wasm": true,
       "mutants": 30,
-      "hash": "66f51c0bd5ac78a0"
+      "hash": "7c2814d4affd73cb"
     },
     "domain.games.ecs": {
       "wasm": false,
@@ -716,21 +747,21 @@
       "details": [
         "mutant \"each-returns-on-missing-store-wrongly\" passes every test (it is only caught on the server)"
       ],
-      "hash": "16712647d8bdb025"
+      "hash": "b16070321a3657ae"
     },
     "domain.games.game-loop": {
       "wasm": true,
       "mutants": 27,
-      "hash": "3aa41141a85f84b9"
+      "hash": "deff0dab7097bcc1"
     },
     "domain.games.inventory": {
       "wasm": false,
       "reason": "gives different results in the browser (it is a 32-bit build)",
       "details": [
-        "solution builds with diagnostics: test.cpp:155:20: warning: object backing the pointer will be destroyed at the end of the full-expression [-Wdangling-gsl] |   155 |     ZTH_EXPECT_EQ(*bag.find(\"Sword\"), std::size_t{0}); |       |                    ^~~~~~~~~~~~~~~~~ | /zth/zth_test.hpp:735:30: note: expanded fro",
+        "solution builds with diagnostics: test.cpp:155:20: warning: object backing the pointer will be destroyed at the end of the full-expression [-Wdangling-gsl] |   155 |     ZTH_EXPECT_EQ(*bag.find(\"Sword\"), std::size_t{0}); |       |                    ^~~~~~~~~~~~~~~~~ | /zth/zth_test.hpp:757:30: note: expanded fro",
         "solution fails \"the total value and find are single passes: 200000 calls on 256 slots in time\" [timeout]: test did not finish in 10s (infinite loop?)"
       ],
-      "hash": "7b65c78bdb84b9ef"
+      "hash": "3fd23a3130315213"
     },
     "domain.games.object-pool": {
       "wasm": false,
@@ -739,77 +770,77 @@
         "mutant \"bookkeeping-before-construct\" passes every test (it is only caught on the server)",
         "mutant \"index-range-not-checked\" passes every test (it is only caught on the server)"
       ],
-      "hash": "98d04ba908a31f9a"
+      "hash": "d12cfd762d967497"
     },
     "domain.graphics.kalman-filter": {
       "wasm": true,
       "mutants": 32,
-      "hash": "2ae0c2eff3496c20"
+      "hash": "8f01a2cf643c7910"
     },
     "domain.graphics.pure-pursuit": {
       "wasm": true,
       "mutants": 53,
-      "hash": "03b1d1d94c59f525"
+      "hash": "ba9afb08c45c48b8"
     },
     "domain.graphics.quaternions": {
       "wasm": true,
       "mutants": 32,
-      "hash": "d8624f3586e408e1"
+      "hash": "3d2cc29480265f2b"
     },
     "domain.graphics.rasterization": {
       "wasm": true,
       "mutants": 32,
-      "hash": "317a16b8efde4615"
+      "hash": "909ee799929c62f9"
     },
     "domain.graphics.ray-intersection": {
       "wasm": true,
       "mutants": 38,
-      "hash": "02baa17b56070bfb"
+      "hash": "32665362ef40e068"
     },
     "domain.graphics.vectors-and-matrices": {
       "wasm": true,
       "mutants": 42,
-      "hash": "1a98bea5bed0159c"
+      "hash": "bce744b81892977f"
     },
     "domain.interview.balanced-brackets": {
       "wasm": true,
       "mutants": 8,
-      "hash": "5a51d520abc073f4"
+      "hash": "8a8c795d2d9455bf"
     },
     "domain.interview.grid-bfs": {
       "wasm": true,
       "mutants": 7,
-      "hash": "10f25ecf89c46ec1"
+      "hash": "b8229ba3ec7af87f"
     },
     "domain.interview.linked-list": {
       "wasm": true,
       "mutants": 8,
-      "hash": "0f81453faa0b7fab"
+      "hash": "d45f2ee3e47d609b"
     },
     "domain.interview.merge-intervals": {
       "wasm": true,
       "mutants": 8,
-      "hash": "7f3241269222b5e4"
+      "hash": "a01d734a53feb987"
     },
     "domain.interview.sliding-window": {
       "wasm": true,
       "mutants": 8,
-      "hash": "0aee02c0c62388e4"
+      "hash": "10868ff330ca4691"
     },
     "domain.interview.top-k": {
       "wasm": true,
       "mutants": 9,
-      "hash": "017df8c31ba62ed7"
+      "hash": "7f9e0d97b486940e"
     },
     "domain.interview.two-sum": {
       "wasm": true,
       "mutants": 8,
-      "hash": "49795b7faa822c61"
+      "hash": "9f2c6ca7835ef629"
     },
     "domain.networking.base64": {
       "wasm": true,
       "mutants": 31,
-      "hash": "dac40d2d4a7e23c2"
+      "hash": "b4556d59136709e1"
     },
     "domain.networking.binary-codec": {
       "wasm": false,
@@ -817,7 +848,7 @@
       "details": [
         "mutant \"string-copy\" does not build: main.cpp:(.text+0x0): undefined reference to `__cxa_thread_atexit' | clang++: error: linker command failed with exit code 1 (use -v to see invocation)"
       ],
-      "hash": "cf3b5c23d80d5430"
+      "hash": "afd4a0e71cf8d57b"
     },
     "domain.networking.dns": {
       "wasm": false,
@@ -825,17 +856,17 @@
       "details": [
         "mutant \"parse-short-header-ok\" passes every test (it is only caught on the server)"
       ],
-      "hash": "9b0e0c9cde0390bc"
+      "hash": "e7f8d51899ab7667"
     },
     "domain.networking.http-parser": {
       "wasm": true,
       "mutants": 44,
-      "hash": "c33274f6a98cd82c"
+      "hash": "b36302b6eda5a301"
     },
     "domain.networking.rate-limiter": {
       "wasm": true,
       "mutants": 28,
-      "hash": "9a1e58209b0cf5d4"
+      "hash": "b98246157526fade"
     },
     "domain.networking.urls": {
       "wasm": false,
@@ -843,37 +874,37 @@
       "details": [
         "mutant \"dots-quadratic-copy\" passes every test (it is only caught on the server)"
       ],
-      "hash": "36c1f5d792324bd1"
+      "hash": "6611e26627bdae21"
     },
     "domain.systems.bloom-filter": {
       "wasm": true,
       "mutants": 31,
-      "hash": "e1dd3507d8156f44"
+      "hash": "2f3908680f52c948"
     },
     "domain.systems.consistent-hashing": {
       "wasm": true,
       "mutants": 21,
-      "hash": "8af83a78941d913e"
+      "hash": "da7802ece6eda47e"
     },
     "domain.systems.lru-cache": {
       "wasm": true,
       "mutants": 25,
-      "hash": "411c5f4b8e9a308c"
+      "hash": "66cc1e0accfeb0d8"
     },
     "domain.systems.ring-logger": {
       "wasm": true,
       "mutants": 30,
-      "hash": "2cdea37aa53b5e00"
+      "hash": "a1136366b9945a2c"
     },
     "domain.systems.shell-tokenizer": {
       "wasm": true,
       "mutants": 33,
-      "hash": "b22f4200c4f46f65"
+      "hash": "6e6a3e3a1e35915b"
     },
     "domain.systems.timer-wheel": {
       "wasm": true,
       "mutants": 26,
-      "hash": "306aa9179b037a95"
+      "hash": "e835e937ed500ba4"
     },
     "domain.systems.tracking-resource": {
       "wasm": false,
@@ -881,7 +912,7 @@
       "details": [
         "mutant \"record-before-upstream\" passes every test (it is only caught on the server)"
       ],
-      "hash": "e4815bf4f61edbb5"
+      "hash": "080af7fffdae4255"
     },
     "domain.tooling.argument-parser": {
       "wasm": false,
@@ -889,12 +920,12 @@
       "details": [
         "solution does not build: In file included from main.cpp:9: | ./cli.hpp:352:20: error: call to deleted function 'from_chars' |   352 |     const auto r = std::from_chars(text.data(), text.data() + text.size(), v); |       |                    ^~~~~~~~~~~~~~~"
       ],
-      "hash": "68521ae42a02b2d2"
+      "hash": "e912801a7e550f4f"
     },
     "domain.tooling.build-graph": {
       "wasm": true,
       "mutants": 39,
-      "hash": "edd5d9c9c18ab69d"
+      "hash": "1f70008167f5553a"
     },
     "domain.tooling.config-parser": {
       "wasm": false,
@@ -902,22 +933,22 @@
       "details": [
         "solution does not build: In file included from main.cpp:5: | ./config.hpp:445:28: error: call to deleted function 'from_chars' |   445 |             const auto r = std::from_chars(text.data(), text.data() + text.size(), v); |       |                            ^~~~~~~~~~~~~~~"
       ],
-      "hash": "4db9d2bb3461e432"
+      "hash": "49f8d799a96c73d1"
     },
     "domain.tooling.glob-matcher": {
       "wasm": true,
       "mutants": 47,
-      "hash": "74d3c4b9fce21ad8"
+      "hash": "21142bee90e86db3"
     },
     "domain.tooling.myers-diff": {
       "wasm": true,
       "mutants": 49,
-      "hash": "d5479204ba958873"
+      "hash": "30ac306fc6959dc9"
     },
     "domain.tooling.structured-logger": {
       "wasm": true,
       "mutants": 74,
-      "hash": "129cd2e7c7ec46ea"
+      "hash": "bceb9c7281e22e82"
     }
   }
 }

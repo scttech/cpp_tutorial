@@ -47,7 +47,9 @@ x & y    // and        x | y    // or        x ^ y    // xor
 Use unsigned types for bit manipulation; shifting signed values has several sharp edges. Fixed-width types live in
 `<cstdint>`: `std::uint32_t`, `std::int64_t`, and so on.
 
-A classic trick: `x & (x - 1)` clears the lowest set bit of `x`.
+A classic trick: `x & (x - 1)` clears the lowest set bit of `x`. The **Bit Twiddling** domain track works through this
+trick and many more (counting bits, finding the highest bit, branch-free min and abs, byte swaps, searching eight bytes at
+once) bit by bit, each next to the C++20 `<bit>` function that does the same job.
 
 ## Implicit conversions
 

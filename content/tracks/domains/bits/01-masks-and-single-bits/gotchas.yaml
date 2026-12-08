@@ -1,0 +1,107 @@
+shift-by-width-is-undefined:
+  title: "Shifting by the full width is undefined"
+  text: "`1u << 32` on a 32-bit value is undefined behavior, not 0, so `(1u << n) - 1` breaks for n == 32. Shift a wider type (`std::uint64_t{1} << n`) or shift all ones right instead."
+  demo:
+    sanitize: true
+    bad:
+      code: |
+        #include <cstdint>
+        #include <iostream>
+
+        int main(int argc, char**) {
+            unsigned n = 31 + argc;                 // 32, known only at run time
+            std::uint32_t mask = (1u << n) - 1u;    // undefined
+            std::cout << std::hex << mask << "\n";
+        }
+      reports: "shift exponent 32 is too large"
+    fix:
+      code: |
+        #include <cstdint>
+        #include <iostream>
+
+        int main(int argc, char**) {
+            unsigned n = 31 + argc;
+            auto mask = static_cast<std::uint32_t>((std::uint64_t{1} << n) - 1u);
+            std::cout << std::hex << mask << "\n";
+        }
+      out: "ffffffff\n"
+int-literal-in-a-mask:
+  title: "A plain 1 is an int, too narrow for a 64-bit mask"
+  text: "`1 << 40` shifts an `int`, which has 32 bits, so the mask is wrong before it is ever converted to 64 bits. Make the one as wide as the word: `std::uint64_t{1} << 40` or `1ull << 40`."
+  demo:
+    bad:
+      code: |
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            std::uint64_t flags = 0;
+            flags |= 1 << 40;   // an int shifted by 40
+            std::cout << (flags != 0) << "\n";
+        }
+      warns: "shift count >= width of type"
+    fix:
+      code: |
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            std::uint64_t flags = 0;
+            flags |= std::uint64_t{1} << 40;
+            std::cout << (flags != 0) << "\n";
+        }
+      out: "1\n"
+precedence-of-bitwise-operators:
+  title: "`&` binds more loosely than `==`"
+  text: "`x & mask == 0` parses as `x & (mask == 0)`, which is almost never what you meant. Bitwise `&`, `^` and `|` have lower precedence than comparisons: always parenthesize, `(x & mask) == 0`."
+  demo:
+    bad:
+      code: |
+        #include <iostream>
+
+        int main() {
+            unsigned x = 0b0110, mask = 0b0001;
+            if (x & mask == 0) std::cout << "bit 0 is clear\n";
+            else std::cout << "bit 0 is set\n";
+        }
+      warns: "parentheses"
+      out: "bit 0 is set\n"
+    fix:
+      code: |
+        #include <iostream>
+
+        int main() {
+            unsigned x = 0b0110, mask = 0b0001;
+            if ((x & mask) == 0) std::cout << "bit 0 is clear\n";
+            else std::cout << "bit 0 is set\n";
+        }
+      out: "bit 0 is clear\n"
+minus-x-on-unsigned:
+  title: "`-x` on an unsigned value is well defined"
+  text: "Negating an unsigned value wraps modulo 2ᴺ, so `x & -x` works on `std::uint32_t` and gives the lowest set bit. On a signed `int` the same expression overflows for `INT_MIN`. Writing `0u - x` says the same thing without a compiler warning about unary minus."
+small-types-promote-to-int:
+  title: "`~` on a small type gives an int"
+  text: "A `std::uint8_t` or `std::uint16_t` is promoted to `int` before `~`, `<<` or `-`, so `~std::uint8_t{0x0F}` is the int `-16` (all the high bits set), not `0xF0`. Cast the result back to the small type."
+  demo:
+    bad:
+      code: |
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            std::uint8_t low = 0x0F;
+            auto flipped = ~low;                       // an int
+            std::cout << (flipped == 0xF0) << " " << flipped << "\n";
+        }
+      out: "0 -16\n"
+    fix:
+      code: |
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            std::uint8_t low = 0x0F;
+            auto flipped = static_cast<std::uint8_t>(~low);
+            std::cout << (flipped == 0xF0) << " " << +flipped << "\n";
+        }
+      out: "1 240\n"

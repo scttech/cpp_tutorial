@@ -1,0 +1,86 @@
+rotate-by-zero-shifts-by-32:
+  title: "A hand-written rotate by 0 shifts by 32"
+  text: "`(x << s) | (x >> (32 - s))` is undefined for s == 0, because it shifts by the full width. x86 masks the count, so the bug hides there and shows up on other CPUs or in the optimizer. Write `x >> ((32 - s) & 31)`, or use `std::rotl`."
+  demo:
+    sanitize: true
+    bad:
+      code: |
+        #include <cstdint>
+        #include <iostream>
+
+        std::uint32_t rotl(std::uint32_t x, unsigned s) { return (x << s) | (x >> (32 - s)); }
+
+        int main(int argc, char**) {
+            unsigned s = static_cast<unsigned>(argc - 1);   // 0
+            std::cout << std::hex << rotl(0x12345678u, s) << "\n";
+        }
+      reports: "shift exponent 32 is too large"
+    fix:
+      code: |
+        #include <cstdint>
+        #include <iostream>
+
+        std::uint32_t rotl(std::uint32_t x, unsigned s) { s &= 31u; return (x << s) | (x >> ((32u - s) & 31u)); }
+
+        int main(int argc, char**) {
+            unsigned s = static_cast<unsigned>(argc - 1);
+            std::cout << std::hex << rotl(0x12345678u, s) << "\n";
+        }
+      out: "12345678\n"
+endianness-is-about-bytes:
+  title: "Endianness is the order of bytes, not of bits"
+  text: "Big- and little-endian machines store the bytes of a multi-byte value in opposite orders; the bits inside a byte are numbered the same everywhere. Converting between them is a byte swap (`std::byteswap`), not a bit reversal."
+reinterpret-cast-to-read-bytes:
+  title: "Do not read a buffer through a cast pointer"
+  text: "`*reinterpret_cast<const std::uint32_t*>(buf + 3)` breaks strict aliasing and is misaligned, both undefined behavior. Copy the bytes with `std::memcpy` or assemble the value with shifts; the compiler emits the same single load."
+  demo:
+    sanitize: true
+    bad:
+      code: |
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            unsigned char packet[8] = {0, 0, 0, 0x0A, 0x00, 0x00, 0x01, 0};
+            auto ip = *reinterpret_cast<const std::uint32_t*>(packet + 3);   // misaligned, wrong type
+            std::cout << std::hex << ip << "\n";
+        }
+      reports: "misaligned address"
+    fix:
+      code: |
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            unsigned char packet[8] = {0, 0, 0, 0x0A, 0x00, 0x00, 0x01, 0};
+            const unsigned char* b = packet + 3;    // big-endian on the wire
+            std::uint32_t ip = (std::uint32_t{b[0]} << 24) | (std::uint32_t{b[1]} << 16) | (std::uint32_t{b[2]} << 8) | b[3];
+            std::cout << std::hex << ip << "\n";
+        }
+      out: "a000001\n"
+uint16-shift-promotes:
+  title: "Shifting a uint16_t keeps the bits that should fall off"
+  text: "A `std::uint16_t` is promoted to `int` before `<<`, so `x << 4` keeps all 20 bits and a hand-written 16-bit rotate ORs the overflow back in. Cast the shifted value back to `std::uint16_t` before combining, or use `std::rotl`."
+  demo:
+    bad:
+      code: |
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            std::uint16_t x = 0xABCD;
+            auto r = (x << 4) | (x >> 12);       // int: the A stays at bit 16
+            std::cout << std::hex << r << "\n";
+        }
+      out: "abcda\n"
+    fix:
+      code: |
+        #include <bit>
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            std::uint16_t x = 0xABCD;
+            std::cout << std::hex << std::rotl(x, 4) << "\n";
+        }
+      out: "bcda\n"

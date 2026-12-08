@@ -1,0 +1,311 @@
+- id: tw-isolate-lowest-forty
+  topic: "Bit twiddling"
+  question: "What is `x & -x` for x = 40 (binary 0010'1000)?"
+  choices: ["32", "8", "40", "0"]
+  answer: 1
+  explain: "`-x` is `~x + 1`, which agrees with x only at the lowest set bit, so `x & -x` isolates that bit: 8."
+  worked: |
+    1. x = `0010 1000`.
+    2. `~x` = `1101 0111`; add 1: `-x` = `1101 1000`.
+    3. AND them: `0010 1000 & 1101 1000` = `0000 1000` = **8**.
+    4. Below the lowest set bit both are 0; above it, `-x` is the inverse of x; only the lowest set bit is 1 in both.
+  lesson: domain.bits.masks
+
+- id: tw-set-lowest-clear
+  topic: "Bit twiddling"
+  question: "What does `x | (x + 1)` do?"
+  choices: ["Sets the lowest 0 bit", "Clears the lowest 1 bit", "Isolates the lowest 1 bit", "Rounds x up to a power of two"]
+  answer: 0
+  explain: "Adding 1 turns the lowest 0 into a 1 (and the 1s below it into 0s); OR-ing with x puts those 1s back, so only the lowest 0 changed."
+  worked: |
+    1. Take x = 11 = `1011`. Its lowest 0 is bit 2.
+    2. x + 1 = 12 = `1100`: the carry ran through the trailing 1s and stopped at the lowest 0.
+    3. `1011 | 1100` = `1111`.
+    4. Bit 2 is now set and every other bit is as it was: **the lowest clear bit was set**.
+  lesson: domain.bits.masks
+
+- id: tw-merge-bits
+  topic: "Bit twiddling"
+  question: "What does `a ^ ((a ^ b) & mask)` compute?"
+  choices: ["b with the bits of a where mask is 1", "a AND b", "The bits where a and b differ", "a with the bits of b where mask is 1"]
+  answer: 3
+  explain: "`a ^ b` marks the bits that differ; `& mask` keeps only those inside the mask; XOR-ing a with them flips exactly those bits of a into b's values."
+  worked: |
+    1. Where mask is 0, `(a ^ b) & mask` is 0, and `a ^ 0 = a`: a's bit stays.
+    2. Where mask is 1, the term is `a ^ b`, and `a ^ (a ^ b) = b`: b's bit comes in.
+    3. So the result takes **b's bits inside the mask and a's bits outside it**, one operation fewer than `(a & ~mask) | (b & mask)`.
+  lesson: domain.bits.masks
+
+- id: tw-align-up
+  topic: "Bit twiddling"
+  question: "What is `(x + 7) & ~7` for x = 13?"
+  choices: ["8", "13", "16", "20"]
+  answer: 2
+  explain: "For a power of two a, `(x + a - 1) & ~(a - 1)` rounds x up to a multiple of a. 13 + 7 = 20, and clearing the low 3 bits gives 16."
+  worked: |
+    1. a = 8, so `a - 1` = 7 = `0111` is the mask of the bits that must be 0 in a multiple of 8.
+    2. x + 7 = 20 = `1 0100`.
+    3. `~7` clears the low three bits: `1 0000` = **16**.
+    4. An exact multiple stays put: 16 + 7 = 23 = `1 0111`, which rounds down to 16 again.
+  lesson: domain.bits.masks
+
+- id: tw-low-mask-full-width
+  topic: "Bit twiddling"
+  question: "Why is `(1u << n) - 1` a buggy way to build a mask of n ones for a 32-bit unsigned value?"
+  choices: ["For n = 0 it gives -1", "For n = 32 the shift is undefined behavior", "It sets n + 1 bits", "It only works for even n"]
+  answer: 1
+  explain: "Shifting a 32-bit value by 32 or more is undefined, so n = 32 breaks (x86 masks the count and gives 1 << 0, so the mask comes out as 0). Shift a 64-bit one, or shift all ones right."
+  worked: |
+    1. For n = 4: `1u << 4` = `1 0000`, minus 1 = `1111`. Fine.
+    2. For n = 32 the shift count equals the width of the type, which the language leaves **undefined**.
+    3. On x86 the CPU uses the count modulo 32, so `1u << 32` behaves like `1u << 0` = 1, and the "mask" is 1 - 1 = 0.
+    4. Fix: `static_cast<std::uint32_t>((std::uint64_t{1} << n) - 1)`, which is fine for every n from 0 to 32.
+  lesson: domain.bits.masks
+
+- id: tw-kernighan-steps
+  topic: "Bit twiddling"
+  question: "How many times does `for (n = 0; x != 0; x &= x - 1) ++n;` loop for x = 0b1011'0110?"
+  choices: ["5", "8", "4", "3"]
+  answer: 0
+  explain: "Each `x &= x - 1` clears exactly one set bit, so the loop runs once per 1 bit: five times. That is Kernighan's bit count."
+  worked: |
+    1. `1011 0110` -> clear the lowest 1 -> `1011 0100` (1)
+    2. -> `1011 0000` (2)
+    3. -> `1010 0000` (3)
+    4. -> `1000 0000` (4)
+    5. -> `0000 0000` (5). The loop stops: **5** iterations, the number of 1 bits.
+  lesson: domain.bits.counting
+
+- id: tw-swar-pair-counts
+  topic: "Bit twiddling"
+  question: "After `x = x - ((x >> 1) & 0x55555555)`, what does each 2-bit group of x hold?"
+  choices: ["The group's bits in reverse order", "The parity of the group", "Always 01", "The number of 1 bits that group had"]
+  answer: 3
+  explain: "A 2-bit group `ab` has the value 2a + b and holds a + b ones; subtracting a (moved down by the shift and mask) leaves a + b. No group borrows from its neighbour."
+  worked: |
+    1. Look at one pair `ab`: its value is 2a + b, and it has a + b ones.
+    2. `(x >> 1) & 0x55...` puts each pair's high bit a into the low position of the same pair.
+    3. Subtracting gives (2a + b) - a = **a + b**: `11` -> `10` (2), `10` -> `01`, `01` -> `01`, `00` -> `00`.
+    4. Every pair's value is at least its high bit, so nothing borrows across pairs: 16 counts are computed at once.
+  lesson: domain.bits.counting
+
+- id: tw-parity-table
+  topic: "Bit twiddling"
+  question: "In the parity trick `(0x6996 >> (x & 0xF)) & 1`, what is bit i of the constant 0x6996?"
+  choices: ["The number of bits in i", "Bit i of i * i", "The parity of i", "A random check bit"]
+  answer: 2
+  explain: "0x6996 is a 16-entry lookup table packed into an integer: bit i is 1 exactly when i has an odd number of 1 bits."
+  worked: |
+    1. Write 0x6996 in binary from bit 15 down to bit 0: `0110 1001 1001 0110`.
+    2. Bit 0 (i = 0, no ones) is 0; bits 1 and 2 (one 1 each) are 1; bit 3 (`11`, two ones) is 0.
+    3. Bit 11 (`1011`, three ones) is 1, bit 15 (`1111`, four ones) is 0.
+    4. So bit i is **the parity of i**. After XOR-folding a word down to 4 bits, one shift reads its parity from the table.
+  lesson: domain.bits.counting
+
+- id: tw-popcount-multiply
+  topic: "Bit twiddling"
+  question: "x holds four byte-sized bit counts (one per byte). What does `(x * 0x01010101) >> 24` give?"
+  choices: ["The count in the lowest byte", "The sum of the four counts", "The largest of the four counts", "The product of the counts"]
+  answer: 1
+  explain: "Multiplying by 0x01010101 adds x shifted left by 0, 8, 16 and 24 bits, so the top byte collects all four bytes. Each count is at most 8 and the sum at most 32, so nothing overflows into it."
+  worked: |
+    1. Call the bytes b3 b2 b1 b0.
+    2. `x * 0x01010101` = x + (x << 8) + (x << 16) + (x << 24).
+    3. In the top byte, those four terms put b3, b2, b1 and b0: the top byte is **b3 + b2 + b1 + b0**.
+    4. `>> 24` moves it down. That is the last step of the SWAR popcount.
+  lesson: domain.bits.counting
+
+- id: tw-debruijn-shift
+  topic: "Bit twiddling"
+  question: "The de Bruijn count-trailing-zeros trick multiplies a constant by `x & -x`. Why does that multiply act like a shift?"
+  choices: ["x & -x is a power of two, 2^k", "Multiplication by any number is a shift", "The constant is a power of two", "Because the result is taken modulo 31"]
+  answer: 0
+  explain: "`x & -x` isolates the lowest set bit, a power of two 2^k, and multiplying by 2^k shifts left by k. The top 5 bits of the shifted de Bruijn constant are different for every k, so a 32-entry table maps them back to k."
+  worked: |
+    1. Take x = 40 = `10 1000`: `x & -x` = 8 = 2³.
+    2. `0x077CB531 * 8` is the constant shifted left by 3.
+    3. Its top 5 bits are `00111` = 7, and the table built from the constant has entry 7 = **3**.
+    4. Every k from 0 to 31 gives a different 5-bit window (that is what a de Bruijn sequence guarantees), so the lookup is exact.
+  lesson: domain.bits.finding
+
+- id: tw-bit-ceil
+  topic: "Bit twiddling"
+  question: "Which formula gives the smallest power of two that is >= x (for 2 <= x <= 2^31)?"
+  choices: ["smear(x) + 1", "smear(x) - (smear(x) >> 1)", "x & -x", "smear(x - 1) + 1"]
+  answer: 3
+  explain: "Smearing copies the highest 1 into every lower bit (2^k - 1). Starting from x - 1 keeps exact powers of two where they are: 64 - 1 = 63 smears to 63, plus 1 is 64."
+  worked: |
+    1. smear(v) = v with every bit below its highest 1 set: `0010 0100` -> `0011 1111`.
+    2. smear(x) + 1 jumps to the next power of two *above* x, so smear(64) + 1 = 127 + 1 = 128: wrong for an exact power.
+    3. With x - 1: smear(63) + 1 = 63 + 1 = **64**, and smear(64) + 1 = 128 for x = 65. Correct both ways.
+    4. `smear(x) - (smear(x) >> 1)` is the other direction, `std::bit_floor`.
+  lesson: domain.bits.finding
+
+- id: tw-digits-constant
+  topic: "Bit twiddling"
+  question: "The integer log10 trick computes `(bit_width(x) * 1233) >> 12`. What is 1233 / 4096 an approximation of?"
+  choices: ["log2(10)", "1 / log2(10) squared", "log10(2)", "ln(2)"]
+  answer: 2
+  explain: "log10(x) = log2(x) * log10(2), and log10(2) is about 0.30103; 1233 / 4096 is about 0.30103. One comparison with a power of ten then fixes the estimate."
+  worked: |
+    1. 1233 / 4096 = 0.301025..., and log10(2) = 0.301029...
+    2. bit_width(x) is floor(log2 x) + 1, so the product estimates log10(x): the number of digits minus one, sometimes one too many.
+    3. Example: x = 999 has bit_width 10; 10 * 1233 >> 12 = 3; 999 < 10³, so subtract one: 2, plus 1 = **3 digits**.
+    4. Dividing by 4096 is `>> 12`, so the whole estimate is a multiply and a shift.
+  lesson: domain.bits.finding
+
+- id: tw-abs-mask
+  topic: "Bit twiddling"
+  question: "With `m = x >> 31` (an arithmetic shift), what is `(x ^ m) - m` for x = -6?"
+  choices: ["-6", "6", "5", "-7"]
+  answer: 1
+  explain: "For a negative x the mask is all ones (-1), so the formula is `~x + 1`, which is -x. It is the branch-free absolute value."
+  worked: |
+    1. x = -6, so `m = x >> 31` copies the sign bit everywhere: m = -1 (all ones).
+    2. `x ^ m` = `~x` = 5 (since `~x = -x - 1`).
+    3. `5 - m` = 5 - (-1) = **6**.
+    4. For x >= 0, m = 0 and the formula leaves x unchanged. (For INT_MIN do it in unsigned arithmetic, or it overflows.)
+  lesson: domain.bits.branchless
+
+- id: tw-min-select
+  topic: "Bit twiddling"
+  question: "What does `b ^ ((a ^ b) & -(a < b))` return?"
+  choices: ["min(a, b)", "max(a, b)", "a ^ b", "Always a"]
+  answer: 0
+  explain: "`-(a < b)` is all ones when a < b and 0 otherwise. All ones keep `a ^ b`, and `b ^ (a ^ b)` is a; zero leaves b. Either way the smaller value: min, without a branch."
+  worked: |
+    1. If a < b: the mask is all ones, `(a ^ b) & mask` = `a ^ b`, and `b ^ a ^ b` = **a**.
+    2. If a >= b: the mask is 0, the AND is 0, and the result is **b**.
+    3. In both cases the result is the smaller one.
+    4. Starting from a instead, `a ^ ((a ^ b) & -(a < b))`, gives max.
+  lesson: domain.bits.branchless
+
+- id: tw-sign-extend
+  topic: "Bit twiddling"
+  question: "A 4-bit two's complement field holds `1110`. What value is it, and what does `(field ^ 8) - 8` give?"
+  choices: ["14, and 14", "-2, and 6", "-6, and -6", "-2, and -2"]
+  answer: 3
+  explain: "The top bit of a 4-bit field weighs -8, so 1110 is -8 + 4 + 2 = -2. XOR with 8 clears that bit (14 becomes 6) and subtracting 8 gives -2: the field is sign-extended to a full int."
+  worked: |
+    1. In 4-bit two's complement, the bits weigh -8, 4, 2, 1. `1110` = -8 + 4 + 2 = **-2**.
+    2. As an unsigned number the field is 14.
+    3. `14 ^ 8` = 6 (the sign bit is flipped off), and `6 - 8` = **-2**.
+    4. For a positive field such as `0110` = 6: `6 ^ 8` = 14 and `14 - 8` = 6. The same two operations work for both signs.
+  lesson: domain.bits.branchless
+
+- id: tw-average-no-overflow
+  topic: "Bit twiddling"
+  question: "Why is `(a & b) + ((a ^ b) >> 1)` a safe way to compute floor((a + b) / 2) for unsigned a and b?"
+  choices: ["It is faster than division", "It rounds to the nearest integer", "It equals the average but never exceeds max(a, b), so it cannot overflow", "It works only when a and b are even"]
+  answer: 2
+  explain: "a + b = 2(a & b) + (a ^ b): shared bits count twice, differing bits once. Halving gives the formula, and no intermediate value is larger than the result's operands."
+  worked: |
+    1. Bit by bit: where both have a 1, the sum has 2; where exactly one has a 1, the sum has 1. So a + b = 2(a & b) + (a ^ b).
+    2. Divide by 2: (a & b) + (a ^ b) / 2, and `/ 2` on unsigned is `>> 1` (rounding down).
+    3. Example in 8 bits: a = 200, b = 100 (sum 300 does not fit): `a & b` = 64, `a ^ b` = 172, 64 + 86 = **150**.
+    4. `(a + b) / 2` would wrap to 44 / 2 = 22 in 8 bits.
+  lesson: domain.bits.branchless
+
+- id: tw-xor-swap-same-object
+  topic: "Bit twiddling"
+  question: "What happens when `a ^= b; b ^= a; a ^= b;` is run with a and b referring to the SAME variable holding 5?"
+  choices: ["It stays 5", "The variable becomes 0", "It becomes 10", "It does not compile"]
+  answer: 1
+  explain: "The first step is `x ^= x`, which is 0, and the next two XOR 0 with 0. The value is lost, which is why std::swap is the right tool."
+  worked: |
+    1. a and b are the same object x = 5.
+    2. `a ^= b` is `x = x ^ x` = **0**.
+    3. `b ^= a` is `x = 0 ^ 0` = 0, and `a ^= b` is 0 again.
+    4. This happens for real when swapping `v[i]` and `v[j]` with i == j. `std::swap` handles it, and is faster too.
+  lesson: domain.bits.branchless
+
+- id: tw-rotate-by-zero
+  topic: "Bit twiddling"
+  question: "What is wrong with `(x << s) | (x >> (32 - s))` as a 32-bit rotate?"
+  choices: ["For s = 0 it shifts by 32, which is undefined", "It rotates the wrong way", "It loses the top bit", "Nothing: it is exactly std::rotl"]
+  answer: 0
+  explain: "When s is 0 the second shift is by 32, the full width, which is undefined behavior. x86 hides it by masking the count. Write `x >> ((32 - s) & 31)` or use std::rotl."
+  worked: |
+    1. For s = 3: `x << 3` drops the top 3 bits and `x >> 29` brings them back at the bottom. Correct.
+    2. For s = 0: `x << 0` is x, but `x >> 32` shifts by the full width: **undefined behavior**.
+    3. x86 uses the shift count modulo 32, so the result happens to be `x | x` = x, and the bug hides until another CPU or the optimizer exposes it.
+    4. `(32 - s) & 31` turns 32 into 0; `std::rotl(x, s)` (C++20) does it all.
+  lesson: domain.bits.reorder
+
+- id: tw-byteswap
+  topic: "Bit twiddling"
+  question: "What is `std::byteswap(0x11223344u)` (C++23)?"
+  choices: ["0x22114433", "0x88CC4422", "0x11223344", "0x44332211"]
+  answer: 3
+  explain: "byteswap reverses the order of the bytes (not the bits). It converts between big-endian and little-endian."
+  worked: |
+    1. The bytes, most significant first: `11 22 33 44`.
+    2. Reversed: `44 33 22 11` = **0x44332211**.
+    3. Reversing the *bits* would give 0x22CC4488: a different operation.
+    4. Use it when reading big-endian data (network protocols, PNG) on a little-endian CPU.
+  lesson: domain.bits.reorder
+
+- id: tw-morton
+  topic: "Bit twiddling"
+  question: "Interleaving x in the even bits and y in the odd bits (a Morton code), what is the code for x = 2, y = 1?"
+  choices: ["9", "5", "6", "3"]
+  answer: 2
+  explain: "x = 10 and y = 01 in binary. Interleaved from the top: y1 x1 y0 x0 = 0 1 1 0 = 6."
+  worked: |
+    1. x = 2 = `10` (x1 = 1, x0 = 0); y = 1 = `01` (y1 = 0, y0 = 1).
+    2. The code puts x0 at bit 0, y0 at bit 1, x1 at bit 2, y1 at bit 3.
+    3. That is y1 x1 y0 x0 = `0 1 1 0` = **6**.
+    4. In a 4×4 grid numbered this way, the cells 0-3 form the top-left 2×2 block, then 4-7 the next: the Z-order.
+  lesson: domain.bits.reorder
+
+- id: tw-gray-code
+  topic: "Bit twiddling"
+  question: "What is the reflected binary Gray code of 5 (`x ^ (x >> 1)`)?"
+  choices: ["5", "7", "6", "4"]
+  answer: 1
+  explain: "5 = 101, 5 >> 1 = 010, and 101 ^ 010 = 111 = 7. Its neighbours: Gray(4) = 110 and Gray(6) = 101, each one bit away."
+  worked: |
+    1. x = 5 = `101`, `x >> 1` = `010`.
+    2. `101 ^ 010` = `111` = **7**.
+    3. Gray(4) = `100 ^ 010` = `110`, Gray(6) = `110 ^ 011` = `101`.
+    4. 110 -> 111 -> 101: each step changes exactly one bit, which is the point of the code (encoders, async FIFO pointers).
+  lesson: domain.bits.reorder
+
+- id: tw-has-zero-byte
+  topic: "Bit twiddling"
+  question: "For a 64-bit word v, what does `((v - 0x0101010101010101) & ~v & 0x8080808080808080) != 0` tell you?"
+  choices: ["Some byte of v is zero", "Every byte of v is zero", "Some byte of v is 0x80", "v is a multiple of 257"]
+  answer: 0
+  explain: "Subtracting 1 from a zero byte borrows and sets its high bit; `& ~v` removes bytes whose high bit was set already. A nonzero result means at least one byte was zero."
+  worked: |
+    1. A byte that is 0 becomes `0xFF` after subtracting 1: high bit on.
+    2. A byte from 1 to 0x80 cannot get its high bit from the subtraction; a byte of 0x81 or more had it already, and `& ~v` drops those.
+    3. `& 0x80...80` keeps only the high bits, so the result is nonzero exactly when **some byte is zero**.
+    4. The borrow can also flag a 0x01 byte just above a zero byte, so trust the yes/no and the lowest flag, not the count.
+  lesson: domain.bits.swar
+
+- id: tw-gosper-next
+  topic: "Bit twiddling"
+  question: "Gosper's hack gives the next larger number with the same number of 1 bits. What comes after 0b0111?"
+  choices: ["0b1000", "0b1110", "0b1111", "0b1011"]
+  answer: 3
+  explain: "The numbers with three 1 bits in increasing order are 0111 (7), 1011 (11), 1101 (13), 1110 (14), ... so after 7 comes 11."
+  worked: |
+    1. 8, 9 and 10 have one or two 1 bits, so they are skipped.
+    2. 11 = `1011` has three: it is **0b1011**.
+    3. Gosper's formula gets there directly: t = v | (v - 1) = `0111`, t + 1 = `1000`, and the leftover ones `011` are moved back down: `1011`.
+    4. Looping it from `0111` lists every way to choose 3 items, in order.
+  lesson: domain.bits.swar
+
+- id: tw-subset-walk
+  topic: "Bit twiddling"
+  question: "Starting from s = mask = 0b101 and repeating `s = (s - 1) & mask`, which values does s take?"
+  choices: ["101, 011, 001, 000", "101, 100, 011, 010, 001, 000", "101, 100, 001, 000", "101, 001, 000"]
+  answer: 2
+  explain: "Subtracting 1 flips the lowest set bit and the bits below it; `& mask` keeps only bits that belong to the mask. That walks every subset of the mask exactly once, downwards."
+  worked: |
+    1. s = `101`. s - 1 = `100`, & `101` = `100`.
+    2. s - 1 = `011`, & `101` = `001` (bit 1 is not in the mask, so it is dropped).
+    3. s - 1 = `000`, & `101` = `000`: the empty subset.
+    4. So **101, 100, 001, 000**: all four subsets of {bit 0, bit 2}.
+  lesson: domain.bits.swar

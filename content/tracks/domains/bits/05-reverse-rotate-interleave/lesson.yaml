@@ -1,0 +1,15 @@
+id: domain.bits.reorder
+title: "Reverse, rotate, interleave"
+module: domain.bits
+type: challenge
+estimatedMinutes: 50
+concepts: [bit-reversal, rotation, byte-swap, endianness, morton-code, z-order, gray-code, cpp23, constexpr]
+prerequisites: [domain.bits.counting]
+files:
+  editable: [bits.hpp]
+  readonly: [main.cpp]
+flags: ["-std=c++23", "-Wall", "-Wextra"]
+limits: { wallMs: 10000, memoryMb: 256 }
+requires: []
+tiers: { works: true, robust: true, fast: true, clean: true }
+gotchas: [rotate-by-zero-shifts-by-32, endianness-is-about-bytes, reinterpret-cast-to-read-bytes, uint16-shift-promotes]

@@ -1,0 +1,90 @@
+abs-of-int-min:
+  title: "The absolute value of INT_MIN does not exist"
+  text: "An `int32_t` goes from -2147483648 to 2147483647, so `-INT_MIN`, `std::abs(INT_MIN)` and `x < 0 ? -x : x` overflow, which is undefined behavior. Return the magnitude as an unsigned value, computed in unsigned arithmetic."
+  demo:
+    sanitize: true
+    bad:
+      code: |
+        #include <climits>
+        #include <iostream>
+
+        int main(int argc, char**) {
+            int x = INT_MIN + argc - 1;   // INT_MIN, known only at run time
+            int magnitude = x < 0 ? -x : x;
+            std::cout << magnitude << "\n";
+        }
+      reports: "negation of -2147483648 cannot be represented"
+    fix:
+      code: |
+        #include <climits>
+        #include <iostream>
+
+        int main(int argc, char**) {
+            int x = INT_MIN + argc - 1;
+            unsigned mask = static_cast<unsigned>(x >> 31);
+            unsigned magnitude = (static_cast<unsigned>(x) ^ mask) - mask;
+            std::cout << magnitude << "\n";
+        }
+      out: "2147483648\n"
+xor-swap-same-object:
+  title: "XOR swap destroys a value swapped with itself"
+  text: "`a ^= b; b ^= a; a ^= b;` swaps two different objects, but when a and b are the same object the first step makes it 0. That happens in real code, for example when swapping `v[i]` and `v[j]` with i == j. `std::swap` is correct and faster."
+  demo:
+    bad:
+      code: |
+        #include <iostream>
+
+        void xor_swap(int& a, int& b) { a ^= b; b ^= a; a ^= b; }
+
+        int main() {
+            int v[] = {5, 2};
+            int i = 0, j = 0;      // e.g. a shuffle that picks the same index
+            xor_swap(v[i], v[j]);
+            std::cout << v[0] << " " << v[1] << "\n";
+        }
+      out: "0 2\n"
+    fix:
+      code: |
+        #include <iostream>
+        #include <utility>
+
+        int main() {
+            int v[] = {5, 2};
+            int i = 0, j = 0;
+            std::swap(v[i], v[j]);
+            std::cout << v[0] << " " << v[1] << "\n";
+        }
+      out: "5 2\n"
+midpoint-rounds-toward-the-first:
+  title: "std::midpoint rounds toward its first argument"
+  text: "For integers, `std::midpoint(a, b)` avoids overflow but rounds towards `a`, so `std::midpoint(1, 4)` is 2 and `std::midpoint(4, 1)` is 3. If you need floor((a + b) / 2) whatever the order, use `(a & b) + ((a ^ b) >> 1)` on unsigned values."
+overflow-check-after-the-fact:
+  title: "Checking for signed overflow after it happened is too late"
+  text: "`int s = a + b; if (s < a) ...` relies on wraparound, but signed overflow is undefined, so the optimizer may delete the check. Test before adding (`b > 0 && a > INT_MAX - b`), add in unsigned arithmetic, or use `__builtin_add_overflow`."
+  demo:
+    sanitize: true
+    bad:
+      code: |
+        #include <climits>
+        #include <iostream>
+
+        int main(int argc, char**) {
+            int a = INT_MAX, b = argc;    // b is 1
+            int sum = a + b;              // undefined: the check below is too late
+            std::cout << (sum < a ? "overflow" : "ok") << "\n";
+        }
+      reports: "signed integer overflow"
+    fix:
+      code: |
+        #include <climits>
+        #include <iostream>
+
+        int main(int argc, char**) {
+            int a = INT_MAX, b = argc;
+            bool overflow = b > 0 && a > INT_MAX - b;   // check BEFORE adding
+            std::cout << (overflow ? "overflow" : "ok") << "\n";
+        }
+      out: "overflow\n"
+branch-free-is-not-always-faster:
+  title: "Branch-free is not automatically faster"
+  text: "A well-predicted branch costs almost nothing, and compilers already turn simple selects into `cmov`. Branch-free tricks win on unpredictable data, in SIMD loops and in constant-time crypto. Measure first, and prefer the readable version when the numbers say it is the same."

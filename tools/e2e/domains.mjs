@@ -1,4 +1,4 @@
-// UI checks for the domain challenge tracks (Games, Finance, Systems, Embedded, Data, Networking, Graphics, Tooling): the home page shows them apart from the course, recommends but does not lock,
+// UI checks for the domain challenge tracks (Games, Finance, Systems, Embedded, Data, Networking, Graphics, Tooling, Bit Twiddling): the home page shows them apart from the course, recommends but does not lock,
 // reference solutions pass through the real UI (including a thread/TSan challenge), and finishing a domain at the Works tier earns its badge.
 //   usage: node domains.mjs        env: APP_URL (default http://localhost:5173), SHOTS (screenshot dir)
 import { createSuite } from "./lib.mjs";
@@ -37,6 +37,10 @@ const SOME_TOOLING = [
   ["domain.tooling.argument-parser", "tooling/01-argument-parser", "Argument parser"],
   ["domain.tooling.build-graph", "tooling/05-build-graph", "Build dependency graph"],
 ];
+const SOME_BITS = [
+  ["domain.bits.masks", "bits/01-masks-and-single-bits", "Masks and single bits"],
+  ["domain.bits.branchless", "bits/04-branchless-integers", "Branch-free integer tricks (UBSan)"],
+];
 const SOME_SYSTEMS = [
   ["domain.systems.lru-cache", "systems/01-lru-cache", "LRU cache"],
   ["domain.systems.timer-wheel", "systems/07-timer-wheel", "Timer wheel"],
@@ -54,6 +58,7 @@ try {
   const games = domain("Games"), finance = domain("Finance and Trading"), systems = domain("Systems and Infrastructure");
   const embedded = domain("Embedded Systems"), networking = domain("Networking and Parsing");
   const data = domain("Data and Scientific Computing"), graphics = domain("Graphics and Robotics"), tooling = domain("Developer Tooling");
+  const bitTwiddling = domain("Bit Twiddling");
   check((await games.locator(".lesson-list a").count()) === 6, "Games lists six challenges");
   check((await finance.locator(".lesson-list a").count()) === 6, "Finance lists six challenges");
   check((await systems.locator(".lesson-list a").count()) === 7, "Systems lists seven challenges");
@@ -62,6 +67,7 @@ try {
   check((await data.locator(".lesson-list a").count()) === 6, "Data lists six challenges");
   check((await graphics.locator(".lesson-list a").count()) === 6, "Graphics lists six challenges");
   check((await tooling.locator(".lesson-list a").count()) === 6, "Tooling lists six challenges");
+  check((await bitTwiddling.locator(".lesson-list a").count()) === 6, "Bit Twiddling lists six challenges");
   check(/Recommended first/.test((await games.textContent()) ?? ""), "each domain recommends the course modules to do first");
 
   // the course sections come before the domain sections, and the domains are not mixed into the course
@@ -96,6 +102,7 @@ try {
   for (const [id, dir, label] of SOME_DATA) await solve(page, id, dir, label);
   for (const [id, dir, label] of SOME_GRAPHICS) await solve(page, id, dir, label);
   for (const [id, dir, label] of SOME_TOOLING) await solve(page, id, dir, label);
+  for (const [id, dir, label] of SOME_BITS) await solve(page, id, dir, label);
   await page.goto(`${APP}/#/`);
   check(!/module complete/.test((await finance.locator("h2").textContent()) ?? ""), "two of six Finance challenges do not complete the track");
   check(!/module complete/.test((await systems.locator("h2").textContent()) ?? ""), "two of seven Systems challenges do not complete the track");
@@ -104,7 +111,8 @@ try {
   await page.goto(`${APP}/#/profile`);
   check((await page.locator(".badge-card.earned", { hasText: "Quant" }).count()) === 0 && (await page.locator(".badge-card.earned", { hasText: "Systems Hacker" }).count()) === 0,
     "no Quant or Systems Hacker badge before those tracks are finished");
-  check((await page.locator("details.soon").count()) === 0, "all eight domains exist: no badge waits in a 'coming soon' group");
+  check((await page.locator("details.soon").count()) === 0, "every domain exists: no badge waits in a 'coming soon' group");
+  check((await page.locator(".badge-card.earned", { hasText: "Bit Wizard" }).count()) === 0, "two of six Bit Twiddling challenges earn no Bit Wizard badge yet");
   check((await page.locator(".badge-card.earned", { hasText: "Data Wrangler" }).count()) === 0 && (await page.locator(".badge-card.earned", { hasText: "Graphics Guru" }).count()) === 0 && (await page.locator(".badge-card.earned", { hasText: "Toolsmith" }).count()) === 0,
     "two of six challenges in Data, Graphics or Tooling earn no domain badge yet");
   check((await page.locator(".badge-card.earned", { hasText: "Embedded Engineer" }).count()) === 0 && (await page.locator(".badge-card.earned", { hasText: "Protocol Wizard" }).count()) === 0,

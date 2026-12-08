@@ -1,0 +1,61 @@
+ctz-of-zero:
+  title: "Zero has no lowest or highest bit"
+  text: "`__builtin_ctz(0)` and `__builtin_clz(0)` are undefined, and a de Bruijn lookup returns 0 for 0. `std::countr_zero(0)` and `std::countl_zero(0)` are defined as the width (32). Handle zero explicitly in hand-written versions."
+  demo:
+    bad:
+      code: |
+        #include <array>
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            constexpr std::array<int, 32> table = {0, 1, 28, 2, 29, 14, 24, 3, 30, 22, 20, 15, 25, 17, 4, 8,
+                                                   31, 27, 13, 23, 21, 19, 16, 7, 26, 12, 18, 6, 11, 5, 10, 9};
+            for (std::uint32_t x : {8u, 1u, 0u})
+                std::cout << table[((x & (0u - x)) * 0x077CB531u) >> 27] << " ";   // 0 looks like 1
+            std::cout << "\n";
+        }
+      out: "3 0 0 \n"
+    fix:
+      code: |
+        #include <bit>
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            for (std::uint32_t x : {8u, 1u, 0u}) std::cout << std::countr_zero(x) << " ";
+            std::cout << "\n";
+        }
+      out: "3 0 32 \n"
+bit-ceil-overflow:
+  title: "The next power of two may not fit"
+  text: "`std::bit_ceil(x)` is undefined when the answer does not fit in the type, so for a 32-bit value above 2³¹ there is no next power of two. The hand-written `smear(x - 1) + 1` silently wraps to 0. Check the size before you grow a table."
+log2-via-float-rounds:
+  title: "log2 through floating point rounds large values up"
+  text: "`std::log2(static_cast<double>(x))` and the exponent trick both convert to `double` first, which has 53 bits of precision, so `2⁶⁴ - 1` becomes `2⁶⁴` and the answer is 64 instead of 63. Use `std::bit_width(x) - 1` for an exact integer logarithm."
+  demo:
+    bad:
+      code: |
+        #include <cmath>
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            std::uint64_t x = ~std::uint64_t{0};   // 2^64 - 1
+            std::cout << static_cast<int>(std::log2(static_cast<double>(x))) << "\n";
+        }
+      out: "64\n"
+    fix:
+      code: |
+        #include <bit>
+        #include <cstdint>
+        #include <iostream>
+
+        int main() {
+            std::uint64_t x = ~std::uint64_t{0};
+            std::cout << std::bit_width(x) - 1 << "\n";
+        }
+      out: "63\n"
+mod-power-of-two-needs-a-power-of-two:
+  title: "x & (n - 1) is x % n only when n is a power of two"
+  text: "Masking with `n - 1` replaces `% n` only for a power-of-two n. If a table of 100 buckets indexes with `hash & 99`, most buckets are never used. Round the size up with `std::bit_ceil` and keep the invariant in one place."
