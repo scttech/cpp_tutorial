@@ -15,7 +15,8 @@ export const config = {
   maxConcurrent: int("MAX_CONCURRENT", 4),
   maxQueued: int("MAX_QUEUED", 16),
   rateLimitPerMinute: int("RATE_LIMIT_PER_MINUTE", 60),
-  corsOrigin: process.env.CORS_ORIGIN ?? "http://localhost:5173",
+  /** The site's address(es), comma-separated. localhost and 127.0.0.1 are the same site to the user but different origins to a browser. */
+  corsOrigin: (process.env.CORS_ORIGIN || "http://localhost:5173,http://127.0.0.1:5173").split(",").map((o) => o.trim()).filter(Boolean),
   compileMs: int("COMPILE_MS", 30_000),
   /** Hard ceilings; requests asking for more are clamped. */
   ceilings: {

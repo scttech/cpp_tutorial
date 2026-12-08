@@ -175,6 +175,14 @@ describe("POST /run (fake sandbox)", () => {
     expect(body.diagnostics[0].severity).toBe("warning");
     await app.close();
   });
+  it("answers the site at localhost and at 127.0.0.1 (different origins to a browser), and no one else", async () => {
+    const app = await buildServer({ sandbox: fake, config, logger: false });
+    const allowed = async (origin: string) => (await app.inject({ method: "GET", url: "/healthz", headers: { origin } })).headers["access-control-allow-origin"];
+    expect(await allowed("http://localhost:5173")).toBe("http://localhost:5173");
+    expect(await allowed("http://127.0.0.1:5173")).toBe("http://127.0.0.1:5173");
+    expect(await allowed("http://evil.example")).toBeUndefined();
+    await app.close();
+  });
   it("400s on a bad request", async () => {
     const app = await buildServer({ sandbox: fake, config, logger: false });
     const res = await app.inject({ method: "POST", url: "/run", payload: { userFiles: { "../x.cpp": "" } } });

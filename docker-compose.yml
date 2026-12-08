@@ -59,7 +59,7 @@ services:
       DOCKER_HOST: tcp://docker-proxy:2375
       SANDBOX_IMAGE: zth-sandbox
       SANDBOX_RUNTIME: ${SANDBOX_RUNTIME:-}
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173,http://127.0.0.1:5173}   # comma-separated
       MAX_CONCURRENT: ${MAX_CONCURRENT:-4}
     ports:
       - "127.0.0.1:8080:8080"   # localhost only
