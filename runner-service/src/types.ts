@@ -28,6 +28,8 @@ export interface RunRequest {
   analyzers: AnalyzerSpec[];
   stdin?: string;
   limits: RunLimits;
+  /** Mode "debug": record this one test of testFiles (by name) instead of the program's main(). */
+  debugTest?: string;
 }
 
 export interface CompileDiagnostic {
@@ -45,6 +47,8 @@ export interface TestResult {
   message?: string;
   durationMs?: number;
   tier?: "works" | "robust" | "fast" | "clean";
+  /** "runner": a result the runner made (an analyzer, a grading check), not a test that can be debugged. */
+  source?: "runner";
 }
 
 /** One line of a sanitizer's stack trace. `user` is true for the learner's own files. */
@@ -91,7 +95,8 @@ export interface RunResult {
   metrics?: Record<string, number>;
   /** Set when a sanitizer reported a problem (only for jobs built with -fsanitize). */
   report?: RuntimeReport;
-  /** Mode "debug": the run recorded line by line, for the Playground debugger. */
+  /** Mode "debug": the run recorded line by line, for the debugger. stdout is then left as the program wrote it (the
+   *  recording's offsets point into it), protocol lines included; tests holds the debugged test's result. */
   trace?: DebugTrace;
   timings: { compileMs: number; runMs: number };
 }
@@ -166,4 +171,5 @@ export interface SandboxJob {
   libs: Lib[];
   analyzers: AnalyzerSpec[];
   limits: RunLimits;
+  debugTest?: string;
 }

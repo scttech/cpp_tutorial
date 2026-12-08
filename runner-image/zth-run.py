@@ -6,10 +6,12 @@ job = {
   "stdin": "", "mode": "run" | "test" | "grade" | "debug",
   "libs": ["gtest", "gmock", "catch2", "doctest"],           # test frameworks to link
   "analyzers": [{"tool": "clang-tidy" | "cppcheck" | "clang-format", "files": [...], "checks": "...", "config": "file"}],
-  "limits": {"wallMs": 5000, "maxOutputBytes": 65536, "compileMs": 30000}
+  "limits": {"wallMs": 5000, "maxOutputBytes": 65536, "compileMs": 30000},
+  "debugTest": "name"                                         # debug mode only: debug this one test of testFiles
 }
 Runs inside a throwaway, network-less container; the work dir is a tmpfs.
-Debug mode also returns "trace": the run recorded line by line (see zth-trace.py), for the Playground debugger.
+Debug mode also returns "trace": the run recorded line by line (see zth-trace.py), for the debugger (Playground and lessons).
+With "debugTest" it records that one test of the hidden tests instead of the learner's main().
 """
 import json, os, resource, selectors, signal, subprocess, sys, time
 
@@ -176,7 +178,8 @@ CHECKS_OK = re.compile(r"^[A-Za-z0-9*,\-_.+ ]+$")
 
 
 def protocol_line(name, tier, status, msg=None):
-    ev = {"event": "test", "name": name, "tier": tier, "status": status}
+    # "source": these results come from the runner (analyzers, grading), not from a test that the debugger could run
+    ev = {"event": "test", "name": name, "tier": tier, "status": status, "source": "runner"}
     if msg:
         ev["msg"] = msg
     return "@@ZTH " + json.dumps(ev)
@@ -246,7 +249,7 @@ def run_analyzers(analyzers, flags, budget_s):
     return lines, "\n".join(findings)
 
 
-# ---- debug mode: the run is recorded line by line under gdb for the Playground debugger ------------------------------------
+# ---- debug mode: the run is recorded line by line under gdb for the debugger ----------------------------------------------
 
 TRACER = "/opt/zth/zth-trace.py"
 DEBUG_DIR = "/tmp/zth-debug"   # not in /work, so it cannot clash with the learner's file names
@@ -279,25 +282,32 @@ def read_capped(path, max_out):
     return raw[:max_out], len(raw) > max_out
 
 
-def debug(files, flags, stdin_data, lim, result):
+def debug(files, tests, flags, libs, stdin_data, test_name, lim, result):
+    """Record the program (what Run runs), or with test_name that one test of the hidden tests (built as Run Tests builds
+    them, then run alone and in-process by the harness: ZTH_ONLY). Only the learner's files are recorded, never the tests."""
     user_sources = [n for n in files if is_source(n)]
+    test_sources = [n for n in tests if is_source(n)] if test_name else []
     compile_s = int(lim.get("compileMs", 30000)) / 1000
     wall_s = int(lim.get("wallMs", 5000)) / 1000
     max_out = int(lim.get("maxOutputBytes", 65536))
     t0 = time.monotonic()
-    ok, output, _ = build(debug_flags(flags), user_sources, [], compile_s)
+    ok, output, _ = build(debug_flags(flags), user_sources, test_sources, compile_s, libs)
     result["compileMs"] = int((time.monotonic() - t0) * 1000)
     result["compileOutput"] = output
     if not ok:
         return
     result["compiled"] = True
     os.makedirs(DEBUG_DIR, exist_ok=True)
-    paths = {k: f"{DEBUG_DIR}/{k}" for k in ("stdin", "stdout", "stderr", "trace", "config")}
+    paths = {k: f"{DEBUG_DIR}/{k}" for k in ("stdin", "stdout", "stderr", "trace", "config", "only")}
     with open(paths["stdin"], "w", encoding="utf-8") as f:
-        f.write(stdin_data)
+        f.write("" if test_name else stdin_data)
     config = {"program": "/work/a.out", "files": [n for n in files if NAME_OK.match(n)],
               "stdin": paths["stdin"], "stdout": paths["stdout"], "stderr": paths["stderr"], "out": paths["trace"],
               "wallS": wall_s, "maxSteps": DEBUG_MAX_STEPS, "maxBytes": DEBUG_MAX_TRACE_BYTES}
+    if test_name:
+        with open(paths["only"], "w", encoding="utf-8") as f:
+            f.write(test_name)  # in a file: the name can hold any character, the environment only its path
+        config["env"] = {"ZTH_ONLY": paths["only"]}
     with open(paths["config"], "w", encoding="utf-8") as f:
         json.dump(config, f)
     t1 = time.monotonic()
@@ -421,14 +431,15 @@ def main():
               "compileMs": 0, "runMs": 0}
     try:
         write_files(files)
-        if test_mode or grade_mode:
+        debug_test = job.get("debugTest") if mode == "debug" else None
+        if test_mode or grade_mode or debug_test:
             write_files(tests)
         user_sources = [n for n in files if is_source(n)]
-        test_sources = [n for n in tests if is_source(n)] if test_mode else []
+        test_sources = [n for n in tests if is_source(n)] if (test_mode or debug_test) else []
         if not user_sources and not test_sources:
             result["compileOutput"] = "no .cpp files to compile"
         elif mode == "debug":
-            debug(files, job.get("flags") or DEFAULT_FLAGS, job.get("stdin", ""), lim, result)
+            debug(files, tests, job.get("flags") or DEFAULT_FLAGS, libs, job.get("stdin", ""), debug_test, lim, result)
         elif grade_mode:
             extra = grade(files, tests, flags, libs, lim, result, sanitizer_env(True) if sanitized else None)
             if result["compiled"]:

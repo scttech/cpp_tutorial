@@ -24,6 +24,7 @@ export function extractTestResults(stdout: string): { stdout: string; tests: Tes
       if (typeof ev.msg === "string") t.message = ev.msg;
       if (typeof ev.ms === "number") t.durationMs = ev.ms;
       if (typeof ev.tier === "string" && TIERS.has(ev.tier)) t.tier = ev.tier as TestResult["tier"];
+      if (ev.source === "runner") t.source = "runner";
       tests.push(t);
     } catch {
       // malformed protocol line: drop it rather than leak it to the user

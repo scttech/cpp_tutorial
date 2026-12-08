@@ -6,6 +6,7 @@
 //
 // Each test runs in a forked child process, so a crash (segfault, abort) or an infinite loop in one
 // test is reported as "error"/"timeout" for that test only, and the remaining tests still run.
+// (The debugger runs a single test in-process instead: see run_only below.)
 //
 // Tests that need the learner's main(): the runner compiles the learner's files with
 // `-Dmain=zth_user_main`; call it with ZTH_RUN_USER_MAIN("stdin text"). Only std::cin/std::cout
@@ -643,7 +644,28 @@ inline std::string sanitizer_headline(const std::string& report) {
     return !runtime.empty() ? runtime : !summary.empty() ? summary : first;
 }
 
+// For the debugger: ZTH_ONLY names a file holding one test's name; only that test runs, in this process (no fork, no
+// alarm), so the debugger follows it and its time limit is the debugger's. A crash then ends the process, as it should.
+inline int run_only(const char* name_file) {
+    const std::string want = read_file(name_file);
+    for (const auto& t : registry()) {
+        if (want != t.name) continue;
+        g_failed = false;
+        g_message.clear();
+        auto t0 = std::chrono::steady_clock::now();
+        t.fn();
+        double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        emit(t.tier, t.name, g_failed ? "fail" : "pass", g_message, ms);
+        std::cout.flush();
+        return g_failed ? 1 : 0;
+    }
+    std::printf("@@ZTH {\"event\":\"missing\"}\n");
+    std::fflush(stdout);
+    return 2;
+}
+
 inline int run_all() {
+    if (const char* only = std::getenv("ZTH_ONLY")) return run_only(only);
     int passed = 0, failed = 0;
     for (const auto& t : registry()) {
         std::fflush(stdout);

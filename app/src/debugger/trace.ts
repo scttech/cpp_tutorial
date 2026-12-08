@@ -1,4 +1,4 @@
-import type { DebugEnd, DebugTrace, DebugValue, DebugVar } from "../runner/types";
+import type { DebugEnd, DebugTrace, DebugValue, DebugVar, TestResult } from "../runner/types";
 
 // Moving through a recorded run. The whole run is recorded first (runner-image/zth-trace.py), so every debugger action is a
 // search through the steps, and each has a backwards twin: step back, back over a call, back out to the caller, back to the
@@ -6,10 +6,16 @@ import type { DebugEnd, DebugTrace, DebugValue, DebugVar } from "../runner/types
 
 export type Action = "into" | "over" | "out" | "continue" | "back" | "backOver" | "backOut" | "backContinue" | "start" | "end";
 
-const lineOf = (t: DebugTrace, i: number): number => t.frames[t.steps[i]!.s[0]!]!.line;
+/** A breakpoint, as the set of breakpoints holds it: "max_by.hpp:12". */
+export const bpKey = (file: string, line: number): string => `${file}:${line}`;
 
-/** The step an action leads to from step i (i itself when there is nowhere to go). */
-export function move(t: DebugTrace, i: number, action: Action, breakpoints: ReadonlySet<number> = new Set()): number {
+const placeOf = (t: DebugTrace, i: number): string => {
+  const f = t.frames[t.steps[i]!.s[0]!]!;
+  return bpKey(f.file, f.line);
+};
+
+/** The step an action leads to from step i (i itself when there is nowhere to go). Breakpoints are bpKey(file, line). */
+export function move(t: DebugTrace, i: number, action: Action, breakpoints: ReadonlySet<string> = new Set()): number {
   const last = t.steps.length - 1;
   if (last < 0) return 0;
   const depth = t.steps[i]!.d;
@@ -19,7 +25,7 @@ export function move(t: DebugTrace, i: number, action: Action, breakpoints: Read
   };
   // A breakpoint stops when the program arrives at its line: not again while it stays on that line (a loop written on one
   // line, a callback called from it), only once it has been somewhere else.
-  const arrivesAt = (j: number) => breakpoints.has(lineOf(t, j)) && (j === 0 || lineOf(t, j - 1) !== lineOf(t, j) || t.steps[j - 1]!.d !== t.steps[j]!.d);
+  const arrivesAt = (j: number) => breakpoints.has(placeOf(t, j)) && (j === 0 || placeOf(t, j - 1) !== placeOf(t, j) || t.steps[j - 1]!.d !== t.steps[j]!.d);
   switch (action) {
     case "into":
       return Math.min(i + 1, last);
@@ -63,6 +69,7 @@ export interface VarView {
 
 export interface StepView {
   index: number;
+  file: string;
   line: number;
   /** Newest first. */
   stack: FrameView[];
@@ -103,6 +110,7 @@ export function view(t: DebugTrace, i: number, out: { stdout: string; stderr: st
   const prevGlobals = prevStep ? globalsAt(prevStep.g) : null;
   return {
     index: i,
+    file: stack[0]!.file,
     line: stack[0]!.line,
     stack,
     hiddenFrames: step.d - step.s.length,
@@ -137,4 +145,20 @@ export function describeEnd(end: DebugEnd, steps: number): { text: string; probl
     case "error":
       return { text: end.message ? `The debugger stopped unexpectedly: ${end.message}` : "The debugger stopped unexpectedly.", problem: true };
   }
+}
+
+/** The lines a harness test prints for the runner ("@@ZTH {...}"): the debugger shows the test's result instead. */
+export const withoutProtocol = (text: string): string =>
+  text
+    .split("\n")
+    .filter((l) => !l.startsWith("@@ZTH "))
+    .join("\n");
+
+/** How the recording of one test ends: the test's own verdict when it gave one, else how the program ended. */
+export function describeTestEnd(end: DebugEnd, steps: number, result: TestResult | undefined, stdout: string): { text: string; problem: boolean } {
+  if (result?.status === "pass") return { text: "The test passed.", problem: false };
+  if (result?.status === "fail") return { text: `The test failed: ${result.message ?? "(no message)"}`, problem: true };
+  if (stdout.includes('@@ZTH {"event":"missing"}'))
+    return { text: "This test was not found among the lesson's tests. Run the tests again, then debug it from the new results.", problem: true };
+  return describeEnd(end, steps);
 }

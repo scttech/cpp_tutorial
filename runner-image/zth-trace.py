@@ -1,12 +1,15 @@
-"""Records a step-by-step trace of a program for the Playground debugger. Run by zth-run.py (mode "debug") as
+"""Records a step-by-step trace of a program for the debugger (Playground and lessons). Run by zth-run.py (mode "debug") as
     gdb -batch -nx -x /opt/zth/zth-trace.py      with ZTH_TRACE_CONFIG=<path of a JSON config>
 config = {"program": "/work/a.out", "files": ["main.cpp", ...], "stdin": path, "stdout": path, "stderr": path,
-          "out": path of the trace, "wallS": seconds, "maxSteps": n, "maxBytes": n}
+          "out": path of the trace, "wallS": seconds, "maxSteps": n, "maxBytes": n, "env"?: {name: value}}
+
+Only the files listed are the learner's code: anything else (a lesson's hidden tests in /work, the standard library, a test
+framework) is run through, not recorded. "env" is set in the program's environment (ZTH_ONLY: debug one test).
 
 The program runs once; every time it reaches a new line of the learner's own code, the call stack (the learner's frames
 only), each frame's variables and the amount of output so far are recorded. Frames, global sets and values are each stored once and shared
 between the steps that have them. The browser then steps through the
-recording, forwards and backwards. Standard-library code is stepped over, but a breakpoint on every function in the
+recording, forwards and backwards. Standard-library code is stepped over, but a breakpoint at every function in the
 learner's files still stops inside callbacks (a comparator passed to std::sort, a lambda given to std::for_each).
 
 trace = {
@@ -28,6 +31,7 @@ import time
 
 CFG = json.load(open(os.environ["ZTH_TRACE_CONFIG"], encoding="utf-8"))
 USER_DIR = "/work/"
+USER_FILES = frozenset(CFG["files"])
 MAX_CHILDREN = 50   # elements shown per container / array
 MAX_DEPTH = 3       # levels of nesting shown under a variable
 MAX_TEXT = 300      # characters of one value's text
@@ -81,6 +85,8 @@ def rewrite(s):
         out = "std::string"
     elif head == "std::basic_string_view" and args == ["char"]:
         out = "std::string_view"
+    elif head.removeprefix("const ") == "__gnu_cxx::__normal_iterator" and len(args) == 2:  # a vector's or a string's iterator
+        out = head[:-len("__gnu_cxx::__normal_iterator")] + args[1] + ("::const_iterator" if "const" in args[0] else "::iterator")
     else:
         out = f"{head}<{', '.join(args)}>"
     return out + rewrite(tail)
@@ -106,12 +112,57 @@ def type_name(t):
 LAMBDA = re.compile(r"([\w:~]+)::\$_\d+::operator\(\)")  # clang names a lambda main::$_0::operator()
 
 
+MAX_FN = 60
+OPERATOR = re.compile(r"^([\w:]*\boperator(?:\(\)|\[\]|[^\w(][^(]*|\s+[\w:]+))\(")
+_fn_names = {}
+
+
+def params_at(name):
+    """Where the parameter list starts: the first "(" outside the template arguments (which may hold "(anonymous namespace)")."""
+    depth = 0
+    for i, ch in enumerate(name):
+        if ch == "<":
+            depth += 1
+        elif ch == ">":
+            depth -= 1
+        elif ch == "(" and depth == 0 and i > 0:
+            return i
+    return -1
+
+
 def fn_name(name):
+    """A function as the learner wrote it: max_by<std::vector<int>&, lambda, std::less<void>>, or max_by<…> when that is
+    still long (the stack shows the line, which says the rest)."""
     if not name:
         return "??"
-    name = LAMBDA.sub(r"lambda in \1", name)
-    paren = name.find("(")
-    return name[:paren] if paren > 0 else name
+    if name not in _fn_names:
+        short = LAMBDA.sub(r"lambda in \1", name)
+        op = OPERATOR.match(short)
+        if op:  # operator<, operator(), operator<<: the brackets are the name, not template arguments
+            short = op.group(1)
+        else:
+            paren = params_at(short)
+            short = short_template(short[:paren] if paren > 0 else short)
+        _fn_names[name] = short
+    return _fn_names[name]
+
+
+LOCAL_SCOPE = re.compile(r"\w+\(\)::")  # zth_fn_12()::$_0: a lambda type local to a function
+LAMBDA_TYPE = re.compile(r"\$_\d+")
+
+
+def short_template(name):
+    if "<" not in name:
+        return name
+    name = name.replace("std::__cxx11::", "std::").replace("(anonymous namespace)::", "")
+    try:
+        name = rewrite(name).replace(" >", ">")
+    except (IndexError, ValueError):
+        pass
+    name = LAMBDA_TYPE.sub("lambda", LOCAL_SCOPE.sub("", name))
+    if len(name) > MAX_FN:
+        name = name[:name.index("<")] + "<…>" + name[name.rindex(">") + 1:]
+    return name
 
 
 def clip(s):
@@ -189,6 +240,8 @@ def node(v, depth=0):
     # The text: the printer's own summary ("std::vector of length 3"), else gdb's (a short preview for aggregates).
     aggregate = code in (gdb.TYPE_CODE_STRUCT, gdb.TYPE_CODE_UNION, gdb.TYPE_CODE_ARRAY)
     out = {"v": clip(summary) if isinstance(summary, str) else fmt(v, 8 if aggregate and vis is None else MAX_CHILDREN)}
+    if out["v"].startswith("<error reading variable") and "iterator" in str(t):
+        out["v"] = "(points at nothing that can be read: end(), or an iterator that is no longer valid)"
     if depth >= MAX_DEPTH:
         return out
     try:
@@ -245,12 +298,25 @@ def intern(obj, tab, ids):
     return found
 
 
+# Code the compiler or a test framework's macros generate at the learner's lines: the initialisers of static objects (TEST
+# and TEST_CASE register themselves that way), GoogleTest's registration helpers, and the constructor and destructor of the
+# class TEST(Suite, Name) declares (Suite_Name_Test; a fixture's own constructor is the learner's). Not code anyone wrote.
+GENERATED = re.compile(r"^(__cxx_global_var_init|_GLOBAL__sub_I_|gtest_)|::AddToRegistry\b|\b(\w+_Test)::~?\2(\(|$)")
+
+
 def user_file(frame):
     sal = frame.find_sal()
     if sal.symtab is None:
         return None, sal
-    full = sal.symtab.fullname()
-    return (full[len(USER_DIR):] if full.startswith(USER_DIR) else None), sal
+    name = user_name(sal.symtab)
+    if name is not None and GENERATED.search(frame.name() or ""):
+        return None, sal
+    return name, sal
+
+
+def user_name(symtab):
+    """The learner's file name for a symbol table, or None for anything that is not one of their files."""
+    return user_path(symtab.fullname())
 
 
 def captures(sym, frame):
@@ -304,7 +370,7 @@ def global_vars(frame):
         for sym in b:
             if not sym.is_variable or sym.print_name in seen or sym.symtab is None:
                 continue
-            if not sym.symtab.fullname().startswith(USER_DIR):
+            if user_name(sym.symtab) is None:
                 continue
             seen.add(sym.print_name)
             out.append(var(sym, None))
@@ -465,17 +531,42 @@ def advance():
         cmd("continue")  # the outermost frame: nothing to return to
 
 
+FUNCTION_LINE = re.compile(r"^(\d+):\s")
+
+
+def function_lines():
+    """(file, line) where each function in the learner's files is defined, from `info functions` (which lists them under a
+    "File /work/x.hpp:" heading). A breakpoint on that line stops at every instantiation of a template and in every
+    lambda; `rbreak file:.` cannot, as it looks each function up by a name that templates and lambdas do not resolve by."""
+    found, current = set(), None
+    for ln in cmd("info functions").splitlines():
+        if ln.startswith("File ") and ln.endswith(":"):
+            current = user_path(os.path.normpath(os.path.join(USER_DIR, ln[5:-1])))  # names are as compiled, relative to /work
+        elif ln.startswith("Non-debugging symbols"):
+            current = None
+        elif current is not None and (m := FUNCTION_LINE.match(ln)):
+            found.add((current, int(m.group(1))))
+    return sorted(found)
+
+
+def user_path(full):
+    name = full[len(USER_DIR):] if full.startswith(USER_DIR) else None
+    return name if name in USER_FILES else None
+
+
 def setup():
     for c in ("set pagination off", "set confirm off", "set width 0", "set print pretty off", "set startup-with-shell on",
               "set print object on", "set print static-members off",
               "set environment LD_PRELOAD /usr/libexec/coreutils/libstdbuf.so",  # unbuffered stdio: output appears at the line that wrote it
               "set environment _STDBUF_O 0", "set environment _STDBUF_E 0"):
         cmd(c)
+    for k, v in CFG.get("env", {}).items():
+        cmd(f"set environment {k} {v}")  # names and values come from zth-run.py, not from the job
     cmd(f"file {CFG['program']}")
-    cmd(r"skip -rfu ^(std|__gnu_cxx|__cxxabiv1|__gnu_debug|__pstl)::")
-    for name in CFG["files"]:
+    cmd(r"skip -rfu ^(std|__gnu_cxx|__cxxabiv1|__gnu_debug|__pstl|testing|Catch|doctest|zth)::")
+    for name, line in function_lines():
         try:
-            cmd(f"rbreak {name}:.")  # names are checked by zth-run.py (no spaces or quotes)
+            cmd(f"break {name}:{line}")  # names are checked by zth-run.py (no spaces or quotes)
         except gdb.error:
             pass
     try:

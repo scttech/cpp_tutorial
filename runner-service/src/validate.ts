@@ -48,6 +48,7 @@ export const runBodySchema = z.object({
     .max(4)
     .default([]),
   stdin: z.string().max(64 * 1024).optional(),
+  debugTest: z.string().min(1).max(500).optional(),
   limits: z
     .object({
       wallMs: z.number().int().positive().optional(),
@@ -55,7 +56,8 @@ export const runBodySchema = z.object({
       maxOutputBytes: z.number().int().positive().optional(),
     })
     .default({}),
-});
+})
+  .refine((b) => b.debugTest === undefined || b.mode === "debug", { message: "debugTest needs mode debug", path: ["debugTest"] });
 
 export type RunBody = z.infer<typeof runBodySchema>;
 
@@ -70,6 +72,7 @@ export function normalize(body: RunBody, cfg: Config): RunRequest & { mode: (typ
     libs: body.libs,
     analyzers: body.analyzers,
     stdin: body.stdin ?? "",
+    ...(body.debugTest !== undefined ? { debugTest: body.debugTest } : {}),
     limits: {
       wallMs: Math.min(body.limits.wallMs ?? 5000, c.wallMs),
       memoryMb: Math.min(body.limits.memoryMb ?? 256, c.memoryMb),

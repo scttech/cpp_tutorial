@@ -31,9 +31,13 @@ interface Props {
   onJump(d: CompileDiagnostic): void;
   /** Present when the AI tutor is set up: adds an "Explain this error" button to each problem. */
   onExplain?(d: CompileDiagnostic): void;
+  /** Present when the debugger can record one test: adds "Debug this test" to each test that did not pass. */
+  onDebugTest?(name: string): void;
+  /** What the spinner says (default "Running…"). */
+  busyText?: string;
 }
 
-export function ResultsPanel({ result, kind, busy, error, declaredTiers, onJump, onExplain }: Props) {
+export function ResultsPanel({ result, kind, busy, error, declaredTiers, onJump, onExplain, onDebugTest, busyText }: Props) {
   const [tab, setTab] = useState<ResultTab>("tests");
   const problems = result?.diagnostics.filter((d) => d.severity !== "note") ?? [];
   const nErr = problems.filter((d) => d.severity === "error").length;
@@ -51,14 +55,14 @@ export function ResultsPanel({ result, kind, busy, error, declaredTiers, onJump,
         value={tab}
         onChange={setTab}
       >
-        {busy && <span className="spinner" role="status">Running…</span>}
+        {busy && <span className="spinner" role="status">{busyText ?? "Running…"}</span>}
         {result && !busy && <span className="timing">compile {result.timings.compileMs} ms · run {result.timings.runMs} ms</span>}
       </Tabs>
       <div className="panel-body" {...panelProps("results", tab)} tabIndex={0}>
         {error && <p className="banner error" role="alert">{error}</p>}
         {!result && !error && <p className="muted">Press <b>Run Tests</b> (Ctrl+Shift+Enter) to check your solution, or <b>Run</b> (Ctrl+Enter) to just run it.</p>}
         {result?.report && tab !== "problems" && <RuntimeCard report={result.report} raw={result.stderr} stopped={result.tests.filter((t) => t.message?.startsWith("stopped by a sanitizer")).length} />}
-        {result && tab === "tests" && <Tests result={result} kind={kind} declared={declaredTiers} nErr={nErr} onStart={() => setTab("problems")} />}
+        {result && tab === "tests" && <Tests result={result} kind={kind} declared={declaredTiers} nErr={nErr} onStart={() => setTab("problems")} onDebug={busy ? undefined : onDebugTest} />}
         {result && tab === "console" && <Console result={result} />}
         {result && tab === "problems" && <Problems diags={result.diagnostics} onJump={onJump} onExplain={onExplain} raw={result.compileOutput} />}
       </div>
@@ -66,7 +70,16 @@ export function ResultsPanel({ result, kind, busy, error, declaredTiers, onJump,
   );
 }
 
-function Tests({ result, kind, declared, nErr, onStart }: { result: RunResult; kind: "run" | "test" | null; declared: Tier[]; nErr: number; onStart(): void }) {
+interface TestsProps {
+  result: RunResult;
+  kind: "run" | "test" | null;
+  declared: Tier[];
+  nErr: number;
+  onStart(): void;
+  onDebug?(name: string): void;
+}
+
+function Tests({ result, kind, declared, nErr, onStart, onDebug }: Readonly<TestsProps>) {
   if (!result.compiled) {
     const first = result.diagnostics.find((d) => d.severity === "error");
     return (
@@ -116,6 +129,11 @@ function Tests({ result, kind, declared, nErr, onStart }: { result: RunResult; k
                   <span className="ico" aria-hidden="true">{STATUS[t.status].icon}</span>
                   <span className="sr">{STATUS[t.status].label}: </span>
                   <span className="tname">{t.name}</span>
+                  {onDebug && t.status !== "pass" && !t.source && (
+                    <button className="link t-debug" type="button" onClick={() => onDebug(t.name)} aria-label={`Debug this test: ${t.name}`}>
+                      Debug this test
+                    </button>
+                  )}
                   {t.message && <pre className="tmsg">{t.message}</pre>}
                 </li>
               ))}

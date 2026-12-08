@@ -18,7 +18,22 @@ interface Props {
   onRun(): void;
   onRunTests(): void;
   jumpTo?: { file: string; line: number; column: number; nonce: number } | null;
+  /** Called once the editor exists (the debugger attaches here). */
+  onEditorMount?(editor: Monaco.editor.IStandaloneCodeEditor, monaco: typeof Monaco): void;
+  /** Every file read-only, with this as the reason (while a debug recording is open). */
+  locked?: string;
+  /** Show the glyph margin (breakpoints). */
+  glyphMargin?: boolean;
 }
+
+/** The model of a lesson file, as the editor names it (created when the editor has not shown the file yet). */
+export function lessonModel(monaco: typeof Monaco, name: string, text: string): Monaco.editor.ITextModel {
+  const uri = monaco.Uri.parse(name);
+  return monaco.editor.getModel(uri) ?? monaco.editor.createModel(text, "cpp", uri);
+}
+
+/** The lesson file a model holds (the reverse of lessonModel). */
+export const lessonFileOf = (model: Monaco.editor.ITextModel): string => model.uri.path.replace(/^\//, "");
 
 const SEVERITY = { error: 8, warning: 4, note: 2 } as const; // monaco MarkerSeverity values
 
@@ -39,7 +54,8 @@ export function CodeEditor(p: Props) {
   // change event, and attributing that to the previously active file would overwrite it with the
   // new file's text. Events that do not actually change the file's text are ignored.
   const handleChange = (value: string | undefined) => {
-    const name = editorRef.current?.getModel()?.uri.path.replace(/^\//, "");
+    const model = editorRef.current?.getModel();
+    const name = model ? lessonFileOf(model) : undefined;
     const cur = latest.current;
     if (!name || value === undefined || cur.files[name] === undefined) return;
     if (cur.files[name] === value) return;
@@ -53,6 +69,7 @@ export function CodeEditor(p: Props) {
     setReady(true);
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => cb.current.run());
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter, () => cb.current.tests());
+    latest.current.onEditorMount?.(editor, monaco);
   };
 
   // Compiler diagnostics -> squiggles on the matching file's model.
@@ -134,7 +151,9 @@ export function CodeEditor(p: Props) {
         onMount={onMount}
         wrapperProps={panelProps("files", p.active)}
         options={{
-          readOnly: p.readonlyFiles.includes(p.active),
+          readOnly: !!p.locked || p.readonlyFiles.includes(p.active),
+          ...(p.locked ? { readOnlyMessage: { value: p.locked } } : {}),
+          glyphMargin: !!p.glyphMargin,
           minimap: { enabled: false },
           fontSize: prefs.editorFont,
           wordWrap: prefs.wordWrap ? "on" : "off",

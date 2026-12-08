@@ -1,4 +1,4 @@
-// The Playground debugger's recording (mode "debug"): written by runner-image/zth-trace.py inside the sandbox.
+// The debugger's recording (mode "debug"): written by runner-image/zth-trace.py inside the sandbox.
 // The sandbox runs untrusted code, so the recording is checked here before it is passed on: its shape, its sizes, and that
 // every id points at something that exists. A recording that fails the check is dropped, never forwarded.
 import { z } from "zod";

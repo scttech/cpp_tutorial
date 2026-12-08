@@ -45,6 +45,7 @@ export async function buildServer(deps: { sandbox: Sandbox; config: Config; logg
           stdin: job.stdin ?? "",
           mode: job.mode,
           limits: job.limits,
+          ...(job.debugTest !== undefined ? { debugTest: job.debugTest } : {}),
         }),
       );
     } catch (e) {
@@ -59,7 +60,8 @@ export async function buildServer(deps: { sandbox: Sandbox; config: Config; logg
       compiled: raw.compiled,
       diagnostics: parseDiagnostics(raw.compileOutput),
       compileOutput: raw.compileOutput,
-      stdout,
+      // a recording's output offsets count the program's own output, so in debug mode it is passed on as written
+      stdout: job.mode === "debug" ? raw.stdout : stdout,
       stderr: raw.stderr,
       tests,
       exitCode: raw.exitCode,

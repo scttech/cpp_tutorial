@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { CodeEditor } from "../components/CodeEditor";
+import { CodeEditor, lessonFileOf, lessonModel } from "../components/CodeEditor";
+import { Breakpoints } from "../debugger/Breakpoints";
+import { DebugPanel } from "../debugger/DebugPanel";
+import { useDebugger } from "../debugger/useDebugger";
 import { CompareView } from "../components/CompareView";
 import { FlagButton } from "../components/FlagButton";
 import { CodeBlock } from "../components/CopyButton";
@@ -59,6 +62,12 @@ function orderFiles(lesson: Lesson, files: Record<string, string>): Record<strin
   return Object.fromEntries(names.map((n) => [n, files[n] as string]));
 }
 
+/** What the spinner says while the debugger records ("" is the program, a name is a test). */
+function recordingText(debugging: string | null): string | undefined {
+  if (debugging === null) return undefined;
+  return debugging === "" ? "Recording the run line by line…" : "Recording the test line by line…";
+}
+
 const clock = (ms: number): string => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
 function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean }) {
@@ -104,6 +113,21 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
   const [tutorRequest, setTutorRequest] = useState<TutorRequest | null>(null);
   const filesRef = useRef(files);
   filesRef.current = files;
+  // The debugger (Docker runner): Debug records what Run runs; "Debug this test" records one test of Run Tests. Neither is
+  // graded or counted as a run.
+  const canDebug = runner.capabilities.has("debugger");
+  const [debugging, setDebugging] = useState<string | null>(null); // what is being recorded: "" for the program, else a test's name
+  const lastDebug = useRef<string | undefined>(undefined);
+  const dbg = useDebugger({
+    enabled: canDebug,
+    fileOf: (model) => {
+      const name = lessonFileOf(model);
+      return name in filesRef.current ? name : null;
+    },
+    modelOf: (monaco, file) => (file in filesRef.current ? lessonModel(monaco, file, filesRef.current[file]!) : null),
+    shownFile: active,
+    showFile: setActive,
+  });
 
   const declared = useMemo(() => TIER_ORDER.filter((t) => meta.tiers[t]), [meta.tiers]);
 
@@ -124,6 +148,7 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
       abortRef.current = ctl;
       setBusy(true);
       setError(null);
+      dbg.stop();
       try {
         const testFiles = mode === "test" ? await lesson.loadTests() : {};
         const res = await runner.run(
@@ -153,8 +178,55 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
         setBusy(false);
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dbg.stop only clears state
     [lesson, meta, declared, stdin, resolving, activeTime],
   );
+
+  /** Record a run (test undefined: what Run runs; else that one test of the lesson's tests) and open the debugger. */
+  const debug = async (test?: string) => {
+    if (abortRef.current) return;
+    const ctl = new AbortController();
+    abortRef.current = ctl;
+    lastDebug.current = test;
+    setBusy(true);
+    setDebugging(test ?? "");
+    setError(null);
+    setComparing(false);
+    dbg.stop();
+    try {
+      const res = await runner.run(
+        {
+          mode: "debug",
+          userFiles: filesRef.current,
+          testFiles: test === undefined ? {} : await lesson.loadTests(),
+          flags: meta.flags ?? ["-std=c++20", "-Wall", "-Wextra"],
+          libs: meta.libs,
+          stdin: test === undefined ? stdin : undefined,
+          debugTest: test,
+          // the debugger (gdb) runs the program much slower, and needs memory of its own
+          limits: { ...meta.limits, wallMs: 10_000, memoryMb: Math.max(meta.limits?.memoryMb ?? 0, 512) },
+        },
+        ctl.signal,
+      );
+      if (!res.compiled) {
+        // the compiler's problems are shown where Run shows them
+        setResult({ ...res, diagnostics: withFriendly(res.diagnostics) });
+        setKind("run");
+        setError("It did not compile, so there is nothing to debug. See the Problems tab.");
+      } else if (res.trace) {
+        dbg.start({ trace: res.trace, stdout: res.stdout, stderr: res.stderr, ...(test === undefined ? {} : { test: { name: test, result: res.tests.find((t) => t.name === test) } }) });
+      } else {
+        setError("The debugger could not record this run. Press Run to see what the program does.");
+      }
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") setError("Debugging cancelled.");
+      else setError(e instanceof RunnerError ? e.message : `Unexpected error: ${String(e)}`);
+    } finally {
+      abortRef.current = null;
+      setBusy(false);
+      setDebugging(null);
+    }
+  };
 
   const onJump = (d: CompileDiagnostic) => {
     if (files[d.file] !== undefined) setActive(d.file);
@@ -236,8 +308,9 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
     { id: "tutor", label: "Tutor" },
   ];
 
+  const session = dbg.session;
   return (
-    <main className="lesson">
+    <main className={`lesson${session ? " debugging" : ""}`}>
       <aside className="left" aria-label="Lesson material">
         <Tabs<LeftTab> prefix="left" label="Lesson material" tabs={leftTabs} value={leftTab} onChange={setLeftTab} />
         <div className="left-body" {...panelProps("left", leftTab)} tabIndex={0}>
@@ -272,25 +345,49 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
           )}
         </div>
       </aside>
-      <section className="right">
+      <section className="right" onKeyDown={dbg.onKeyDown}>
         <div className="toolbar">
           <Link to="/" className="link">
             ← Course map
           </Link>
           <h1>{meta.title}</h1>
           <span className="spacer" />
-          <button className="btn" onClick={() => void execute("run")} disabled={busy} title="Ctrl+Enter">
-            ▶ Run
-          </button>
-          <button className="btn primary" onClick={() => void execute("test")} disabled={busy} title="Ctrl+Shift+Enter">
-            ✔ Run Tests
-          </button>
+          {session ? (
+            <>
+              <button className="btn" type="button" onClick={() => void debug(lastDebug.current)} disabled={busy} title="Record it again (after changing the input, say)">
+                Debug again
+              </button>
+              <button className="btn primary" type="button" onClick={dbg.stop}>
+                ■ Stop debugging
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="btn" onClick={() => void execute("run")} disabled={busy} title="Ctrl+Enter">
+                ▶ Run
+              </button>
+              <button className="btn primary" onClick={() => void execute("test")} disabled={busy} title="Ctrl+Shift+Enter">
+                ✔ Run Tests
+              </button>
+              {canDebug && (
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={() => void debug()}
+                  disabled={busy}
+                  title="Record what Run runs, line by line, and step through it. Click left of a line number (or press F9) for a breakpoint."
+                >
+                  ⏯ Debug
+                </button>
+              )}
+            </>
+          )}
           {busy && (
             <button className="btn" onClick={() => abortRef.current?.abort()}>
               Cancel
             </button>
           )}
-          <button className="btn" onClick={reset} disabled={busy}>
+          <button className="btn" onClick={reset} disabled={busy || !!session}>
             Reset
           </button>
           <FlagButton
@@ -380,16 +477,39 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
             onRun={() => void execute("run")}
             onRunTests={() => void execute("test")}
             jumpTo={jump}
+            onEditorMount={dbg.attach}
+            glyphMargin={canDebug}
+            locked={session ? "Stop debugging to edit the code." : undefined}
           />
         </div>
         <details className="stdin" hidden={comparing}>
           <summary>
             Program input (stdin) for <b>Run</b>
           </summary>
-          <textarea value={stdin} onChange={(e) => setStdin(e.target.value)} rows={3} aria-label="Standard input" />
+          <textarea value={stdin} onChange={(e) => setStdin(e.target.value)} rows={3} aria-label="Standard input" readOnly={!!session} />
         </details>
           </div>
-          <ResultsPanel result={result} kind={kind} busy={busy} error={error} declaredTiers={declared} onJump={onJump} onExplain={hasTutorKey ? explainError : undefined} />
+          {session ? (
+            <section className="results dbg-results" aria-labelledby="dbg-h">
+              <h2 className="sr" id="dbg-h">
+                Debugger
+              </h2>
+              <Breakpoints list={dbg.breakpoints} onClear={dbg.clearBreakpoints} files={Object.keys(files).length > 1} />
+              <DebugPanel session={session} index={dbg.step} frame={dbg.frame} onMove={dbg.act} onIndex={dbg.setStep} onFrame={dbg.setFrame} showFiles={Object.keys(files).length > 1} />
+            </section>
+          ) : (
+            <ResultsPanel
+              result={result}
+              kind={kind}
+              busy={busy}
+              busyText={recordingText(debugging)}
+              error={error}
+              declaredTiers={declared}
+              onJump={onJump}
+              onExplain={hasTutorKey ? explainError : undefined}
+              onDebugTest={canDebug && meta.grader !== "variants" ? (name) => void debug(name) : undefined}
+            />
+          )}
         </div>
       </section>
     </main>

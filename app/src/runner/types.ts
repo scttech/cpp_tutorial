@@ -3,7 +3,7 @@
 // Keep in sync with runner-service/src/types.ts.
 
 /** "testing-tools": the test frameworks (GoogleTest, Catch2) and analyzers (clang-tidy, cppcheck, clang-format) in the Docker image.
- *  "debugger": mode "debug", the Playground's step-through debugger (gdb in the Docker image). */
+ *  "debugger": mode "debug", the step-through debugger of the Playground and the lessons (gdb in the Docker image). */
 export type Capability = "exceptions" | "threads" | "sanitizers" | "testing-tools" | "debugger";
 export type Tier = "works" | "robust" | "fast" | "clean";
 
@@ -34,6 +34,8 @@ export interface RunRequest {
   analyzers?: AnalyzerSpec[];
   stdin?: string;
   limits: Partial<RunLimits>;
+  /** Mode "debug": record this one test of testFiles (by its name, as the results list it) instead of main(). */
+  debugTest?: string;
 }
 
 export interface CompileDiagnostic {
@@ -55,6 +57,8 @@ export interface TestResult {
   message?: string;
   durationMs?: number;
   tier?: Tier;
+  /** "runner": made by the runner (an analyzer, a grading check), not a test that the debugger can run. */
+  source?: "runner";
 }
 
 /** One line of a sanitizer stack trace (only frames in the learner's own files are kept). */

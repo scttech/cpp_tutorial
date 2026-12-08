@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DebugTrace } from "../runner/types";
-import { describeEnd, move, view } from "./trace";
+import { bpKey, describeEnd, describeTestEnd, move, view, withoutProtocol } from "./trace";
+import { lineMarks } from "./useDebugger";
 
 // A recorded run of:
 //  1 int sq(int n) {
@@ -59,19 +60,30 @@ describe("moving through a recording", () => {
     expect(move(trace, 4, "out")).toBe(5); // nothing to return to: the end
   });
   it("continues to the next breakpoint, or the end; and back to the previous one, or the start", () => {
-    expect(move(trace, 0, "continue", new Set([2]))).toBe(1);
-    expect(move(trace, 1, "continue", new Set([2]))).toBe(3);
-    expect(move(trace, 3, "continue", new Set([2]))).toBe(5);
-    expect(move(trace, 5, "backContinue", new Set([2]))).toBe(3);
-    expect(move(trace, 1, "backContinue", new Set([2]))).toBe(0);
+    expect(move(trace, 0, "continue", new Set(["main.cpp:2"]))).toBe(1);
+    expect(move(trace, 1, "continue", new Set(["main.cpp:2"]))).toBe(3);
+    expect(move(trace, 3, "continue", new Set(["main.cpp:2"]))).toBe(5);
+    expect(move(trace, 5, "backContinue", new Set(["main.cpp:2"]))).toBe(3);
+    expect(move(trace, 1, "backContinue", new Set(["main.cpp:2"]))).toBe(0);
     expect(move(trace, 2, "continue")).toBe(5);
     expect(move(trace, 4, "start")).toBe(0);
     expect(move(trace, 0, "end")).toBe(5);
   });
   it("a breakpoint on a line the program stays on stops once, when it arrives", () => {
     const loop: DebugTrace = { ...trace, frames: [F("main", 3), F("main", 4), F("main", 5)], steps: [0, 1, 1, 1, 2].map((f) => ({ s: [f], d: 1, g: -1, o: 0, e: 0 })) };
-    expect(move(loop, 0, "continue", new Set([4]))).toBe(1);
-    expect(move(loop, 1, "continue", new Set([4]))).toBe(4);
+    expect(move(loop, 0, "continue", new Set(["main.cpp:4"]))).toBe(1);
+    expect(move(loop, 1, "continue", new Set(["main.cpp:4"]))).toBe(4);
+  });
+  it("a breakpoint belongs to a file: the same line number in another file does not stop", () => {
+    // main.cpp calls into a header: frames in lib.hpp at line 2 and main.cpp at line 2
+    const two: DebugTrace = {
+      ...trace,
+      frames: [F("main", 1), { fn: "f", file: "lib.hpp", line: 2, vars: [] }, F("main", 2), F("main", 3)],
+      steps: [[0], [1, 0], [2], [3]].map((s) => ({ s, d: s.length, g: -1, o: 0, e: 0 })),
+    };
+    expect(move(two, 0, "continue", new Set([bpKey("lib.hpp", 2)]))).toBe(1);
+    expect(move(two, 0, "continue", new Set([bpKey("main.cpp", 2)]))).toBe(2);
+    expect(view(two, 1, out).file).toBe("lib.hpp");
   });
   it("copes with an empty recording", () => {
     expect(move({ ...trace, steps: [] }, 0, "over")).toBe(0);
@@ -114,5 +126,36 @@ describe("how a recording ends", () => {
     expect(describeEnd({ reason: "signal", signal: "SIGXCPU" }, 10).text).toMatch(/SIGXCPU/);
     expect(describeEnd({ reason: "time" }, 10)).toMatchObject({ problem: true });
     expect(describeEnd({ reason: "steps" }, 5000).text).toMatch(/5,000 steps/);
+  });
+});
+
+describe("debugging one test", () => {
+  const pass = { name: "t", status: "pass" as const };
+  const fail = { name: "t", status: "fail" as const, message: "expected 3, got 2" };
+  it("ends with the test's verdict", () => {
+    expect(describeTestEnd({ reason: "exited", exitCode: 0 }, 5, pass, "")).toEqual({ text: "The test passed.", problem: false });
+    expect(describeTestEnd({ reason: "exited", exitCode: 1 }, 5, fail, "")).toEqual({ text: "The test failed: expected 3, got 2", problem: true });
+  });
+  it("without a verdict: how the program ended (a crash), or that the test is not there", () => {
+    expect(describeTestEnd({ reason: "signal", signal: "SIGSEGV" }, 5, undefined, "").text).toMatch(/segmentation fault/);
+    expect(describeTestEnd({ reason: "exited", exitCode: 2 }, 0, undefined, '@@ZTH {"event":"missing"}\n').text).toMatch(/not found/);
+    expect(describeTestEnd({ reason: "exited", exitCode: 2 }, 3, undefined, "").text).toMatch(/exit code 2/);
+  });
+  it("hides the harness's protocol lines from the output", () => {
+    expect(withoutProtocol('hello\n@@ZTH {"event":"test"}\nbye')).toBe("hello\nbye");
+  });
+});
+
+describe("the editor's marks", () => {
+  const session = { trace, ...out };
+  it("mark the current line, and the selected caller's line, in their files", () => {
+    expect(lineMarks(null, 0, 0)).toEqual([]);
+    expect(lineMarks(session, 3, 0).map((m) => `${m.file}:${m.line} ${m.cls}`)).toEqual(["main.cpp:2 dbg-line"]);
+    expect(lineMarks(session, 3, 1).map((m) => `${m.file}:${m.line} ${m.cls}`)).toEqual(["main.cpp:2 dbg-line", "main.cpp:6 dbg-line caller"]);
+  });
+  it("a crash marks the last line as the crash", () => {
+    const crashed = { ...session, trace: { ...trace, end: { reason: "signal" as const, signal: "SIGSEGV" } } };
+    expect(lineMarks(crashed, 5, 0)[0]!.cls).toBe("dbg-line crash");
+    expect(lineMarks(crashed, 4, 0)[0]!.cls).toBe("dbg-line");
   });
 });

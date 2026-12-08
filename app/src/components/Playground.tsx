@@ -11,12 +11,11 @@ import { runner, RunnerError } from "../runner";
 import type { CompileDiagnostic, RunResult } from "../runner";
 import { closePlayground, getPlayground, hasMain, playgroundFlags, TEMPLATE, updatePlayground, usePlayground } from "../state/playground";
 import type { Checks, Standard } from "../state/playground";
-import { DebugPanel, DEBUG_KEYS } from "../debugger/DebugPanel";
-import type { DebugSession } from "../debugger/DebugPanel";
-import { move, view } from "../debugger/trace";
-import type { Action } from "../debugger/trace";
+import { DebugPanel } from "../debugger/DebugPanel";
+import { useDebugger } from "../debugger/useDebugger";
 import { MONACO_THEME } from "./CodeEditor";
 import { CopyButton } from "./CopyButton";
+import { Breakpoints } from "../debugger/Breakpoints";
 
 const SEVERITY = { error: 8, warning: 4, note: 2 } as const;
 const MODEL_PATH = "playground/main.cpp";
@@ -24,10 +23,6 @@ const OWNER = "playground";
 
 /** Plain text with `backticks` shown as code (friendly messages are not full markdown). */
 const Inline = ({ text }: { text: string }) => <>{text.split("`").map((p, i) => (i % 2 ? <code key={i}>{p}</code> : p))}</>;
-
-/** The keys of a keydown, as DEBUG_KEYS writes them ("F10", "Shift+F11"). */
-const keyName = (e: { key: string; shiftKey: boolean; ctrlKey: boolean; altKey: boolean; metaKey: boolean }) =>
-  e.ctrlKey || e.altKey || e.metaKey ? "" : (e.shiftKey ? "Shift+" : "") + e.key;
 
 /** The scratch program: an editor, Run, the program's input, and its output. Nothing here is graded or recorded.
  *  With the Docker runner, Debug records the run line by line and opens the debugger: step forwards and backwards, with the
@@ -45,13 +40,13 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
   const sanitizers = runner.capabilities.has("sanitizers");
   const canDebug = runner.capabilities.has("debugger");
   const [busyMode, setBusyMode] = useState<"run" | "debug">("run");
-  const [session, setSession] = useState<DebugSession | null>(null);
-  const [step, setStep] = useState(0);
-  const [frame, setFrame] = useState(0);
-  const [breakpoints, setBreakpoints] = useState<number[]>([]);
-  const bpRef = useRef<Monaco.editor.IEditorDecorationsCollection | null>(null);
-  const lineRef = useRef<Monaco.editor.IEditorDecorationsCollection | null>(null);
-  const debuggingKey = useRef<Monaco.editor.IContextKey<boolean> | null>(null);
+  const dbg = useDebugger({
+    enabled: canDebug,
+    fileOf: (model) => (model.uri.path.endsWith(MODEL_PATH) ? "main.cpp" : null),
+    modelOf: (monaco) => monaco.editor.getModel(monaco.Uri.parse(MODEL_PATH)),
+    shownFile: "main.cpp",
+  });
+  const session = dbg.session;
 
   const run = async (mode: "run" | "debug" = "run") => {
     if (abortRef.current) return;
@@ -60,7 +55,7 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
     setBusy(true);
     setBusyMode(mode);
     setError(null);
-    setSession(null);
+    dbg.stop();
     try {
       const cur = getPlayground(); // the latest code, not the one captured by this render
       const res = await runner.run(
@@ -77,7 +72,7 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
       );
       setResult({ ...res, diagnostics: withFriendly(res.diagnostics) });
       if (mode === "debug" && res.compiled) {
-        if (res.trace) startSession({ trace: res.trace, stdout: res.stdout, stderr: res.stderr });
+        if (res.trace) dbg.start({ trace: res.trace, stdout: res.stdout, stderr: res.stderr });
         else setError("The debugger could not record this run. Press Run to see what the program does.");
       }
     } catch (e) {
@@ -90,115 +85,12 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
   };
   runRef.current = () => void run();
 
-  // ---- breakpoints: decorations in the glyph margin, so they move with the lines when the code is edited
-  const readBreakpoints = () => [...new Set((bpRef.current?.getRanges() ?? []).map((r) => r.startLineNumber))].sort((a, b) => a - b);
-  const setBreakpointLines = (lines: number[]) => {
-    const monaco = monacoRef.current;
-    if (!monaco || !bpRef.current) return;
-    bpRef.current.set(
-      lines.map((line) => ({
-        range: new monaco.Range(line, 1, line, 1),
-        options: {
-          isWholeLine: true,
-          glyphMarginClassName: "dbg-bp",
-          glyphMarginHoverMessage: { value: "Breakpoint: Continue stops here. Click to remove." },
-          stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
-        },
-      })),
-    );
-    setBreakpoints(readBreakpoints());
-  };
-  const toggleBreakpoint = (line: number) => {
-    const now = readBreakpoints();
-    setBreakpointLines(now.includes(line) ? now.filter((l) => l !== line) : [...now, line]);
-  };
-  const toggleRef = useRef(toggleBreakpoint);
-  toggleRef.current = toggleBreakpoint;
-
   const onMount: OnMount = (editor, monaco) => {
     editorRef.current = editor;
     monacoRef.current = monaco;
-    bpRef.current = editor.createDecorationsCollection();
-    lineRef.current = editor.createDecorationsCollection();
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runRef.current());
-    // The debugger's keys inside the editor. Monaco has its own F8 (next problem), so these apply only while a recording is
-    // open; outside the editor, the Playground's keydown handler takes them.
-    debuggingKey.current = editor.createContextKey<boolean>("zthDebugging", false);
-    for (const [k, action] of Object.entries(DEBUG_KEYS)) {
-      const code = monaco.KeyCode[k.replace("Shift+", "") as "F8" | "F10" | "F11"];
-      editor.addCommand((k.startsWith("Shift+") ? monaco.KeyMod.Shift : 0) | code, () => actRef.current(action), "zthDebugging");
-    }
-    if (canDebug) {
-      editor.addCommand(monaco.KeyCode.F9, () => {
-        const line = editor.getPosition()?.lineNumber;
-        if (line) toggleRef.current(line);
-      });
-    }
-    editor.onMouseDown((e) => {
-      const t = e.target.type;
-      if ((t === monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN || t === monaco.editor.MouseTargetType.GUTTER_LINE_NUMBERS) && e.target.position) {
-        toggleRef.current(e.target.position.lineNumber);
-      }
-    });
-    editor.onDidChangeModelContent(() => setBreakpoints(readBreakpoints()));
+    dbg.attach(editor, monaco);
     editor.focus();
-  };
-
-  // ---- the debugger
-  const startSession = (next: DebugSession) => {
-    const bps = new Set(readBreakpoints());
-    const t = next.trace;
-    // with breakpoints, the debugger opens at the first one; without, at the first line
-    const firstLine = t.steps.length > 0 ? t.frames[t.steps[0]!.s[0]!]!.line : 0;
-    setSession(next);
-    setStep(bps.size > 0 && !bps.has(firstLine) ? move(t, 0, "continue", bps) : 0);
-    setFrame(0);
-  };
-  const act = (action: Action) => {
-    if (!session) return;
-    setStep(move(session.trace, step, action, new Set(breakpoints)));
-    setFrame(0);
-  };
-  const actRef = useRef(act);
-  actRef.current = act;
-  useEffect(() => debuggingKey.current?.set(session !== null), [session]);
-  const stopDebugging = () => {
-    setSession(null);
-    editorRef.current?.focus();
-  };
-
-  // the current line (and the selected caller's line) in the editor
-  useEffect(() => {
-    const monaco = monacoRef.current;
-    const editor = editorRef.current;
-    if (!monaco || !editor || !lineRef.current) return;
-    if (!session || session.trace.steps.length === 0) {
-      lineRef.current.clear();
-      return;
-    }
-    const v = view(session.trace, step, session);
-    const crashed = step === session.trace.steps.length - 1 && session.trace.end.reason === "signal";
-    const deco = (line: number, cls: string, glyph: string, hover: string) => ({
-      range: new monaco.Range(line, 1, line, 1),
-      options: { isWholeLine: true, className: cls, glyphMarginClassName: glyph, glyphMarginHoverMessage: { value: hover } },
-    });
-    const sel = Math.min(frame, v.stack.length - 1);
-    const decos = [crashed ? deco(v.line, "dbg-line crash", "dbg-at crash", "The program crashed here") : deco(v.line, "dbg-line", "dbg-at", "The program is here")];
-    if (sel > 0) decos.push(deco(v.stack[sel]!.line, "dbg-line caller", "dbg-at caller", `${v.stack[sel]!.fn} is here, waiting for the call to return`));
-    lineRef.current.set(decos);
-    editor.revealLineInCenterIfOutsideViewport(v.stack[sel]!.line);
-  }, [session, step, frame]);
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    const k = keyName(e);
-    if (k === "F9" && canDebug) {
-      const line = editorRef.current?.getPosition()?.lineNumber;
-      if (line) toggleBreakpoint(line);
-    } else if (session && k in DEBUG_KEYS) {
-      act(DEBUG_KEYS[k]!);
-    } else return;
-    e.preventDefault();
-    e.stopPropagation();
   };
 
   // compiler diagnostics as squiggles (under our own owner, so the lesson editor's markers never touch them)
@@ -237,7 +129,7 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
   const why = result?.report ? explainReport(result.report) : null;
 
   return (
-    <div className={`pg pg-${mode}${session ? " debugging" : ""}`} onKeyDown={onKeyDown}>
+    <div className={`pg pg-${mode}${session ? " debugging" : ""}`} onKeyDown={dbg.onKeyDown}>
       <div className="pg-bar">
         <h2 className="pg-title">Playground</h2>
         <label className="pg-opt">
@@ -267,7 +159,7 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
             <button className="btn" type="button" onClick={() => void run("debug")} title="Record the run again (after changing the input, say)">
               Debug again
             </button>
-            <button className="btn primary" type="button" onClick={stopDebugging}>
+            <button className="btn primary" type="button" onClick={dbg.stop}>
               ■ Stop debugging
             </button>
           </>
@@ -351,25 +243,8 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
         )}
         {session && !busy && (
           <>
-            {breakpoints.length > 0 && (
-              <p className="muted small dbg-bps">
-                Breakpoints: {breakpoints.map((l) => `line ${l}`).join(", ")}{" "}
-                <button className="link" type="button" onClick={() => setBreakpointLines([])}>
-                  Clear all
-                </button>
-              </p>
-            )}
-            <DebugPanel
-              session={session}
-              index={step}
-              frame={frame}
-              onMove={act}
-              onIndex={(i) => {
-                setStep(i);
-                setFrame(0);
-              }}
-              onFrame={setFrame}
-            />
+            <Breakpoints list={dbg.breakpoints} onClear={dbg.clearBreakpoints} />
+            <DebugPanel session={session} index={dbg.step} frame={dbg.frame} onMove={dbg.act} onIndex={dbg.setStep} onFrame={dbg.setFrame} />
           </>
         )}
         {result && !busy && !session && (

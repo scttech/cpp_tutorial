@@ -167,7 +167,7 @@ describe("sanitizers", () => {
   });
 });
 
-describe("debug mode (the Playground debugger)", () => {
+describe("debug mode (the debugger)", () => {
   type Trace = {
     steps: { s: number[]; d: number; g: number; o: number; e: number }[];
     frames: { fn: string; line: number; vars: [string, string, number][] | null }[];
@@ -275,4 +275,119 @@ describe("debug mode (the Playground debugger)", () => {
     const res = await app.inject({ method: "POST", url: "/run", payload: { mode: "debug", userFiles: { "main.cpp": "int main(){}" }, flags: ["-fplugin=x.so"] } });
     expect(res.statusCode).toBe(400);
   });
+});
+
+describe("debug mode in lessons (several files, one test)", () => {
+  type Trace = {
+    steps: { s: number[]; d: number }[];
+    frames: { fn: string; file: string; line: number; vars: [string, string, number][] | null }[];
+    values: { v: string }[];
+    end: { reason: string; exitCode?: number; signal?: string };
+  };
+  const lessonDebug = async (userFiles: Record<string, string>, opts: { testFiles?: Record<string, string>; debugTest?: string; libs?: string[] } = {}) => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/run",
+      payload: {
+        mode: "debug",
+        userFiles,
+        testFiles: opts.testFiles ?? {},
+        debugTest: opts.debugTest,
+        libs: opts.libs ?? [],
+        flags: ["-std=c++20", "-Wall", "-Wextra"],
+        limits: { wallMs: 10_000, memoryMb: 512 },
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    return res.json();
+  };
+  /** "file:line fn" of the newest frame of each step. */
+  const places = (t: Trace) => t.steps.map((s) => t.frames[s.s[0]!]!).map((f) => `${f.file}:${f.line} ${f.fn}`);
+
+  const header = [
+    "#pragma once", //                                               1
+    "#include <vector>", //                                          2
+    "template <class T>", //                                         3
+    "T biggest(const std::vector<T>& v) {", //                       4
+    "    T best = v[0];", //                                         5
+    "    for (const T& x : v)", //                                   6
+    "        if (best < x) best = x;", //                            7
+    "    return best;", //                                           8
+    "}", //                                                          9
+    "inline int first(const int* p) {", //                          10
+    "    return *p;", //                                            11
+    "}", //                                                         12
+  ].join("\n");
+  const tests = [
+    '#include "big.hpp"',
+    '#include "zth_test.hpp"',
+    "static int helper() { return 41; }",
+    'ZTH_TEST("works", "biggest of three") {',
+    "    int h = helper();",
+    "    ZTH_EXPECT_EQ(biggest(std::vector<int>{3, h, 7}), 99);",
+    "}",
+    'ZTH_TEST("works", "a \\"quoted\\" name; with $(stuff)") {',
+    "    ZTH_EXPECT_EQ(biggest(std::vector<int>{1}), 1);",
+    "}",
+    'ZTH_TEST("robust", "a null pointer") {',
+    "    ZTH_EXPECT_EQ(first(nullptr), 0);",
+    "}",
+  ].join("\n");
+
+  it("records a read-only main.cpp and the learner's header, template instantiations included", async () => {
+    const main = '#include <iostream>\n#include "big.hpp"\nint main() {\n    std::cout << biggest(std::vector<int>{4, 9, 2});\n}\n';
+    const r = await lessonDebug({ "big.hpp": header, "main.cpp": main });
+    expect(r.stdout).toBe("9");
+    const t = r.trace as Trace;
+    expect(t.end).toEqual({ reason: "exited", exitCode: 0 });
+    const p = places(t);
+    expect(p[0]).toBe("main.cpp:4 main");
+    expect(p).toContain("big.hpp:5 biggest<int>");
+    expect(new Set(t.frames.map((f) => f.file))).toEqual(new Set(["main.cpp", "big.hpp"]));
+  }, 60_000);
+
+  it("debugs one test: only the learner's files are recorded, and the result is that test's", async () => {
+    const r = await lessonDebug({ "big.hpp": header }, { testFiles: { "test.cpp": tests }, debugTest: "biggest of three" });
+    expect(r.compiled).toBe(true);
+    const t = r.trace as Trace;
+    expect(t.frames.every((f) => f.file === "big.hpp")).toBe(true); // never the hidden test.cpp (helper, the test body)
+    expect(places(t)[0]).toBe("big.hpp:5 biggest<int>");
+    expect(r.tests).toEqual([expect.objectContaining({ name: "biggest of three", status: "fail", message: "expected 99, got 41" })]);
+    expect(r.stdout).toContain('@@ZTH {"event":"test","name":"biggest of three"'); // as written: the steps' offsets count it
+    expect(t.end).toEqual({ reason: "exited", exitCode: 1 });
+  }, 60_000);
+
+  it("finds a test by any name (quotes, shell characters), and a crash in a test ends at the learner's line", async () => {
+    const quoted = await lessonDebug({ "big.hpp": header }, { testFiles: { "test.cpp": tests }, debugTest: 'a "quoted" name; with $(stuff)' });
+    expect(quoted.tests).toEqual([expect.objectContaining({ status: "pass" })]);
+    const crash = await lessonDebug({ "big.hpp": header }, { testFiles: { "test.cpp": tests }, debugTest: "a null pointer" });
+    const t = crash.trace as Trace;
+    expect(t.end).toEqual({ reason: "signal", signal: "SIGSEGV" });
+    expect(places(t).at(-1)).toBe("big.hpp:11 first");
+  }, 90_000);
+
+  it("a test that is not there: nothing recorded, and the harness says so", async () => {
+    const r = await lessonDebug({ "big.hpp": header }, { testFiles: { "test.cpp": tests }, debugTest: "no such test" });
+    expect(r.trace.steps).toEqual([]);
+    expect(r.stdout).toContain('@@ZTH {"event":"missing"}');
+    expect(r.tests).toEqual([]);
+  }, 60_000);
+
+  it("a test that runs the learner's main(): main.cpp is recorded under its own name", async () => {
+    const main = "#include <iostream>\nint main() {\n    int n;\n    std::cin >> n;\n    std::cout << n * 2;\n}\n";
+    const t1 = '#include "zth_test.hpp"\nZTH_TEST("works", "doubles") {\n    ZTH_EXPECT_EQ(ZTH_RUN_USER_MAIN("21").out, std::string("42"));\n}\n';
+    const r = await lessonDebug({ "main.cpp": main }, { testFiles: { "test.cpp": t1 }, debugTest: "doubles" });
+    expect(places(r.trace as Trace)).toEqual(["main.cpp:4 main", "main.cpp:5 main", "main.cpp:6 main"]); // line 3 (int n;) has no code
+    expect(r.tests).toEqual([expect.objectContaining({ status: "pass" })]);
+  }, 60_000);
+
+  it("a GoogleTest program starts in the first test, not in the framework's registration code", async () => {
+    const t1 = '#include <gtest/gtest.h>\n#include "big.hpp"\nTEST(Big, OfThree) {\n    EXPECT_EQ(biggest(std::vector<int>{3, 8, 7}), 8);\n}\n';
+    const r = await lessonDebug({ "big.hpp": header, "big_test.cpp": t1 }, { libs: ["gtest"] });
+    const p = places(r.trace as Trace);
+    expect(p[0]).toMatch(/^big_test\.cpp:4 /);
+    expect(p).toContain("big.hpp:5 biggest<int>");
+    expect(p.some((x) => /__cxx_global_var_init|AddToRegistry/.test(x))).toBe(false);
+    expect(r.stdout).toContain("[  PASSED  ] 1 test");
+  }, 60_000);
 });

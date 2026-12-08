@@ -68,6 +68,11 @@ describe("extractTestResults", () => {
       { name: "b", status: "fail", tier: "robust", message: "expected 1, got 2" },
     ]);
   });
+  it("marks results the runner made (analyzers, grading checks), which are not tests the debugger can run", () => {
+    const r = extractTestResults('@@ZTH {"event":"test","name":"clang-tidy: no findings","tier":"clean","status":"fail","source":"runner"}');
+    expect(r.tests).toEqual([{ name: "clang-tidy: no findings", tier: "clean", status: "fail", source: "runner" }]);
+    expect(extractTestResults('@@ZTH {"event":"test","name":"x","status":"pass","source":"evil"}').tests).toEqual([{ name: "x", status: "pass" }]);
+  });
 });
 
 describe("validation", () => {
@@ -111,6 +116,13 @@ describe("validation", () => {
     [{ mode: "compile" }],
   ])("rejects %j", (extra) => {
     expect(runBodySchema.safeParse({ ...ok, ...extra }).success).toBe(false);
+  });
+  it("passes on the test to debug, only in debug mode", () => {
+    expect(normalize(runBodySchema.parse({ ...ok, mode: "debug", debugTest: 'a "quoted" name; with $(stuff)' }), config).debugTest).toBe('a "quoted" name; with $(stuff)');
+    expect(normalize(runBodySchema.parse({ ...ok, mode: "debug" }), config).debugTest).toBeUndefined();
+    expect(runBodySchema.safeParse({ ...ok, mode: "test", debugTest: "t" }).success).toBe(false);
+    expect(runBodySchema.safeParse({ ...ok, mode: "debug", debugTest: "" }).success).toBe(false);
+    expect(runBodySchema.safeParse({ ...ok, mode: "debug", debugTest: "x".repeat(501) }).success).toBe(false);
   });
   it.each([["../evil.cpp"], ["/abs.cpp"], ["a b.cpp"], [""]])("rejects file name %j", (name) => {
     expect(runBodySchema.safeParse({ userFiles: { [name]: "x" } }).success).toBe(false);
@@ -224,6 +236,22 @@ describe("debug recordings", () => {
     const res = await debugRun(sandboxWith(good()));
     expect(res.statusCode).toBe(200);
     expect(res.json().trace).toEqual(good());
+  });
+  it("keep the program's output as written (the steps count into it), and give the debugged test's result", async () => {
+    const line = '@@ZTH {"event":"test","name":"t","tier":"works","status":"fail","msg":"m"}';
+    let seen: string | undefined;
+    const sandbox: Sandbox = {
+      async execute(job) {
+        seen = job.debugTest;
+        return { compiled: true, compileOutput: "", stdout: `${line}\n`, stderr: "", exitCode: 1, signal: null, timedOut: false, compileMs: 1, runMs: 1, trace: good() };
+      },
+    };
+    const app = await buildServer({ sandbox, config, logger: false });
+    const res = await app.inject({ method: "POST", url: "/run", payload: { mode: "debug", debugTest: "t", userFiles: { "a.hpp": "" }, testFiles: { "test.cpp": "" } } });
+    await app.close();
+    expect(seen).toBe("t");
+    expect(res.json().stdout).toBe(`${line}\n`);
+    expect(res.json().tests).toEqual([{ name: "t", tier: "works", status: "fail", message: "m" }]);
   });
   it("are dropped, not passed on, when they fail the check", async () => {
     const res = await debugRun(sandboxWith({ ...good(), steps: "lots" }));

@@ -1,13 +1,8 @@
 import { useState } from "react";
-import type { DebugTrace, DebugValue } from "../runner/types";
-import { describeEnd, view } from "./trace";
+import type { DebugValue } from "../runner/types";
+import { describeEnd, describeTestEnd, view, withoutProtocol } from "./trace";
 import type { Action, StepView, VarView } from "./trace";
-
-export interface DebugSession {
-  trace: DebugTrace;
-  stdout: string;
-  stderr: string;
-}
+import type { DebugSession } from "./useDebugger";
 
 interface Props {
   session: DebugSession;
@@ -17,6 +12,8 @@ interface Props {
   onMove: (action: Action) => void;
   onIndex: (index: number) => void;
   onFrame: (frame: number) => void;
+  /** Name the file with each line (a lesson with several files). */
+  showFiles?: boolean;
 }
 
 interface Control {
@@ -43,12 +40,10 @@ const CONTROLS: Control[] = [
   { action: "end", label: "To the end", icon: "⏭" + TEXT_FORM, forward: true },
 ];
 
-/** The keys the debugger answers to while a recording is open (handled by the Playground). */
-export const DEBUG_KEYS: Record<string, Action> = { F8: "continue", "Shift+F8": "backContinue", F10: "over", F11: "into", "Shift+F11": "out" };
-
-export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame }: Readonly<Props>) {
-  const { trace } = session;
+export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame, showFiles = false }: Readonly<Props>) {
+  const { trace, test } = session;
   const last = trace.steps.length - 1;
+  const ending = (steps: number) => (test ? describeTestEnd(trace.end, steps, test.result, session.stdout) : describeEnd(trace.end, steps));
   // what is expanded stays expanded from step to step: keyed by frame (function and depth) and the path of names
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const toggle = (key: string) =>
@@ -60,10 +55,14 @@ export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame }: 
     });
 
   if (last < 0) {
+    const e = ending(0);
     return (
-      <p className="banner error" role="alert">
-        Nothing was recorded: the program ended before its first line of code ran. {describeEnd(trace.end, 0).text}
-      </p>
+      <>
+        {test && <TestTitle name={test.name} />}
+        <p className={`banner ${e.problem ? "error" : ""}`} role="alert">
+          Nothing was recorded: {test ? "the test never ran any of your code (it may only check your files' text)." : "the program ended before its first line of code ran."} {e.text}
+        </p>
+      </>
     );
   }
 
@@ -71,11 +70,12 @@ export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame }: 
   const sel = Math.min(frame, v.stack.length - 1);
   const selected = v.stack[sel]!;
   const depth = trace.steps[index]!.d - sel;
-  const end = describeEnd(trace.end, trace.steps.length);
+  const end = ending(trace.steps.length);
   const limited = trace.end.reason === "steps" || trace.end.reason === "size" || trace.end.reason === "time";
 
   return (
     <div className="dbg">
+      {test && <TestTitle name={test.name} />}
       <div className="dbg-bar" role="toolbar" aria-label="Debugger">
         {CONTROLS.map((c) => {
           const disabled = c.forward ? index >= last : index <= 0;
@@ -103,7 +103,7 @@ export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame }: 
         </span>
       </div>
       <p className="sr" role="status">
-        Step {index + 1} of {last + 1}: line {v.line} in {v.stack[0]!.fn}.
+        Step {index + 1} of {last + 1}: {showFiles ? `${v.file} ` : ""}line {v.line} in {v.stack[0]!.fn}.
       </p>
       {index === last && (
         <p className={`banner ${end.problem ? "error" : ""} dbg-end`} data-end={trace.end.reason}>
@@ -122,11 +122,12 @@ export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame }: 
             {v.stack.map((f, k) => (
               <li key={`${v.stack.length - k}:${f.fn}`}>
                 <button className={`dbg-frame${k === sel ? " on" : ""}`} type="button" onClick={() => onFrame(k)} aria-current={k === sel ? "true" : undefined}>
-                  <span className="fn">{f.fn}</span> <span className="muted">line {f.line}</span>
+                  <span className="fn">{f.fn}</span> <span className="muted">{showFiles ? `${f.file}:${f.line}` : `line ${f.line}`}</span>
                 </button>
               </li>
             ))}
             {v.hiddenFrames > 0 && <li className="muted small">… and {v.hiddenFrames} older calls (not recorded)</li>}
+            {test && <li className="muted small">called from the test (its code is hidden)</li>}
           </ol>
         </section>
         <section className="dbg-pane dbg-vars" aria-labelledby="dbg-vars-h">
@@ -141,20 +142,29 @@ export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame }: 
             </>
           )}
         </section>
-        <Output view={v} />
+        <Output view={v} test={!!test} />
       </div>
     </div>
   );
 }
 
-function Output({ view: v }: Readonly<{ view: StepView }>) {
+function TestTitle({ name }: Readonly<{ name: string }>) {
+  return (
+    <p className="dbg-test">
+      Debugging the test <q>{name}</q>
+    </p>
+  );
+}
+
+function Output({ view: v, test }: Readonly<{ view: StepView; test: boolean }>) {
+  const stdout = test ? withoutProtocol(v.stdout) : v.stdout;
   return (
     <section className="dbg-pane" aria-labelledby="dbg-out-h">
       <h3 className="pg-h" id="dbg-out-h">
         Output so far
       </h3>
       <pre className="console dbg-console" data-stream="stdout">
-        {v.stdout || <span className="muted">(nothing yet)</span>}
+        {stdout || <span className="muted">(nothing yet{test ? "; when a test runs your main(), the test catches what it prints" : ""})</span>}
       </pre>
       {v.stderr !== "" && (
         <>
