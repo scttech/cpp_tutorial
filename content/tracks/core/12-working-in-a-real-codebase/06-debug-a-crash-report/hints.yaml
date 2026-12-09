@@ -1,0 +1,28 @@
+ladder:
+  - level: 1
+    text: "Read CRASH.md: heap-buffer-overflow, a WRITE of size 1, 'located 0 bytes after 78-byte region', allocated in encode_packet. The buffer is 78 bytes and one write goes past it. Add a test in tests/packet_test.cpp that encodes the name from repro.cfg (32 characters) and run it on the unchanged code: it must crash."
+  - level: 2
+    text: "In beacon/packet.cpp two functions describe the same packet: packet_size (how big the buffer is) and put_name (what is written into it). For a 32-character name the first counts fewer name bytes than the second writes. Find the number that makes them disagree."
+  - level: 3
+    text: "Delete the cap (kMaxNameField and name_bytes) and size the buffer with device.size(), so the buffer and the writes use the same value. Do not truncate the name and do not change the layout in packet.hpp. Then test the boundaries: names of 31, 32, 33, 64 and 255 characters, decoded back with decode_packet. For BISECT.md: the last 'bad' with a 'good' commit just before it."
+  - level: 4
+    text: |
+      // beacon/packet.cpp
+      // (removed: kMaxNameField and name_bytes)
+      std::size_t packet_size(const std::string& device, std::size_t reading_count) {
+          return kHeaderBytes + device.size() + 2 + reading_count * kReadingBytes + 1;
+      }
+
+      // tests/packet_test.cpp
+      // INC-731: device 7 is called "furnace-room-07-east-wing-boiler" (32 characters).
+      TEST(Packet, ANameOfThirtyTwoCharactersIsEncodedInFull_Inc731) {
+          const std::string name = "furnace-room-07-east-wing-boiler";
+          const DecodedPacket d = decode_packet(encode_packet(name, readings(4)));
+          ASSERT_TRUE(d.ok);
+          EXPECT_EQ(d.device, name);
+      }
+
+      // answers.txt
+      first-bad-commit: a52f81e
+      bisect-builds-for-1000-commits: 10
+      culprit-file: beacon/config.cpp

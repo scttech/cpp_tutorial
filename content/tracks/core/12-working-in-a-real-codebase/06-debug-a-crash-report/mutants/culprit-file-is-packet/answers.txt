@@ -1,0 +1,5 @@
+// MUTANT: answers.txt names the file where it crashes, not the one the commit changed
+# Your answers for BISECT.md, one per line, after the colon. Lines that start with # are ignored.
+first-bad-commit: a52f81e
+bisect-builds-for-1000-commits: 10
+culprit-file: beacon/packet.cpp

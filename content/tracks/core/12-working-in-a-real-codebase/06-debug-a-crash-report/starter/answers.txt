@@ -1,0 +1,4 @@
+# Your answers for BISECT.md, one per line, after the colon. Lines that start with # are ignored.
+first-bad-commit:
+bisect-builds-for-1000-commits:
+culprit-file:

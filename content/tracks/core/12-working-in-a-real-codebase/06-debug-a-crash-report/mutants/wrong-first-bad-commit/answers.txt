@@ -1,0 +1,5 @@
+// MUTANT: answers.txt names the commit that bisect tested last, not the first bad one
+# Your answers for BISECT.md, one per line, after the colon. Lines that start with # are ignored.
+first-bad-commit: 4c9d7a1
+bisect-builds-for-1000-commits: 10
+culprit-file: beacon/config.cpp

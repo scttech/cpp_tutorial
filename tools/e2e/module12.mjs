@@ -139,6 +139,7 @@ try {
   await solve(fresh, "core.codebase.add-a-feature", "03-add-a-feature-without-breaking-the-api", "Add a feature without breaking the API");
   await solve(fresh, "core.codebase.characterization-tests", "04-characterization-tests", "Characterization tests");
   await solve(fresh, "core.codebase.modernize-legacy", "05-modernize-the-legacy-code", "Modernize the legacy code");
+  await solve(fresh, "core.codebase.crash-report", "06-debug-a-crash-report", "Debug a crash report");
 } catch (e) {
   t.crashed(e);
 }

@@ -1,0 +1,101 @@
+[
+ {
+  "name": "cap-comes-back",
+  "why": "the 31-character cap is back in the size calculation (the original bug)",
+  "edits": [
+   {
+    "file": "beacon/packet.cpp",
+    "old": "kHeaderBytes + device.size() + 2",
+    "new": "kHeaderBytes + (device.size() < 31 ? device.size() : 31) + 2"
+   }
+  ]
+ },
+ {
+  "name": "cap-moved-to-32",
+  "why": "the cap is 32 instead of 31: device 7 works, a 33-character name still overflows",
+  "edits": [
+   {
+    "file": "beacon/packet.cpp",
+    "old": "kHeaderBytes + device.size() + 2",
+    "new": "kHeaderBytes + (device.size() < 32 ? device.size() : 32) + 2"
+   }
+  ]
+ },
+ {
+  "name": "buffer-padded-by-64",
+  "why": "the buffer is padded with 64 spare bytes instead of being sized from what is written",
+  "edits": [
+   {
+    "file": "beacon/packet.cpp",
+    "old": "kHeaderBytes + device.size() + 2",
+    "new": "kHeaderBytes + device.size() + 2 + 64"
+   }
+  ]
+ },
+ {
+  "name": "name-cut-at-thirty-one",
+  "why": "the name is cut at 31 characters while the length byte still says it is longer",
+  "edits": [
+   {
+    "file": "beacon/packet.cpp",
+    "old": "    for (char c : name) *p++ = static_cast<std::uint8_t>(c);",
+    "new": "    for (std::size_t i = 0; i < name.size() && i < 31; ++i) *p++ = static_cast<std::uint8_t>(name[i]);"
+   }
+  ]
+ },
+ {
+  "name": "no-regression-test",
+  "why": "the code is fixed but no test of the long name was added",
+  "edits": [
+   {
+    "file": "tests/packet_test.cpp",
+    "old": "// INC-731: device 7 is called \"furnace-room-07-east-wing-boiler\" (32 characters). The size of the buffer was worked out for\n// at most 31, so the 32nd character was written past its end.\nTEST(Packet, ANameOfThirtyTwoCharactersIsEncodedInFull_Inc731) {\n    const std::string name = \"furnace-room-07-east-wing-boiler\";\n    ASSERT_EQ(name.size(), 32u);\n    const std::vector<std::uint8_t> bytes = encode_packet(name, readings(4));\n    EXPECT_EQ(bytes.size(), 4 + 32 + 2 + 4 * 10 + 1u);\n    const DecodedPacket d = decode_packet(bytes);\n    ASSERT_TRUE(d.ok);\n    EXPECT_EQ(d.device, name);\n    EXPECT_EQ(d.readings.size(), 4u);\n}\n\n// The boundaries around the old limit of 31, and the longest name the config allows (64) and the longest the format holds (255).\nTEST(Packet, NamesAroundTheOldLimitAreEncodedInFull) {\n    for (std::size_t length : {0u, 1u, 30u, 31u, 32u, 33u, 64u, 255u}) {\n        const std::string name(length, 'n');\n        const DecodedPacket d = decode_packet(encode_packet(name, readings(3)));\n        ASSERT_TRUE(d.ok) << \"name of \" << length << \" characters\";\n        EXPECT_EQ(d.device, name) << \"name of \" << length << \" characters\";\n        EXPECT_EQ(d.readings.size(), 3u);\n    }\n}\n\nTEST(Packet, NegativeValuesSurviveTheRoundTrip) {\n    const DecodedPacket d = decode_packet(encode_packet(\"cold-room\", {Reading{9, -215, 120}}));\n    ASSERT_TRUE(d.ok);\n    ASSERT_EQ(d.readings.size(), 1u);\n    EXPECT_EQ(d.readings[0].tenths, -215);\n    EXPECT_EQ(d.readings[0].sensor, 9);\n    EXPECT_EQ(d.readings[0].t, 120u);\n}\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "test-only-checks-it-does-not-crash",
+  "why": "the new test encodes the long name but never checks the packet",
+  "edits": [
+   {
+    "file": "tests/packet_test.cpp",
+    "old": "// INC-731: device 7 is called \"furnace-room-07-east-wing-boiler\" (32 characters). The size of the buffer was worked out for\n// at most 31, so the 32nd character was written past its end.\nTEST(Packet, ANameOfThirtyTwoCharactersIsEncodedInFull_Inc731) {\n    const std::string name = \"furnace-room-07-east-wing-boiler\";\n    ASSERT_EQ(name.size(), 32u);\n    const std::vector<std::uint8_t> bytes = encode_packet(name, readings(4));\n    EXPECT_EQ(bytes.size(), 4 + 32 + 2 + 4 * 10 + 1u);\n    const DecodedPacket d = decode_packet(bytes);\n    ASSERT_TRUE(d.ok);\n    EXPECT_EQ(d.device, name);\n    EXPECT_EQ(d.readings.size(), 4u);\n}\n\n// The boundaries around the old limit of 31, and the longest name the config allows (64) and the longest the format holds (255).\nTEST(Packet, NamesAroundTheOldLimitAreEncodedInFull) {\n    for (std::size_t length : {0u, 1u, 30u, 31u, 32u, 33u, 64u, 255u}) {\n        const std::string name(length, 'n');\n        const DecodedPacket d = decode_packet(encode_packet(name, readings(3)));\n        ASSERT_TRUE(d.ok) << \"name of \" << length << \" characters\";\n        EXPECT_EQ(d.device, name) << \"name of \" << length << \" characters\";\n        EXPECT_EQ(d.readings.size(), 3u);\n    }\n}\n\nTEST(Packet, NegativeValuesSurviveTheRoundTrip) {\n    const DecodedPacket d = decode_packet(encode_packet(\"cold-room\", {Reading{9, -215, 120}}));\n    ASSERT_TRUE(d.ok);\n    ASSERT_EQ(d.readings.size(), 1u);\n    EXPECT_EQ(d.readings[0].tenths, -215);\n    EXPECT_EQ(d.readings[0].sensor, 9);\n    EXPECT_EQ(d.readings[0].t, 120u);\n}\n",
+    "new": "// INC-731\nTEST(Packet, ALongNameDoesNotCrash_Inc731) { encode_packet(\"furnace-room-07-east-wing-boiler\", readings(4)); }\n"
+   }
+  ]
+ },
+ {
+  "name": "wrong-first-bad-commit",
+  "why": "answers.txt names the commit that bisect tested last, not the first bad one",
+  "edits": [
+   {
+    "file": "answers.txt",
+    "old": "first-bad-commit: a52f81e",
+    "new": "first-bad-commit: 4c9d7a1"
+   }
+  ]
+ },
+ {
+  "name": "builds-for-1000-is-500",
+  "why": "answers.txt thinks bisect is a linear search",
+  "edits": [
+   {
+    "file": "answers.txt",
+    "old": "bisect-builds-for-1000-commits: 10",
+    "new": "bisect-builds-for-1000-commits: 500"
+   }
+  ]
+ },
+ {
+  "name": "culprit-file-is-packet",
+  "why": "answers.txt names the file where it crashes, not the one the commit changed",
+  "edits": [
+   {
+    "file": "answers.txt",
+    "old": "culprit-file: beacon/config.cpp",
+    "new": "culprit-file: beacon/packet.cpp"
+   }
+  ]
+ }
+]

@@ -1,0 +1,17 @@
+id: core.codebase.crash-report
+title: "Debug a crash report"
+module: core.codebase
+type: lesson
+estimatedMinutes: 55
+concepts: [crash-report, addresssanitizer, heap-buffer-overflow, stack-trace, reproduce-first, root-cause, git-bisect, wire-format, regression-test]
+prerequisites: [core.codebase.modernize-legacy]
+files:
+  editable: [beacon/packet.cpp, tests/packet_test.cpp, answers.txt]
+  readonly: [CRASH.md, BISECT.md, README.md, repro.cfg, beacon/types.hpp, beacon/config.hpp, beacon/config.cpp, beacon/ring.hpp, beacon/sensor.hpp, beacon/packet.hpp, beacon/transport.hpp, beacon/agent.hpp, beacon/agent.cpp]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-g", "-fsanitize=address,undefined"]
+libs: [gtest]
+grader: variants
+limits: { wallMs: 10000, memoryMb: 512 }
+requires: [testing-tools, sanitizers]
+tiers: { works: true, robust: true, fast: false, clean: true }
+gotchas: [blaming-the-line-the-report-points-at, fixing-the-symptom-with-a-cap, a-test-that-does-not-crash-the-old-code, trusting-bisect-with-a-flaky-test, the-fix-changes-the-wire-format]

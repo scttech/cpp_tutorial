@@ -1,0 +1,29 @@
+{
+  "baseline": "Your tests pass on your beacon/packet.cpp",
+  "baselineFail": "A test fails on your beacon/packet.cpp. If it is your new test for INC-731 and you have not fixed the code yet, good: you have reproduced the crash. Now fix beacon/packet.cpp until every test passes. If the failing test was already there, your change broke something (see the output).",
+  "clean": true,
+  "check": "check.cpp",
+  "testSources": [
+    "tests/packet_test.cpp"
+  ],
+  "variants": [
+    {
+      "name": "the-reported-bug",
+      "label": "the packet buffer is one byte too small for a 32-character name (the bug from INC-731)",
+      "tier": "works",
+      "hint": "Test a device name of 32 characters. This is the report itself: the test must fail (crash) on the code you started with."
+    },
+    {
+      "name": "fix-covers-one-extra-byte",
+      "label": "the buffer is sized for names up to 32 characters, so a name of 33 or more still overflows",
+      "tier": "robust",
+      "hint": "A fix for the one name in the report is not a fix. Test names of 33, 64 and 255 characters too."
+    },
+    {
+      "name": "name-is-cut-at-31",
+      "label": "the name is cut to 31 characters so that nothing overflows (the server then sees a different name)",
+      "tier": "robust",
+      "hint": "No crash does not mean correct. Decode the packet and compare the device name with the one you encoded."
+    }
+  ]
+}

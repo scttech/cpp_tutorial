@@ -1,0 +1,15 @@
+blaming-the-line-the-report-points-at:
+  title: "Fixing the line the report points at"
+  text: "The sanitizer stops at the first write that is out of bounds, which is often not the line that is wrong. An earlier mistake can shift every later write. Look at who sized the buffer, not only at who overran it."
+fixing-the-symptom-with-a-cap:
+  title: "Making the buffer bigger, or cutting the input"
+  text: "Adding 64 bytes to the buffer or cutting the name at 31 characters stops this crash and leaves the cause. The next input is longer, or the data is silently wrong. Size the buffer from what you write, once."
+a-test-that-does-not-crash-the-old-code:
+  title: "A test that the old code passes"
+  text: "A regression test must fail, or crash, on the code with the bug. Test the input from the report, a name of 32 characters, not a short one. Run it before the fix. If it passes, it proves nothing about this bug."
+trusting-bisect-with-a-flaky-test:
+  title: "Bisecting with a repro that sometimes passes"
+  text: "git bisect halves the history on every answer. One wrong good or bad, from a flaky test or a commit that does not build, sends it to the wrong place with full confidence. Make the repro deterministic first."
+the-fix-changes-the-wire-format:
+  title: "A fix that changes what the server receives"
+  text: "Cutting a long name keeps the program from crashing, but the server now shows a different name or parses the packet wrongly. If other systems read your output, its layout is a contract. Test the bytes, not just that it ran."
