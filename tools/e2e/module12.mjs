@@ -140,6 +140,7 @@ try {
   await solve(fresh, "core.codebase.characterization-tests", "04-characterization-tests", "Characterization tests");
   await solve(fresh, "core.codebase.modernize-legacy", "05-modernize-the-legacy-code", "Modernize the legacy code");
   await solve(fresh, "core.codebase.crash-report", "06-debug-a-crash-report", "Debug a crash report");
+  await solve(fresh, "core.codebase.review-a-pr", "07-review-a-pull-request", "Review a pull request");
 } catch (e) {
   t.crashed(e);
 }

@@ -1,0 +1,16 @@
+ladder:
+  - level: 1
+    text: "Start with PR.md and write down its promises (for example: 'Readings are never dropped'). Then read the new code in PR.diff and, for each promise, look for the path where it is broken. Number your comment lines from the + side of each @@ header."
+  - level: 2
+    text: "Four of the problems are bugs in the new retry code and settings: look at the unit of the number passed to wait_ms (compare with the comment in transport.hpp), at what happens to the delay after many doublings, at the smallest value the config accepts, and at what becomes of the batch when every try fails. One more is a risk to code you cannot see (README.md names who implements Transport), and one is about what the tests leave out."
+  - level: 3
+    text: "Write them as: beacon/agent.cpp: the line with wait_ms(delay_ms * 1000), the line with delay_ms *= 2, and the return false after the loop; beacon/config.cpp: the check for retry_ms; beacon/transport.hpp: the new wait_ms; tests/agent_test.cpp: the one test (it only covers a send that works). The rename of a local variable in config.cpp is not a bug: leave it out."
+  - level: 4
+    text: |
+      beacon/agent.cpp:19: bug: wait_ms takes milliseconds, delay_ms * 1000 makes it seconds; pass delay_ms.
+      beacon/agent.cpp:20: bug: the delay doubles without a limit and overflows after many retries (max_retries goes up to 100); cap it.
+      beacon/agent.cpp:22: bug: after the last try the batch is dropped, which breaks the promise in PR.md; keep it or report the loss.
+      beacon/config.cpp:63: bug: retry_ms may be 0, so the delay stays 0 for ever; the minimum should be 1.
+      beacon/transport.hpp:15: risk: a new pure virtual function breaks every other Transport implementation; give it a default body.
+      tests/agent_test.cpp:12: test: only a send that works is tested; nothing covers failing sends.
+      verdict: request-changes

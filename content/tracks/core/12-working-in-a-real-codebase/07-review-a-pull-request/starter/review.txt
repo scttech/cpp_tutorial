@@ -1,0 +1,10 @@
+# Review of PR #214: "Retry failed sends with backoff"
+#
+# One comment per line:      file:line: kind: what is wrong, why it matters, what to do
+#   file   the path as it appears in PR.diff (without the a/ or b/)
+#   line   a line number in the NEW version of the file: the + side of the @@ header, counted down the hunk
+#   kind   bug, risk, test, question or nit
+# Finish with:               verdict: approve     or     verdict: request-changes
+#
+# Example (not about this PR):
+# beacon/ring.hpp:20: bug: size() is read before the lock is taken, so two threads can see different values; take the lock first.

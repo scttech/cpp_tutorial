@@ -1,0 +1,9 @@
+// MUTANT: the missing test is reported as a bug
+# Review of PR #214: "Retry failed sends with backoff"
+beacon/agent.cpp:19: bug: wait_ms takes milliseconds (see transport.hpp) but delay_ms * 1000 turns 200 ms into 200 seconds; pass delay_ms as it is.
+beacon/agent.cpp:20: bug: the delay doubles on every retry with no upper limit; with max_retries up to 100 the 32-bit value overflows and wraps around. Cap it, for example at one minute.
+beacon/agent.cpp:22: bug: after the last try this returns false and the batch is simply dropped (it was drained from the ring before sending), but PR.md says readings are never lost. Keep the batch or at least count and log the loss.
+beacon/config.cpp:63: bug: retry_ms may be 0, and 0 * 2 is 0 for ever, so the device hammers a dead server with no pause at all. The lowest value should be 1.
+beacon/transport.hpp:15: risk: a new pure virtual function breaks every other Transport implementation (the other teams' code) at compile time. Give it a default body, or put it in a new interface.
+tests/agent_test.cpp:12: bug: only the case where the first send works is tested. Nothing covers a failing send: the waits, the doubling, giving up, or the lost batch.
+verdict: request-changes

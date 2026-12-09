@@ -1,0 +1,130 @@
+diff --git a/beacon/agent.cpp b/beacon/agent.cpp
+--- a/beacon/agent.cpp
++++ b/beacon/agent.cpp
+@@ -8,7 +8,18 @@ void Agent::tick(std::uint32_t t) {
+     ring_.push(sensor_.sample(t));
+     if (ring_.size() < static_cast<std::size_t>(config_.batch_size)) return;
+     const std::vector<std::uint8_t> packet = encode_packet(config_.name, ring_.drain());
+-    if (!packet.empty() && transport_.send(packet)) ++packets_sent_;
++    if (packet.empty()) return;
++    if (send_with_retries(packet)) ++packets_sent_;
++}
++
++bool Agent::send_with_retries(const std::vector<std::uint8_t>& packet) {
++    std::uint32_t delay_ms = static_cast<std::uint32_t>(config_.retry_ms);
++    for (int attempt = 0; attempt < config_.max_retries; ++attempt) {
++        if (transport_.send(packet)) return true;
++        transport_.wait_ms(delay_ms * 1000);
++        delay_ms *= 2;
++    }
++    return false;
+ }
+ 
+ }  // namespace beacon
+diff --git a/beacon/agent.hpp b/beacon/agent.hpp
+--- a/beacon/agent.hpp
++++ b/beacon/agent.hpp
+@@ -23,6 +23,9 @@ public:
+     std::size_t packets_sent() const { return packets_sent_; }
+ 
+ private:
++    // Sends the packet, waiting between tries. true: the server took it.
++    bool send_with_retries(const std::vector<std::uint8_t>& packet);
++
+     Config config_;
+     Transport& transport_;
+     FakeSensor sensor_;
+diff --git a/beacon/config.cpp b/beacon/config.cpp
+--- a/beacon/config.cpp
++++ b/beacon/config.cpp
+@@ -29,10 +29,10 @@ ParsedConfig parse_config(const std::string& text) {
+     std::size_t pos = 0;
+     int line_no = 0;
+     while (pos <= text.size()) {
+-        std::size_t eol = text.find('\n', pos);
+-        if (eol == std::string::npos) eol = text.size();
+-        const std::string line = trim(text.substr(pos, eol - pos));
+-        pos = eol + 1;
++        std::size_t line_end = text.find('\n', pos);
++        if (line_end == std::string::npos) line_end = text.size();
++        const std::string line = trim(text.substr(pos, line_end - pos));
++        pos = line_end + 1;
+         ++line_no;
+         if (line.empty() || line[0] == '#') continue;
+         const std::size_t eq = line.find('=');
+@@ -59,6 +59,12 @@ ParsedConfig parse_config(const std::string& text) {
+         } else if (key == "batch_size") {
+             if (!to_int(value, 1, 64, result.config.batch_size))
+                 result.problems.push_back("line " + std::to_string(line_no) + ": batch_size must be 1 to 64");
++        } else if (key == "retry_ms") {
++            if (!to_int(value, 0, 60000, result.config.retry_ms))
++                result.problems.push_back("line " + std::to_string(line_no) + ": retry_ms must be 0 to 60000");
++        } else if (key == "max_retries") {
++            if (!to_int(value, 1, 100, result.config.max_retries))
++                result.problems.push_back("line " + std::to_string(line_no) + ": max_retries must be 1 to 100");
+         } else {
+             result.problems.push_back("line " + std::to_string(line_no) + ": unknown key " + key);
+         }
+diff --git a/beacon/config.hpp b/beacon/config.hpp
+--- a/beacon/config.hpp
++++ b/beacon/config.hpp
+@@ -11,6 +11,8 @@ struct Config {
+     std::string server = "localhost:9000";
+     int interval_s = 10;  // seconds between samples (1..3600)
+     int batch_size = 8;   // readings per packet (1..64)
++    int retry_ms = 200;   // the first wait after a failed send, in milliseconds; it doubles on every retry (0..60000)
++    int max_retries = 5;  // how many times a packet is sent before giving up (1..100)
+ };
+ 
+ struct ParsedConfig {
+diff --git a/beacon/transport.hpp b/beacon/transport.hpp
+--- a/beacon/transport.hpp
++++ b/beacon/transport.hpp
+@@ -11,16 +11,25 @@ public:
+     virtual ~Transport() = default;
+     // true: the server took the packet.
+     virtual bool send(const std::vector<std::uint8_t>& packet) = 0;
++    // Pauses for `ms` milliseconds before the next try.
++    virtual void wait_ms(std::uint32_t ms) = 0;
+ };
+ 
+-// Remembers what it was given. Never fails.
++// Remembers what it was given. Fails the first `failures_left` sends, and records every wait.
+ class FakeTransport : public Transport {
+ public:
+     bool send(const std::vector<std::uint8_t>& packet) override {
++        if (failures_left > 0) {
++            --failures_left;
++            return false;
++        }
+         sent.push_back(packet);
+         return true;
+     }
++    void wait_ms(std::uint32_t ms) override { waits.push_back(ms); }
++    int failures_left = 0;
+     std::vector<std::vector<std::uint8_t>> sent;
++    std::vector<std::uint32_t> waits;
+ };
+ 
+ }  // namespace beacon
+diff --git a/tests/agent_test.cpp b/tests/agent_test.cpp
+new file mode 100644
+--- /dev/null
++++ b/tests/agent_test.cpp
+@@ -0,0 +1,16 @@
++#include <gtest/gtest.h>
++
++#include "beacon/agent.hpp"
++
++using namespace beacon;
++
++TEST(AgentRetry, ABatchThatGoesThroughNeedsNoWait) {
++    Config config;
++    config.batch_size = 2;
++    FakeTransport transport;
++    Agent agent(config, transport);
++    agent.tick(0);
++    agent.tick(5);
++    EXPECT_EQ(agent.packets_sent(), 1u);
++    EXPECT_TRUE(transport.waits.empty());
++}

@@ -1,0 +1,15 @@
+reviewing-only-what-the-diff-shows:
+  title: "Reviewing only the changed lines"
+  text: "A diff shows what changed, not what it touches. A new pure virtual function looks harmless in the diff and breaks every other class that implements the interface. Ask who depends on the thing that changed."
+trusting-the-description:
+  title: "Believing the description"
+  text: "\"Readings are never dropped\" is a promise, not a fact. Check each one against the code: find the path where it breaks. Authors describe what they meant to write, and reviewers read what was written."
+flagging-everything:
+  title: "Commenting on everything"
+  text: "Twenty comments, most about nothing, bury the one that matters and teach the author to skim. A rename that changes no behaviour is not a bug. Use question when you are unsure, and nit for taste."
+a-comment-that-says-nothing:
+  title: "A comment that does not say what is wrong"
+  text: "\"This looks wrong\" gives the author work and no direction. Say what is wrong, why it matters, and what you would do: delay_ms * 1000 turns milliseconds into seconds; pass delay_ms."
+approving-because-the-tests-pass:
+  title: "Approving because the tests pass"
+  text: "The tests cover what the author thought of. This change tests only the case where nothing goes wrong, in a change whose whole point is failure. Passing tests do not say the dangerous path is checked."

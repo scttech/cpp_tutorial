@@ -1,0 +1,194 @@
+[
+ {
+  "name": "approves-with-bugs",
+  "why": "the review finds the bugs and then approves the change",
+  "edits": [
+   {
+    "file": "review.txt",
+    "old": "verdict: request-changes",
+    "new": "verdict: approve"
+   }
+  ]
+ },
+ {
+  "name": "no-verdict",
+  "why": "the review has no verdict line",
+  "edits": [
+   {
+    "file": "review.txt",
+    "old": "verdict: request-changes",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "misses-the-unit-bug",
+  "why": "the wait_ms unit mix-up is not found",
+  "edits": [
+   {
+    "file": "review.txt",
+    "old": "beacon/agent.cpp:19: bug: wait_ms takes milliseconds (see transport.hpp) but delay_ms * 1000 turns 200 ms into 200 seconds; pass delay_ms as it is.\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "misses-the-overflow",
+  "why": "the unbounded doubling is not found",
+  "edits": [
+   {
+    "file": "review.txt",
+    "old": "beacon/agent.cpp:20: bug: the delay doubles on every retry with no upper limit; with max_retries up to 100 the 32-bit value overflows and wraps around. Cap it, for example at one minute.\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "misses-the-dropped-batch",
+  "why": "the dropped batch is not found",
+  "edits": [
+   {
+    "file": "review.txt",
+    "old": "beacon/agent.cpp:22: bug: after the last try this returns false and the batch is simply dropped (it was drained from the ring before sending), but PR.md says readings are never lost. Keep the batch or at least count and log the loss.\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "misses-the-zero-delay",
+  "why": "the retry_ms of 0 is not found",
+  "edits": [
+   {
+    "file": "review.txt",
+    "old": "beacon/config.cpp:63: bug: retry_ms may be 0, and 0 * 2 is 0 for ever, so the device hammers a dead server with no pause at all. The lowest value should be 1.\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "misses-the-interface-risk",
+  "why": "the break of other Transport implementations is not found",
+  "edits": [
+   {
+    "file": "review.txt",
+    "old": "beacon/transport.hpp:15: risk: a new pure virtual function breaks every other Transport implementation (the other teams' code) at compile time. Give it a default body, or put it in a new interface.\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "misses-the-missing-test",
+  "why": "the missing failure test is not found",
+  "edits": [
+   {
+    "file": "review.txt",
+    "old": "tests/agent_test.cpp:12: test: only the case where the first send works is tested. Nothing covers a failing send: the waits, the doubling, giving up, or the lost batch.\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "finds-only-two-bugs",
+  "why": "only two of the four bugs are found",
+  "edits": [
+   {
+    "file": "review.txt",
+    "old": "beacon/agent.cpp:19: bug: wait_ms takes milliseconds (see transport.hpp) but delay_ms * 1000 turns 200 ms into 200 seconds; pass delay_ms as it is.\n",
+    "new": ""
+   },
+   {
+    "file": "review.txt",
+    "old": "beacon/config.cpp:63: bug: retry_ms may be 0, and 0 * 2 is 0 for ever, so the device hammers a dead server with no pause at all. The lowest value should be 1.\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "bug-reported-as-a-nit",
+  "why": "the unit mix-up is only a nit",
+  "edits": [
+   {
+    "file": "review.txt",
+    "old": "beacon/agent.cpp:19: bug:",
+    "new": "beacon/agent.cpp:19: nit:"
+   }
+  ]
+ },
+ {
+  "name": "missing-test-reported-as-a-bug",
+  "why": "the missing test is reported as a bug",
+  "edits": [
+   {
+    "file": "review.txt",
+    "old": "tests/agent_test.cpp:12: test:",
+    "new": "tests/agent_test.cpp:12: bug:"
+   }
+  ]
+ },
+ {
+  "name": "right-line-wrong-file",
+  "why": "the unit mix-up is reported in the wrong file",
+  "edits": [
+   {
+    "file": "review.txt",
+    "old": "beacon/agent.cpp:19: bug:",
+    "new": "beacon/config.cpp:19: bug:"
+   }
+  ]
+ },
+ {
+  "name": "wrong-line-numbers",
+  "why": "the comment on the dropped batch points at the old file lines",
+  "edits": [
+   {
+    "file": "review.txt",
+    "old": "beacon/agent.cpp:22: bug:",
+    "new": "beacon/agent.cpp:90: bug:"
+   }
+  ]
+ },
+ {
+  "name": "flags-the-rename",
+  "why": "a harmless rename is reported as a bug",
+  "edits": [
+   {
+    "file": "review.txt",
+    "old": "verdict: request-changes",
+    "new": "beacon/config.cpp:33: bug: eol was renamed to line_end, so the loop may no longer find the end of the line.\nverdict: request-changes"
+   }
+  ]
+ },
+ {
+  "name": "flags-everything",
+  "why": "three comments claim problems that are not there",
+  "edits": [
+   {
+    "file": "review.txt",
+    "old": "verdict: request-changes",
+    "new": "beacon/agent.hpp:27: bug: this new private function is declared in the wrong place for the class.\nbeacon/config.hpp:15: bug: max_retries has a default that looks too small for a real network.\nbeacon/transport.hpp:30: risk: the waits vector grows for ever in the fake transport.\nverdict: request-changes"
+   }
+  ]
+ },
+ {
+  "name": "a-comment-that-says-nothing",
+  "why": "one comment only says that the code looks wrong",
+  "edits": [
+   {
+    "file": "review.txt",
+    "old": "beacon/agent.cpp:19: bug: wait_ms takes milliseconds (see transport.hpp) but delay_ms * 1000 turns 200 ms into 200 seconds; pass delay_ms as it is.",
+    "new": "beacon/agent.cpp:19: bug: this looks wrong"
+   }
+  ]
+ },
+ {
+  "name": "not-in-the-format",
+  "why": "the comments are written as sentences, not as file:line: kind: text",
+  "edits": [
+   {
+    "file": "review.txt",
+    "old": "beacon/agent.cpp:19: bug:",
+    "new": "In agent.cpp around line 19 there is a bug:"
+   }
+  ]
+ }
+]
