@@ -81,6 +81,13 @@
   description: "Complete Module 10: Performance."
   rule: { type: module-complete, module: core.performance }
 
+- id: module-master-12
+  name: "Module Master XII"
+  category: progress
+  icon: "🧭"
+  description: "Complete Module 12: Working in a Real Codebase."
+  rule: { type: module-complete, module: core.codebase }
+
 - id: test-out-artist
   name: "Test-Out Artist"
   category: progress

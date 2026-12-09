@@ -5,7 +5,7 @@ import type { RunRequest } from "./types.js";
 const MODES = ["run", "test", "grade", "debug"] as const;
 
 const FILE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_\-./]*$/;
-const MAX_FILES = 24;
+const MAX_FILES = 40;
 /** Hidden test material can be bulky: a grader may carry one altered copy of the code per mutation. */
 const MAX_TEST_FILES = 64;
 const MAX_FILE_BYTES = 128 * 1024;

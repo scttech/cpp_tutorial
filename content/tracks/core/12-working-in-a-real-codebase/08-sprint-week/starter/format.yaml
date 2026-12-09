@@ -1,0 +1,10 @@
+# The team's clang-format style (read-only). CI runs clang-format with this file and fails on any difference.
+# ColumnLimit 0: lines are never re-wrapped, so you choose where to break a long line. Everything else is checked:
+# indentation (4 spaces), braces, spaces around operators and after keywords, blank lines, and `Type* name`.
+BasedOnStyle: Google
+IndentWidth: 4
+ColumnLimit: 0
+AccessModifierOffset: -4
+PointerAlignment: Left
+AllowShortFunctionsOnASingleLine: All
+IncludeBlocks: Preserve

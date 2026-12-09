@@ -41,6 +41,7 @@ export function createSuite({ app = "http://localhost:5173", track, timeoutMs = 
   /** A page in a brand-new browser context (empty storage). `init` is a script to run before the app loads. */
   async function newPage({ init, acceptDownloads = false } = {}) {
     const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads });
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(APP).origin }).catch(() => {});
     if (init) await ctx.addInitScript(init);
     // The runner only accepts the site's usual address (port 5173). When the site is served from another one (a second
     // dev server next to a running container), let the runner's answers through as if it had allowed that address.
@@ -68,9 +69,15 @@ export function createSuite({ app = "http://localhost:5173", track, timeoutMs = 
   }
 
   /** Replace the contents of the visible editor (insertText bypasses auto-closing brackets). */
-  async function setCode(page, text) {
+  async function setCode(page, text, { exact = false } = {}) {
     await page.locator(".monaco-editor .view-lines").first().click();
     await page.keyboard.press("Control+A");
+    if (exact) {
+      // pasting keeps the text byte for byte (typing would be re-indented); needed where a formatter checks the layout
+      await page.evaluate((t) => navigator.clipboard.writeText(t), text);
+      await page.keyboard.press("Control+V");
+      return;
+    }
     // insertText is typing to Monaco, which auto-indents every new line ON TOP of the indentation in the text; that compounds on long files and
     // can exceed the runner's size limit. The e2e does not care about indentation, so the leading blanks are dropped and Monaco re-indents.
     await page.keyboard.insertText(text.replace(/^[ 	]+/gm, ""));
@@ -82,10 +89,10 @@ export function createSuite({ app = "http://localhost:5173", track, timeoutMs = 
   }
 
   /** Switch to the file's tab (or tree row) and replace its contents. */
-  async function setFile(page, name, text) {
+  async function setFile(page, name, text, opts) {
     await openFile(page, name);
     await page.waitForTimeout(120);
-    await setCode(page, text);
+    await setCode(page, text, opts);
   }
 
   /** Click Run Tests and wait for a banner matching `expected` (so a stale result is never read). Returns the banner text. */
@@ -109,12 +116,12 @@ export function createSuite({ app = "http://localhost:5173", track, timeoutMs = 
   }
 
   /** Open a lesson, check that its starter does not pass, put in the reference solution, check that it passes. */
-  async function solve(page, id, dir, label) {
+  async function solve(page, id, dir, label, opts) {
     await open(page, id);
     const sol = await solutionFiles(dir);
     const first = await runTests(page, /did not compile|tests passed|failed|time limit/);
     check(!/All tests passed/.test(first), `${label}: the initial code does not pass (${first})`);
-    for (const [name, text] of Object.entries(sol)) await setFile(page, name, text);
+    for (const [name, text] of Object.entries(sol)) await setFile(page, name, text, opts);
     const b = await runTests(page, /All tests passed/);
     check(/All tests passed/.test(b), `${label}: ${b}`);
   }

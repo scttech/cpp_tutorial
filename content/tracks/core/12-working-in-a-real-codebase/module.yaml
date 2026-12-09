@@ -2,5 +2,4 @@ id: core.codebase
 title: "Working in a Real Codebase"
 track: core
 order: 12
-inProgress: true
 summary: "The job is rarely a blank file. Find your way around a project you did not write, fix a bug from an issue with a test that proves it, add a feature without breaking other teams, pin down legacy code with characterization tests before you modernize it, chase a crash report, review a pull request, and finish a sprint of tickets that must pass CI."

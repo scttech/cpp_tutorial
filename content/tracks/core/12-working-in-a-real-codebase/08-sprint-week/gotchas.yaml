@@ -1,0 +1,18 @@
+doing-the-tickets-in-the-wrong-order:
+  title: "Adding a feature to a file you are about to clean up"
+  text: "Two tickets touch csv.cpp. Add the export first and the cleanup has to carry the new code through its rewrite and its tests too. Clean first, with tests that pin the old behaviour, and the feature lands on solid code."
+one-big-change-for-three-tickets:
+  title: "One big change for three tickets"
+  text: "When a bug fix, a feature and a cleanup arrive together, a failing test could belong to any of them, and a reviewer cannot tell which line does what. One ticket per change, tests run after each, and a log that reads like the board."
+formatting-by-eye:
+  title: "Eyeballing the style"
+  text: "clang-format compares every line with its rules: one indent of 2 spaces, an if( without its space or a missing blank line fails the file. Copy the style of the code around yours, then read the findings: they give the line and column."
+checking-ci-only-at-the-end:
+  title: "Looking at CI when everything is finished"
+  text: "Three tickets of unformatted code, a warning in two files and a clang-tidy finding in a third make a long evening. Run the gate after each ticket, while the change is small and you still remember why you wrote it."
+fixing-a-warning-by-silencing-it:
+  title: "Silencing the warning instead of fixing the code"
+  text: "Casting an unused variable to void, adding NOLINT, or switching a warning off removes the message and keeps the problem. The unused variable in csv.cpp is dead code: delete it. The compiler is usually right."
+forgetting-the-changelog:
+  title: "No changelog line"
+  text: "The change log is for the people who use tally, not for you. If a ticket changes what a user sees, such as a new command or a corrected total, it gets a line that says so, and the ticket id so that it can be found."

@@ -362,7 +362,7 @@ def grade(files, tests, flags, libs, lim, result, env):
     passed = base["exitCode"] == 0 and not base["timedOut"] and not base["signal"]
     lines = [protocol_line(manifest.get("baseline", "Your tests pass on the correct code"), "works", "pass" if passed else "fail",
                            None if passed else manifest.get("baselineFail", "Your tests fail even though the code under test is correct. Fix the tests first (see the output)."))]
-    deadline = time.monotonic() + compile_s
+    deadline = time.monotonic() + 2 * compile_s  # all the altered copies share this budget
     shared_objs = None
     for i, v in enumerate(variants):
         name = v.get("label") or v["name"]

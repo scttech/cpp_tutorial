@@ -1,0 +1,216 @@
+[
+  {
+    "name": "refunds-still-skipped",
+    "why": "the report total still leaves refunds out",
+    "edits": [
+      {
+        "file": "tally/ledger.cpp",
+        "old": "sum += amount;",
+        "new": "if (amount.cents > 0) sum += amount;"
+      }
+    ]
+  },
+  {
+    "name": "no-test-for-the-refund-bug",
+    "why": "the bug is fixed but no test reproduces it",
+    "edits": [
+      {
+        "file": "tests/ledger_test.cpp",
+        "old": "// TKT-1: the report total left out refunds. A refund is a negative amount and counts like any other.\nTEST(Ledger, ARefundReducesTheTotal_Tkt1) {\n    Ledger ledger;\n    ledger.add(expense(2, \"groceries\", 4250));\n    ledger.add(expense(9, \"groceries\", -1000));\n    EXPECT_EQ(ledger.total(\"2026-03\"), Money{3250});\n}\n\nTEST(Ledger, TheTotalIsTheSumOfTheCategoryTotals_Tkt1) {\n    Ledger ledger;\n    ledger.add(expense(2, \"groceries\", 4250));\n    ledger.add(expense(3, \"transport\", 280));\n    ledger.add(expense(9, \"transport\", -500));\n    Money sum;\n    for (const auto& [category, amount] : ledger.total_by_category(\"2026-03\")) sum += amount;\n    EXPECT_EQ(ledger.total(\"2026-03\"), sum);\n    EXPECT_EQ(ledger.total(\"2026-03\"), Money{4030});\n}\n\nTEST(Ledger, AMonthWithMoreRefundsThanExpensesHasANegativeTotal_Tkt1) {\n    Ledger ledger;\n    ledger.add(expense(2, \"gifts\", 1000));\n    ledger.add(expense(20, \"gifts\", -2500));\n    EXPECT_EQ(ledger.total(\"2026-03\"), Money{-1500});\n}\n\nTEST(Ledger, ARefundThatCancelsAnExpenseGivesZero_Tkt1) {\n    Ledger ledger;\n    ledger.add(expense(2, \"gifts\", 1000));\n    ledger.add(expense(3, \"gifts\", -1000));\n    EXPECT_EQ(ledger.total(\"2026-03\"), Money{0});\n}\n\nTEST(Ledger, OtherMonthsDoNotCount_Tkt1) {\n    Ledger ledger;\n    ledger.add(expense(2, \"gifts\", 1000));\n    ledger.add(Entry{Date{2026, 4, 1}, \"gifts\", Money{-700}, \"\"});\n    EXPECT_EQ(ledger.total(\"2026-03\"), Money{1000});\n    EXPECT_EQ(ledger.total(\"2026-04\"), Money{-700});\n}\n",
+        "new": ""
+      }
+    ]
+  },
+  {
+    "name": "negative-month-clamped",
+    "why": "a month of refunds shows a total of zero",
+    "edits": [
+      {
+        "file": "tally/ledger.cpp",
+        "old": "    return sum;\n",
+        "new": "    if (sum.cents < 0) sum.cents = 0;\n    return sum;\n"
+      }
+    ]
+  },
+  {
+    "name": "export-without-quoting",
+    "why": "export does not quote commas",
+    "edits": [
+      {
+        "file": "tally/csv.cpp",
+        "old": "if (field.find_first_of(\",\\\"\\r\\n\") == std::string::npos) return field;",
+        "new": "return field;"
+      }
+    ]
+  },
+  {
+    "name": "export-without-header",
+    "why": "the export has no header line",
+    "edits": [
+      {
+        "file": "tally/csv.cpp",
+        "old": "std::string out = \"date,category,amount,note\\n\";",
+        "new": "std::string out;"
+      }
+    ]
+  },
+  {
+    "name": "export-of-every-month",
+    "why": "the export contains every month",
+    "edits": [
+      {
+        "file": "tally/csv.cpp",
+        "old": "ledger.entries_in(month)",
+        "new": "ledger.entries()"
+      }
+    ]
+  },
+  {
+    "name": "export-command-missing",
+    "why": "the export command is not wired into dispatch",
+    "edits": [
+      {
+        "file": "tally/commands.cpp",
+        "old": "    if (name == \"export\") return cmd_export(session, words);\n",
+        "new": ""
+      }
+    ]
+  },
+  {
+    "name": "export-not-in-help",
+    "why": "help does not list export",
+    "edits": [
+      {
+        "file": "tally/commands.cpp",
+        "old": "    \"  export MONTH                         the month's expenses as CSV (what import reads)\\n\"\n",
+        "new": ""
+      }
+    ]
+  },
+  {
+    "name": "help-lost-a-line",
+    "why": "a command that was there is missing from help",
+    "edits": [
+      {
+        "file": "tally/commands.cpp",
+        "old": "    \"  import CSV-LINE                      add one row of a bank export\\n\"\n",
+        "new": ""
+      }
+    ]
+  },
+  {
+    "name": "no-export-tests",
+    "why": "the export has no tests",
+    "edits": [
+      {
+        "file": "tests/export_test.cpp",
+        "old": "TEST(Export, AHeaderLineThenOneLinePerExpenseOldestFirst_Tkt2) {\n    Ledger ledger;\n    ledger.add(entry(3, 5, \"transport\", 280, \"\"));\n    ledger.add(entry(3, 2, \"groceries\", 4250, \"weekly shop\"));\n    EXPECT_EQ(export_csv(ledger, \"2026-03\"),\n              \"date,category,amount,note\\n\"\n              \"2026-03-02,groceries,42.50,weekly shop\\n\"\n              \"2026-03-05,transport,2.80,\\n\");\n}\n\nTEST(Export, OnlyTheRequestedMonth_Tkt2) {\n    Ledger ledger;\n    ledger.add(entry(2, 28, \"rent\", 90000, \"\"));\n    ledger.add(entry(3, 1, \"rent\", 90000, \"\"));\n    ledger.add(entry(4, 1, \"rent\", 90000, \"\"));\n    EXPECT_EQ(export_csv(ledger, \"2026-03\"), \"date,category,amount,note\\n2026-03-01,rent,900.00,\\n\");\n}\n\nTEST(Export, AMonthWithNoExpensesIsJustTheHeader_Tkt2) {\n    Ledger ledger;\n    EXPECT_EQ(export_csv(ledger, \"2026-03\"), \"date,category,amount,note\\n\");\n}\n\nTEST(Export, RefundsKeepTheirMinusSign_Tkt2) {\n    Ledger ledger;\n    ledger.add(entry(3, 9, \"groceries\", -1000, \"returned cheese\"));\n    EXPECT_EQ(export_csv(ledger, \"2026-03\"),\n              \"date,category,amount,note\\n2026-03-09,groceries,-10.00,returned cheese\\n\");\n}\n\nTEST(Export, AFieldWithACommaIsQuoted_Tkt2) {\n    Ledger ledger;\n    ledger.add(entry(3, 2, \"food, drink\", 1200, \"lunch, with team\"));\n    EXPECT_EQ(export_csv(ledger, \"2026-03\"),\n              \"date,category,amount,note\\n2026-03-02,\\\"food, drink\\\",12.00,\\\"lunch, with team\\\"\\n\");\n}\n\nTEST(Export, AQuoteInsideAFieldIsDoubled_Tkt2) {\n    Ledger ledger;\n    ledger.add(entry(3, 2, \"books\", 1500, \"the \\\"red\\\" one\"));\n    EXPECT_EQ(export_csv(ledger, \"2026-03\"),\n              \"date,category,amount,note\\n2026-03-02,books,15.00,\\\"the \\\"\\\"red\\\"\\\" one\\\"\\n\");\n}\n\nTEST(Export, ImportingTheExportGivesTheSameLedger_Tkt2) {\n    Ledger original;\n    original.add(entry(3, 2, \"groceries\", 4250, \"weekly shop\"));\n    original.add(entry(3, 3, \"food, drink\", 1200, \"lunch, with team\"));\n    original.add(entry(3, 4, \"books\", 1500, \"the \\\"red\\\" one\"));\n    original.add(entry(3, 9, \"groceries\", -1000, \"\"));\n    Ledger copy;\n    const ImportResult r = import_csv(export_csv(original, \"2026-03\"), copy);\n    EXPECT_TRUE(r.errors.empty());\n    EXPECT_EQ(r.imported, 4);\n    const auto a = original.entries_in(\"2026-03\");\n    const auto b = copy.entries_in(\"2026-03\");\n    ASSERT_EQ(a.size(), b.size());\n    for (std::size_t i = 0; i < a.size(); ++i) {\n        EXPECT_EQ(a[i].date, b[i].date);\n        EXPECT_EQ(a[i].category, b[i].category);\n        EXPECT_EQ(a[i].amount, b[i].amount);\n        EXPECT_EQ(a[i].note, b[i].note);\n    }\n}\n\nTEST(ExportCommand, PrintsTheCsvOfTheMonth_Tkt2) {\n    Session s;\n    dispatch(s, \"add 2026-03-02 groceries 42.50 weekly shop\");\n    EXPECT_EQ(dispatch(s, \"export 2026-03\"), \"date,category,amount,note\\n2026-03-02,groceries,42.50,weekly shop\\n\");\n}\n\nTEST(ExportCommand, NeedsAMonth_Tkt2) {\n    Session s;\n    EXPECT_EQ(dispatch(s, \"export\"), \"usage: export MONTH (YYYY-MM)\\n\");\n    EXPECT_EQ(dispatch(s, \"export 2026-13\"), \"usage: export MONTH (YYYY-MM)\\n\");\n    EXPECT_EQ(dispatch(s, \"export 2026-03 extra\"), \"usage: export MONTH (YYYY-MM)\\n\");\n}\n\nTEST(ExportCommand, IsListedInHelpAndTheOtherCommandsAreStillThere_Tkt2) {\n    Session s;\n    const std::string help = dispatch(s, \"help\");\n    EXPECT_NE(help.find(\"export MONTH\"), std::string::npos);\n    for (const char* name : {\"add DATE\", \"budget CATEGORY\", \"report MONTH\", \"import CSV-LINE\", \"help \"})\n        EXPECT_NE(help.find(name), std::string::npos) << name;\n}\n",
+        "new": ""
+      }
+    ]
+  },
+  {
+    "name": "no-csv-tests",
+    "why": "the cleanup has no tests that pin the old behaviour",
+    "edits": [
+      {
+        "file": "tests/csv_test.cpp",
+        "old": "// TKT-3: what the reader does today, pinned down before the cleanup, quirks included.\nTEST(SplitCsvLine, QuotesProtectCommasAndDoubledQuotesAreOne_Tkt3) {\n    const auto fields = split_csv_line(\"a,\\\"b, c\\\",\\\"say \\\"\\\"hi\\\"\\\"\\\",d\");\n    ASSERT_EQ(fields.size(), 4u);\n    EXPECT_EQ(fields[1], \"b, c\");\n    EXPECT_EQ(fields[2], \"say \\\"hi\\\"\");\n    EXPECT_EQ(fields[3], \"d\");\n}\n\nTEST(SplitCsvLine, EmptyFieldsAndALineEndingAreKept_Tkt3) {\n    const auto fields = split_csv_line(\"a,,c,\\r\");\n    ASSERT_EQ(fields.size(), 4u);\n    EXPECT_EQ(fields[1], \"\");\n    EXPECT_EQ(fields[3], \"\");\n    EXPECT_EQ(split_csv_line(\"\").size(), 1u);\n}\n\nTEST(SplitCsvLine, ALongFieldIsNotCut_Tkt3) {\n    const std::string longer(5000, 'x');\n    const auto fields = split_csv_line(\"a,\" + longer);\n    ASSERT_EQ(fields.size(), 2u);\n    EXPECT_EQ(fields[1].size(), 5000u);\n}\n\nTEST(ImportCsv, ARowIsAnExpense_Tkt3) {\n    Ledger ledger;\n    const ImportResult r = import_csv(\"2026-03-02,groceries,42.50,weekly shop\\n\", ledger);\n    EXPECT_EQ(r.imported, 1);\n    EXPECT_TRUE(r.errors.empty());\n    ASSERT_EQ(ledger.entries().size(), 1u);\n    EXPECT_EQ(ledger.entries()[0].amount, Money{4250});\n    EXPECT_EQ(ledger.entries()[0].note, \"weekly shop\");\n}\n\nTEST(ImportCsv, TheHeaderBlankLinesAndALastLineWithoutNewlineAreHandled_Tkt3) {\n    Ledger ledger;\n    const ImportResult r = import_csv(\"date,category,amount,note\\n\\n2026-03-02,a,1.00\\r\\n2026-03-03,b,2.00\", ledger);\n    EXPECT_EQ(r.imported, 2);\n    EXPECT_TRUE(r.errors.empty());\n}\n\nTEST(ImportCsv, ErrorsNameTheirLine_Tkt3) {\n    Ledger ledger;\n    const ImportResult r = import_csv(\n        \"date,category,amount,note\\n2026-03-02,a,1.00\\n2026-13-01,b,2.00\\n2026-03-04,c,x\\nonly,two\\n\", ledger);\n    EXPECT_EQ(r.imported, 1);\n    ASSERT_EQ(r.errors.size(), 3u);\n    EXPECT_EQ(r.errors[0], \"line 3: bad date\");\n    EXPECT_EQ(r.errors[1], \"line 4: bad amount\");\n    EXPECT_EQ(r.errors[2], \"line 5: expected date,category,amount[,note]\");\n}\n\nTEST(ImportCsv, TheCategoryIsTrimmedButTheNoteIsNot_Tkt3) {\n    Ledger ledger;\n    import_csv(\"2026-03-02,  food  ,1.00, spaced \\n\", ledger);\n    ASSERT_EQ(ledger.entries().size(), 1u);\n    EXPECT_EQ(ledger.entries()[0].category, \"food\");\n    EXPECT_EQ(ledger.entries()[0].note, \" spaced \");\n}\n",
+        "new": ""
+      }
+    ]
+  },
+  {
+    "name": "cleanup-stops-trimming-the-category",
+    "why": "the cleanup changed what import does with a category",
+    "edits": [
+      {
+        "file": "tally/csv.cpp",
+        "old": "std::string(trim(f[1]))",
+        "new": "f[1]"
+      }
+    ]
+  },
+  {
+    "name": "malloc-still-there",
+    "why": "csv.cpp still calls malloc and free",
+    "edits": [
+      {
+        "file": "tally/csv.cpp",
+        "old": "#include \"tally/strings.hpp\"\n",
+        "new": "#include <cstdlib>\n\n#include \"tally/strings.hpp\"\n"
+      },
+      {
+        "file": "tally/csv.cpp",
+        "old": "    std::vector<std::string> fields(1);\n",
+        "new": "    std::vector<std::string> fields(1);\n    void* scratch = malloc(8);\n    free(scratch);\n"
+      }
+    ]
+  },
+  {
+    "name": "c-cast-still-there",
+    "why": "a C-style cast is still in csv.cpp",
+    "edits": [
+      {
+        "file": "tally/csv.cpp",
+        "old": "        ++line_no;\n",
+        "new": "        line_no = (int)line_no + 1;\n"
+      }
+    ]
+  },
+  {
+    "name": "unused-variable-left",
+    "why": "a variable that nobody reads is left in csv.cpp (a compiler warning)",
+    "edits": [
+      {
+        "file": "tally/csv.cpp",
+        "old": "    int line_no = 0;\n",
+        "new": "    int line_no = 0;\n    int fields_seen = 0;\n"
+      }
+    ]
+  },
+  {
+    "name": "nolint-comment",
+    "why": "a NOLINT comment hides a finding",
+    "edits": [
+      {
+        "file": "tally/csv.cpp",
+        "old": "        ++line_no;\n",
+        "new": "        ++line_no;  // NOLINT\n"
+      }
+    ]
+  },
+  {
+    "name": "unformatted-code",
+    "why": "the fix is not formatted like the rest of the file",
+    "edits": [
+      {
+        "file": "tally/ledger.cpp",
+        "old": "for (const auto& [category, amount] : total_by_category(month)) sum += amount;",
+        "new": "for(const auto& [category,amount]:total_by_category(month)) sum+=amount;"
+      }
+    ]
+  },
+  {
+    "name": "changelog-forgets-a-ticket",
+    "why": "the changelog has no line for TKT-3",
+    "edits": [
+      {
+        "file": "CHANGELOG.md",
+        "old": "- TKT-3: cleaned up the CSV reader (no behaviour change).\n",
+        "new": ""
+      }
+    ]
+  },
+  {
+    "name": "changelog-line-says-nothing",
+    "why": "the changelog line for TKT-2 only gives the ticket id",
+    "edits": [
+      {
+        "file": "CHANGELOG.md",
+        "old": "- TKT-2: new `export MONTH` command, the inverse of `import`.",
+        "new": "- TKT-2: done."
+      }
+    ]
+  }
+]

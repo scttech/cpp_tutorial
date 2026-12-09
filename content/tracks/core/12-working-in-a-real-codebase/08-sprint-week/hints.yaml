@@ -1,0 +1,41 @@
+ladder:
+  - level: 1
+    text: "Read BOARD.md and decide an order. TKT-2 and TKT-3 both change tally/csv.cpp, so clean it up (with tests that pin its behaviour) BEFORE you add the export. For each ticket: test first, then the change, then run the tests and look at the Problems list (warnings, clang-tidy, clang-format), then the changelog line."
+  - level: 2
+    text: "TKT-1: Ledger::total in tally/ledger.cpp adds only positive amounts. TKT-3: tally/csv.cpp has malloc/free, NULL, C casts and an unused variable; first write tests for split_csv_line and import_csv (quotes, doubled quotes, \\r, errors with their line numbers, trimmed category) that pass on today's code, then rewrite. TKT-2: write export_csv in csv.cpp and cmd_export in commands.cpp, and quote a field that holds a comma, a quote or a line break."
+  - level: 3
+    text: "Test the ticket's promises, not your implementation: TKT-1 an expense plus a refund (42.50 and -10.00 make 32.50), a month of only refunds, one that cancels to 0. TKT-2 the exact export text, the round trip through import_csv (with a comma and a quote in a note), an empty month, 'export 2026-13'. TKT-3 the quirks: the note keeps its spaces, the category does not; a 100000-character field; a last line without a newline. Write the new code in the style of the code around it (4 spaces, braces on the same line, spaces after if and around operators), then read the clang-format findings in the Problems list: they give the line and column."
+  - level: 4
+    text: |
+      // tally/ledger.cpp, in Ledger::total
+      for (const auto& [category, amount] : total_by_category(month)) sum += amount;
+
+      // tally/csv.cpp
+      std::string csv_field(const std::string& field) {   // in the unnamed namespace
+          if (field.find_first_of(",\"\r\n") == std::string::npos) return field;
+          std::string quoted = "\"";
+          for (char c : field) {
+              if (c == '"') quoted += '"';
+              quoted += c;
+          }
+          return quoted + "\"";
+      }
+      std::string export_csv(const Ledger& ledger, const std::string& month) {
+          std::string out = "date,category,amount,note\n";
+          for (const Entry& e : ledger.entries_in(month))
+              out += format_date(e.date) + "," + csv_field(e.category) + "," + format_money(e.amount) + "," + csv_field(e.note) + "\n";
+          return out;
+      }
+      // split_csv_line: std::vector<std::string> fields(1); ... fields.back() += c; ... (no malloc, no casts)
+
+      // tally/commands.cpp
+      std::string cmd_export(Session& s, const std::vector<std::string>& w) {
+          if (w.size() != 2 || !is_month_key(w[1])) return "usage: export MONTH (YYYY-MM)\n";
+          return export_csv(s.ledger, w[1]);
+      }
+      // dispatch: if (name == "export") return cmd_export(session, words);   and a line for it in kHelp
+
+      // CHANGELOG.md
+      - TKT-1: fixed the report total, which left refunds out.
+      - TKT-2: new `export MONTH` command, the inverse of `import`.
+      - TKT-3: cleaned up the CSV reader (no behaviour change).

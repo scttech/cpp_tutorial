@@ -62,6 +62,54 @@
       ],
       "hash": "104abaa8d1b26d4d"
     },
+    "core.codebase.add-a-feature": {
+      "wasm": false,
+      "reason": "gives different results in the browser (it is a 32-bit build)",
+      "details": [
+        "solution fails \"The new field has a default value, so code that forgets it gets 'no gift wrap'\" [fail]: orders/types.hpp has no gift_wrap field."
+      ],
+      "hash": "9e1fe887ac132014"
+    },
+    "core.codebase.characterization-tests": {
+      "wasm": false,
+      "reason": "needs testing-tools",
+      "declared": true,
+      "hash": "59bcd278068b9431"
+    },
+    "core.codebase.crash-report": {
+      "wasm": false,
+      "reason": "needs testing-tools, sanitizers",
+      "declared": true,
+      "hash": "2279361d4ff3196a"
+    },
+    "core.codebase.finding-your-way": {
+      "wasm": true,
+      "mutants": 14,
+      "hash": "fc82869191249994"
+    },
+    "core.codebase.fix-a-bug": {
+      "wasm": false,
+      "reason": "needs testing-tools",
+      "declared": true,
+      "hash": "63f8cdd8a292d3d1"
+    },
+    "core.codebase.modernize-legacy": {
+      "wasm": false,
+      "reason": "needs testing-tools",
+      "declared": true,
+      "hash": "e2b2e86f7be4742d"
+    },
+    "core.codebase.review-a-pr": {
+      "wasm": true,
+      "mutants": 17,
+      "hash": "586d18d26f1d97b2"
+    },
+    "core.codebase.sprint-week": {
+      "wasm": false,
+      "reason": "needs testing-tools",
+      "declared": true,
+      "hash": "f75d91d9fa298aaa"
+    },
     "core.concurrency.atomics": {
       "wasm": false,
       "reason": "needs threads, sanitizers",

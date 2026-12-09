@@ -1,0 +1,98 @@
+{
+  "baseline": "Your tests pass on your code",
+  "baselineFail": "A test fails on your code. If it is a new test for a ticket you have not done yet, good: it shows the problem. Do the ticket until every test passes. If it is a test that was already there, your change broke something (see the output).",
+  "clean": true,
+  "check": "check.cpp",
+  "testSources": [
+    "tests/money_test.cpp",
+    "tests/ledger_test.cpp",
+    "tests/export_test.cpp",
+    "tests/csv_test.cpp"
+  ],
+  "variants": [
+    {
+      "name": "report-total-skips-refunds",
+      "label": "the report total leaves refunds out (the bug from TKT-1)",
+      "tier": "works",
+      "hint": "Add an expense and a refund (a negative amount) in the same month and check the total. Your test must fail on the code you started with."
+    },
+    {
+      "name": "refunds-are-added-as-expenses",
+      "label": "a refund is counted as a positive amount in the total",
+      "tier": "works",
+      "hint": "Check the actual number: an expense of 42.50 and a refund of 10.00 make 32.50, not 52.50."
+    },
+    {
+      "name": "negative-month-shows-zero",
+      "label": "a month with more refunds than expenses shows a total of 0 instead of a negative amount",
+      "tier": "robust",
+      "hint": "Try a month where the refunds are bigger than the expenses."
+    },
+    {
+      "name": "export-has-no-header",
+      "label": "export_csv has no header line",
+      "tier": "works",
+      "hint": "What is the first line of the text import_csv reads? Compare the whole text, not just the rows."
+    },
+    {
+      "name": "export-is-newest-first",
+      "label": "export_csv lists the newest expense first",
+      "tier": "works",
+      "hint": "Add two expenses with different dates, the later one first, and check the order of the lines."
+    },
+    {
+      "name": "export-includes-every-month",
+      "label": "export_csv exports the expenses of every month, not only the one asked for",
+      "tier": "works",
+      "hint": "Add expenses in two different months and export one of them."
+    },
+    {
+      "name": "export-does-not-quote-commas",
+      "label": "a comma inside a category or note is not quoted, so import reads the wrong columns",
+      "tier": "robust",
+      "hint": "A note like \"lunch, with team\" must survive export and import. Test the round trip."
+    },
+    {
+      "name": "export-does-not-double-quotes",
+      "label": "a quote inside a field is not doubled",
+      "tier": "robust",
+      "hint": "Put a double quote inside a note and check what export_csv writes."
+    },
+    {
+      "name": "export-command-accepts-any-month-text",
+      "label": "the export command accepts \"2026-13\" and other text that is not a month",
+      "tier": "robust",
+      "hint": "What should \"export\" print for something that is not YYYY-MM? Look at how the report command answers."
+    },
+    {
+      "name": "export-missing-from-help",
+      "label": "the help text does not list the export command",
+      "tier": "robust",
+      "hint": "Run the help command in a test and look for the new command."
+    },
+    {
+      "name": "import-keeps-line-endings",
+      "label": "a CSV line that ends in \\r\\n keeps the \\r in its last field",
+      "tier": "robust",
+      "hint": "Bank exports often use Windows line endings. Import a line that ends in \\r\\n and check the amount or the note."
+    },
+    {
+      "name": "import-error-lines-are-one-too-low",
+      "label": "the line number in an import error is one too low",
+      "tier": "robust",
+      "hint": "Check the exact text of an error, with its line number, for a bad row after the header."
+    },
+    {
+      "name": "import-does-not-trim-the-category",
+      "label": "the category of an imported row keeps its spaces",
+      "tier": "robust",
+      "hint": "Import a row whose category has spaces around it, and look at what is stored."
+    },
+    {
+      "name": "import-header-is-not-skipped",
+      "label": "the header line of a CSV file is imported as a row (and reported as an error)",
+      "tier": "robust",
+      "hint": "Import the text of a whole file, header included, and check that it reports no error."
+    }
+  ]
+}

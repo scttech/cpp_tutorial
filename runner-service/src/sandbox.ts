@@ -55,7 +55,9 @@ export class DockerSandbox implements Sandbox {
 
     // Outer deadline: compile + run + slack. Python enforces the precise limits inside.
     // Debug: the tracer stops the program at wallMs and then still has to write the recording.
-    const deadlineMs = this.cfg.compileMs + job.limits.wallMs + (job.mode === "debug" ? 10_000 : 5000);
+    // Grade: every hidden altered copy of the code is built and run, then the analyzers; a big capstone needs about a minute.
+    const slackMs = job.mode === "debug" ? 10_000 : job.mode === "grade" ? 5000 + this.cfg.compileMs : 5000;
+    const deadlineMs = this.cfg.compileMs + job.limits.wallMs + slackMs;
     let killedByDeadline = false;
     const timer = setTimeout(() => {
       killedByDeadline = true;
