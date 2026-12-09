@@ -6,6 +6,8 @@ const MODES = ["run", "test", "grade", "debug"] as const;
 
 const FILE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_\-./]*$/;
 const MAX_FILES = 24;
+/** Hidden test material can be bulky: a grader may carry one altered copy of the code per mutation. */
+const MAX_TEST_FILES = 64;
 const MAX_FILE_BYTES = 128 * 1024;
 
 /** Only these compiler flags may be passed through. Anything else is rejected. */
@@ -21,15 +23,16 @@ const FLAG_ALLOWLIST: RegExp[] = [
   /^-D[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_.\-]*)?$/,
 ];
 
-const fileMap = z
-  .record(z.string(), z.string().max(MAX_FILE_BYTES))
-  .refine((m) => Object.keys(m).length <= MAX_FILES, "too many files")
-  .refine((m) => Object.keys(m).every((n) => FILE_NAME.test(n) && !n.split("/").includes("..")), "invalid file name");
+const fileMap = (maxFiles: number) =>
+  z
+    .record(z.string(), z.string().max(MAX_FILE_BYTES))
+    .refine((m) => Object.keys(m).length <= maxFiles, "too many files")
+    .refine((m) => Object.keys(m).every((n) => FILE_NAME.test(n) && !n.split("/").includes("..")), "invalid file name");
 
 export const runBodySchema = z.object({
   mode: z.enum(MODES).default("run"),
-  userFiles: fileMap,
-  testFiles: fileMap.default({}),
+  userFiles: fileMap(MAX_FILES),
+  testFiles: fileMap(MAX_TEST_FILES).default({}),
   flags: z
     .array(z.string())
     .max(16)

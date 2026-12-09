@@ -87,6 +87,14 @@ try {
   check(state[0] === false && state[1] === true, "the choices survive a reload");
 
   // ---- no storage: the page still works ----
+  // Opened on 127.0.0.1 (the link Docker Desktop shows), the site moves to localhost, where the progress is, and keeps the route.
+  if (new URL(APP).hostname === "localhost") {
+    const other = await t.newPage();
+    await other.goto(APP.replace("//localhost", "//127.0.0.1") + "/#/warmup");
+    await other.waitForURL(/\/\/localhost:\d+\/#\/warmup/, { timeout: 15000 }).catch(() => {});
+    check(/\/\/localhost:\d+\/#\/warmup/.test(other.url()), `127.0.0.1 redirects to localhost and keeps the route (${other.url()})`);
+  }
+
   const bare = await t.newPage({ init: "Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } });" });
   await bare.goto(`${APP}/#/`);
   await bare.locator("section.module").first().waitFor();

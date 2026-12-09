@@ -1,0 +1,25 @@
+ladder:
+  - level: 1
+    text: "Search (Ctrl+Shift+F) for price_order and for Order{ to see how partners/ uses your code. The ticket asks for a gift_wrap field on Order: Order is built positionally by other teams, and price_order is called with four arguments. Change neither of those."
+  - level: 2
+    text: "Add `bool gift_wrap = false;` as the LAST member of Order in orders/types.hpp. price_order and format_receipt already receive the whole Order, so they can read o.gift_wrap without any new parameter."
+  - level: 3
+    text: "At the end of price_order, the total is round2(net + tax + ship). Gift wrap is not taxed, not discounted and not part of the free-shipping test, so add it at the very end of that sum, once. Define the fee as `inline constexpr double kGiftWrapFee = 3.50;` in types.hpp so the receipt can use it too, and print the line with `snprintf(buf, sizeof buf, \"  %-15s %8.2f\\n\", \"Gift wrap\", kGiftWrapFee);` after the item lines."
+  - level: 4
+    text: |
+      // orders/types.hpp
+      inline constexpr double kGiftWrapFee = 3.50;   // dollars per order (ORD-318)
+      struct Order {
+          int id; std::string customer; std::vector<Line> lines; std::string coupon;
+          bool gift_wrap = false;                    // last, with a default
+      };
+
+      // orders/pricing.cpp, end of price_order
+      double wrap = o.gift_wrap ? kGiftWrapFee : 0.0;
+      return round2(net + tax + ship + wrap);
+
+      // orders/receipt.cpp, after the loop over the lines and before the coupon
+      if (o.gift_wrap) {
+          snprintf(buf, sizeof buf, "  %-15s %8.2f\n", "Gift wrap", kGiftWrapFee);
+          out += buf;
+      }

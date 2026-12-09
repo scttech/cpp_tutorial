@@ -1,0 +1,178 @@
+{
+  "baseline": "Your tests pass on the current pricing.cpp",
+  "baselineFail": "A test fails on the CURRENT pricing.cpp. A characterization test records what the code does today, so the expected value must be what price_order really returns: run the test, read the actual value in the output, and use that (if you think it is wrong, record it anyway and add a comment).",
+  "clean": true,
+  "variants": [
+    {
+      "name": "bulk-starts-at-eleven",
+      "label": "the bulk discount needs 11 of an item instead of 10",
+      "tier": "works",
+      "hint": "Test a line with exactly 10 of one item, and one with 9."
+    },
+    {
+      "name": "bulk-discount-is-six-percent",
+      "label": "the bulk discount is 6% instead of 5%",
+      "tier": "works",
+      "hint": "Price an order with 10 or more of one item and check the exact total."
+    },
+    {
+      "name": "tax-rate-is-eight-percent",
+      "label": "the tax rate is 8% instead of 8.25%",
+      "tier": "works",
+      "hint": "Check the total of an order large enough for the difference to show."
+    },
+    {
+      "name": "save10-takes-fifteen-percent",
+      "label": "SAVE10 takes 15% off instead of 10%",
+      "tier": "works",
+      "hint": "Price an order with the SAVE10 coupon and compare with the same order without it."
+    },
+    {
+      "name": "save5-takes-four-dollars",
+      "label": "SAVE5 takes $4 off instead of $5",
+      "tier": "works",
+      "hint": "Use SAVE5 on an order well above $5."
+    },
+    {
+      "name": "save5-can-go-below-zero",
+      "label": "SAVE5 can take more off than the items cost",
+      "tier": "works",
+      "hint": "What does SAVE5 do to an order that costs less than $5?"
+    },
+    {
+      "name": "vip-discount-missing",
+      "label": "customers named VIP-... get no discount",
+      "tier": "works",
+      "hint": "Price the same order for \"ana\" and for \"VIP-ana\"."
+    },
+    {
+      "name": "freeship-coupon-ignored",
+      "label": "the FREESHIP coupon does not remove shipping",
+      "tier": "works",
+      "hint": "Use FREESHIP on a small order, where shipping would otherwise be charged."
+    },
+    {
+      "name": "unknown-sku-skipped",
+      "label": "an unknown SKU is skipped instead of rejecting the order",
+      "tier": "works",
+      "hint": "What should happen to an order with a product we do not sell?"
+    },
+    {
+      "name": "amounts-are-truncated-not-rounded",
+      "label": "money is rounded down to the cent instead of to the nearest cent",
+      "tier": "works",
+      "hint": "Compare totals where the exact amount has a half cent or more."
+    },
+    {
+      "name": "first-shipping-band-ends-at-400g",
+      "label": "the first shipping band ends at 400 g instead of 500 g",
+      "tier": "works",
+      "hint": "Check an order that weighs exactly 500 g and one a little over (but under $50 of items)."
+    },
+    {
+      "name": "free-shipping-needs-more-than-fifty",
+      "label": "free shipping needs MORE than $50.00 of items instead of at least $50.00",
+      "tier": "robust",
+      "hint": "Is an order of exactly $50.00 shipped free? Find one whose items cost exactly $50.00 and one that costs $49.99."
+    },
+    {
+      "name": "second-shipping-band-ends-at-1900g",
+      "label": "the second shipping band ends at 1900 g instead of 2000 g",
+      "tier": "robust",
+      "hint": "Check an order of about 1995 g with under $50 of items, and one of about 2010 g."
+    },
+    {
+      "name": "save10-must-match-exactly",
+      "label": "SAVE10XYZ and SAVE100 are no longer accepted as SAVE10",
+      "tier": "robust",
+      "hint": "Try coupon codes that merely START with SAVE10."
+    },
+    {
+      "name": "save5-must-match-exactly",
+      "label": "SAVE50 is no longer accepted as SAVE5",
+      "tier": "robust",
+      "hint": "Try a coupon code that merely STARTS with SAVE5."
+    },
+    {
+      "name": "freeship-accepts-prefix",
+      "label": "FREESHIPPING is accepted as FREESHIP",
+      "tier": "robust",
+      "hint": "Is a longer code that starts with FREESHIP accepted?"
+    },
+    {
+      "name": "vip-prefix-is-three-letters",
+      "label": "a customer named \"VIPana\" (no dash) gets the VIP discount",
+      "tier": "robust",
+      "hint": "The VIP prefix is \"VIP-\". What about \"VIPana\" and \"vip-ana\"?"
+    },
+    {
+      "name": "twenty-one-lines-allowed",
+      "label": "an order may have 21 lines",
+      "tier": "robust",
+      "hint": "Check the largest order that is accepted and the smallest that is not."
+    },
+    {
+      "name": "zero-quantity-accepted",
+      "label": "a quantity of 0 is accepted",
+      "tier": "robust",
+      "hint": "What happens to a line with a quantity of 0? And a negative one?"
+    },
+    {
+      "name": "unknown-sku-message-changed",
+      "label": "the error for an unknown SKU is worded differently",
+      "tier": "robust",
+      "hint": "Check the exact error text, not just that there is an error."
+    },
+    {
+      "name": "bad-quantity-message-changed",
+      "label": "the error for a bad quantity is worded differently",
+      "tier": "robust",
+      "hint": "Check the exact error text for a quantity of 0."
+    },
+    {
+      "name": "too-many-lines-message-changed",
+      "label": "the error for too many lines is worded differently",
+      "tier": "robust",
+      "hint": "Check the exact error text for an order with 21 lines."
+    },
+    {
+      "name": "last-error-never-cleared",
+      "label": "last_pricing_error() keeps the old message after a successful call",
+      "tier": "robust",
+      "hint": "Call price_order with a bad order, then with a good one, and read last_pricing_error()."
+    },
+    {
+      "name": "long-messages-not-cut",
+      "label": "long error messages are not cut at 63 characters",
+      "tier": "robust",
+      "hint": "The internal message buffer is 64 bytes. What happens to a very long SKU?"
+    },
+    {
+      "name": "error-buffer-not-cleared",
+      "label": "the caller's error buffer keeps its old text after a successful call",
+      "tier": "robust",
+      "hint": "Pass a buffer that already contains text, with a good order."
+    },
+    {
+      "name": "empty-order-is-priced",
+      "label": "an order with no lines is charged shipping and tax like any other",
+      "tier": "robust",
+      "hint": "What does an order with no lines cost?"
+    },
+    {
+      "name": "vip-discount-before-coupon",
+      "label": "the VIP discount is taken from the subtotal, not from what is left after the coupon",
+      "tier": "robust",
+      "hint": "Combine a coupon with a VIP customer."
+    },
+    {
+      "name": "bulk-line-not-rounded",
+      "label": "a bulk-discounted line is not rounded to the cent before it is added up",
+      "tier": "robust",
+      "hint": "Try an order with several bulk lines, and check each total to the cent."
+    }
+  ],
+  "testSources": [
+    "tests/pricing_test.cpp"
+  ]
+}

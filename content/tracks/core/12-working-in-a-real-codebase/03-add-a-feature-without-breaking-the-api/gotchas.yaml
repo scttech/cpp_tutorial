@@ -1,0 +1,18 @@
+changing-a-public-signature:
+  title: "Changing a function other teams call"
+  text: "Every caller you can't see is part of the contract. Adding or removing a parameter breaks them all at once, usually on release morning. Find the callers first (search the whole codebase), and extend through something they already pass, such as a new field on a struct."
+a-field-in-the-middle-of-an-aggregate:
+  title: "A new field in the middle of a struct"
+  text: "Code that builds a struct by listing its fields in order, `Order{id, customer, lines, coupon}`, depends on that order. Insert a member in the middle and the values slide into the wrong fields, or stop compiling. New members go at the end."
+a-new-field-without-a-default:
+  title: "A new field with no default value"
+  text: "In an aggregate initializer the missing fields are zeroed, but in `Order o;` a plain `bool` is left uninitialized: reading it is undefined behavior. Give every new member a default member initializer (`bool gift_wrap = false;`)."
+defaulted-parameters-are-still-a-new-signature:
+  title: "A defaulted parameter is still a new function"
+  text: "`f(a, b, c = false)` lets old calls compile, but the function now has a different type and a different linker name. Code compiled earlier, plugins and `&f` function pointers no longer match it. Prefer an overload or data on a type that is already passed."
+copying-a-magic-number:
+  title: "The same number written in two files"
+  text: "Typing `3.50` in pricing and again in the receipt works until the fee changes and one place is forgotten. Give the value one name (`inline constexpr double kGiftWrapFee = 3.50;`) in a header both files include."
+the-ticket-says-what-not-to-change:
+  title: "Reading only what the ticket asks for"
+  text: "A good ticket also says what must stay the same: here, old orders priced and printed exactly as before, and partners compiling untouched. Turn those lines into tests before you start, and check them again before you finish."

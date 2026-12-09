@@ -1,0 +1,134 @@
+[
+ {
+  "name": "without-shippingbyweight",
+  "why": "the test group PriceOrder.ShippingByWeight is missing",
+  "edits": [
+   {
+    "file": "tests/pricing_test.cpp",
+    "old": "TEST(PriceOrder, ShippingByWeight) {\n    EXPECT_EQ(cents(price(\"ana\", {{\"MUG\", 1}, {\"PEN\", 10}})), 2706LL);  // 500 g is the last weight in the first shipping band\n    EXPECT_EQ(cents(price(\"ana\", {{\"MUG\", 1}, {\"PEN\", 11}})), 3130LL);  // 515 g: second band\n    EXPECT_EQ(cents(price(\"ana\", {{\"LAMP\", 1}, {\"PEN\", 13}})), 5217LL);  // still the second band\n    EXPECT_EQ(cents(price(\"ana\", {{\"LAMP\", 1}, {\"PEN\", 14}})), 5840LL);  // third band\n    EXPECT_EQ(cents(price(\"ana\", {{\"CHAIR\", 1}})), 9741LL);\n}\n\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "without-shippingisfreeatfiftydollarsofitems",
+  "why": "the test group PriceOrder.ShippingIsFreeAtFiftyDollarsOfItems is missing",
+  "edits": [
+   {
+    "file": "tests/pricing_test.cpp",
+    "old": "TEST(PriceOrder, ShippingIsFreeAtFiftyDollarsOfItems) {\n    EXPECT_EQ(cents(price(\"ana\", {{\"PEN\", 3}, {\"NOTEBOOK\", 1}, {\"MUG\", 4}, {\"STICKER\", 6}})), 5413LL);  // exactly $50.00 of items: free shipping\n    EXPECT_EQ(cents(price(\"ana\", {{\"PEN\", 5}, {\"NOTEBOOK\", 4}, {\"LAMP\", 1}})), 6710LL);  // $49.99: pays shipping\n    EXPECT_EQ(cents(price(\"ana\", {{\"PEN\", 3}, {\"NOTEBOOK\", 1}, {\"MUG\", 4}, {\"STICKER\", 6}, {\"STICKER\", 1}}, \"SAVE5\")), 5777LL);  // the coupon takes the items under $50\n}\n\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "without-mixedorders",
+  "why": "the test group PriceOrder.MixedOrders is missing",
+  "edits": [
+   {
+    "file": "tests/pricing_test.cpp",
+    "old": "TEST(PriceOrder, MixedOrders) {\n    EXPECT_EQ(cents(price(\"ana\", {{\"PEN\", 2}, {\"MUG\", 1}, {\"NOTEBOOK\", 3}})), 3493LL);\n    EXPECT_EQ(cents(price(\"VIP-bo\", {{\"LAMP\", 1}, {\"PEN\", 10}}, \"SAVE10\")), 4369LL);\n    EXPECT_EQ(cents(price(\"cy\", {{\"MUG\", 3}, {\"STICKER\", 12}, {\"PEN\", 1}}, \"SAVE5\")), 4529LL);\n    EXPECT_EQ(cents(price(\"cy\", {{\"NOTEBOOK\", 7}, {\"MUG\", 2}}, \"SAVE10\")), 6119LL);\n    EXPECT_EQ(cents(price(\"VIP-di\", {{\"MUG\", 10}, {\"MUG\", 10}})), 18121LL);\n    EXPECT_EQ(cents(price(\"ed\", {{\"STICKER\", 3}, {\"STICKER\", 4}})), 1249LL);\n    EXPECT_EQ(cents(price(\"fy\", {{\"PEN\", 11}, {\"NOTEBOOK\", 10}, {\"STICKER\", 10}}, \"SAVE10\")), 6302LL);\n    EXPECT_EQ(cents(price(\"VIP-gu\", {{\"PEN\", 1}}, \"SAVE10\")), 614LL);\n    EXPECT_EQ(cents(price(\"hu\", {{\"NOTEBOOK\", 1}}, \"SAVE5\")), 499LL);\n}\n\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "without-anemptyordercostsnothing",
+  "why": "the test group PriceOrder.AnEmptyOrderCostsNothing is missing",
+  "edits": [
+   {
+    "file": "tests/pricing_test.cpp",
+    "old": "TEST(PriceOrder, AnEmptyOrderCostsNothing) {\n    EXPECT_EQ(cents(price(\"ana\", {})), 0LL);\n    EXPECT_EQ(cents(price(\"ana\", {}, \"SAVE10\")), 0LL);\n}\n\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "without-couponsarematchedbytheirfirstletters",
+  "why": "the test group Quirks.CouponsAreMatchedByTheirFirstLetters is missing",
+  "edits": [
+   {
+    "file": "tests/pricing_test.cpp",
+    "old": "TEST(Quirks, CouponsAreMatchedByTheirFirstLetters) {\n    EXPECT_EQ(cents(price(\"ana\", {{\"PEN\", 3}}, \"SAVE10XYZ\")), 850LL);  // \"SAVE10XYZ\" counts as SAVE10\n    EXPECT_EQ(cents(price(\"ana\", {{\"PEN\", 3}}, \"SAVE100\")), 850LL);  // \"SAVE100\" starts with SAVE10\n    EXPECT_EQ(cents(price(\"ana\", {{\"PEN\", 3}}, \"SAVE50\")), 499LL);  // \"SAVE50\" starts with SAVE5\n}\n\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "without-freeshipmustbespelledexactly",
+  "why": "the test group Quirks.FreeShipMustBeSpelledExactly is missing",
+  "edits": [
+   {
+    "file": "tests/pricing_test.cpp",
+    "old": "TEST(Quirks, FreeShipMustBeSpelledExactly) {\n    EXPECT_EQ(cents(price(\"ana\", {{\"PEN\", 3}}, \"FREESHIPPING\")), 889LL);  // not exactly FREESHIP: no free shipping\n}\n\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "without-couponsandvipprefixarecasesensitive",
+  "why": "the test group Quirks.CouponsAndVipPrefixAreCaseSensitive is missing",
+  "edits": [
+   {
+    "file": "tests/pricing_test.cpp",
+    "old": "TEST(Quirks, CouponsAndVipPrefixAreCaseSensitive) {\n    EXPECT_EQ(cents(price(\"ana\", {{\"PEN\", 3}}, \"save10\")), 889LL);  // lower case: ignored\n    EXPECT_EQ(cents(price(\"vip-ana\", {{\"PEN\", 3}})), 889LL);  // lower case: no VIP discount\n    EXPECT_EQ(cents(price(\"VIPana\", {{\"PEN\", 3}})), 889LL);  // needs the dash: no VIP discount\n    EXPECT_EQ(cents(price(\"ana\", {{\"PEN\", 3}}, \"BOGUS\")), 889LL);  // an unknown coupon is silently ignored\n}\n\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "without-thefirstbadlinewinsandanunknownskuisreportedbeforeitsquantity",
+  "why": "the test group Errors.TheFirstBadLineWinsAndAnUnknownSkuIsReportedBeforeItsQuantity is missing",
+  "edits": [
+   {
+    "file": "tests/pricing_test.cpp",
+    "old": "TEST(Errors, TheFirstBadLineWinsAndAnUnknownSkuIsReportedBeforeItsQuantity) {\n    EXPECT_EQ(error_of(Order{1, \"ana\", {{\"PEN\", 0}, {\"TEAPOT\", 1}}, \"\"}), \"bad quantity for PEN\");\n    EXPECT_EQ(error_of(Order{1, \"ana\", {{\"TEAPOT\", 1}, {\"PEN\", 0}}, \"\"}), \"unknown sku: TEAPOT\");\n    EXPECT_EQ(error_of(Order{1, \"ana\", {{\"TEAPOT\", 0}}, \"\"}), \"unknown sku: TEAPOT\");\n}\n\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "without-anordermayhavetwentylinesbutnottwentyone",
+  "why": "the test group Errors.AnOrderMayHaveTwentyLinesButNotTwentyOne is missing",
+  "edits": [
+   {
+    "file": "tests/pricing_test.cpp",
+    "old": "TEST(Errors, AnOrderMayHaveTwentyLinesButNotTwentyOne) {\n    std::vector<Line> lines(20, Line{\"PEN\", 1});\n    EXPECT_GT(price(\"ana\", lines), 0.0);\n    lines.push_back(Line{\"PEN\", 1});\n    char err[64];\n    const Order too_many{1, \"ana\", lines, \"\"};\n    EXPECT_EQ(cents(price_order(too_many, catalog(), err, sizeof err)), -100LL);\n    EXPECT_STREQ(err, \"too many lines (max 20)\");\n}\n\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "without-thebufferisclearedonsuccess",
+  "why": "the test group Errors.TheBufferIsClearedOnSuccess is missing",
+  "edits": [
+   {
+    "file": "tests/pricing_test.cpp",
+    "old": "TEST(Errors, TheBufferIsClearedOnSuccess) {\n    char err[64] = \"left over\";\n    const Order ok{1, \"ana\", {{\"PEN\", 1}}, \"\"};\n    EXPECT_EQ(cents(price_order(ok, catalog(), err, sizeof err)), 629LL);\n    EXPECT_STREQ(err, \"\");\n}\n\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "without-lastpricingerrorremembersthelatestmessageandsuccessclearsit",
+  "why": "the test group Errors.LastPricingErrorRemembersTheLatestMessageAndSuccessClearsIt is missing",
+  "edits": [
+   {
+    "file": "tests/pricing_test.cpp",
+    "old": "TEST(Errors, LastPricingErrorRemembersTheLatestMessageAndSuccessClearsIt) {\n    const Order bad{1, \"ana\", {{\"TEAPOT\", 1}}, \"\"};\n    price_order(bad, catalog(), nullptr, 0);\n    EXPECT_STREQ(last_pricing_error(), \"unknown sku: TEAPOT\");\n    const Order ok{1, \"ana\", {{\"PEN\", 1}}, \"\"};\n    price_order(ok, catalog(), nullptr, 0);\n    EXPECT_STREQ(last_pricing_error(), \"\");\n}\n\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "without-amessagelongerthantheinternalbufferiscutatsixtythreecharacters",
+  "why": "the test group Errors.AMessageLongerThanTheInternalBufferIsCutAtSixtyThreeCharacters is missing",
+  "edits": [
+   {
+    "file": "tests/pricing_test.cpp",
+    "old": "TEST(Errors, AMessageLongerThanTheInternalBufferIsCutAtSixtyThreeCharacters) {\n    const Order bad{1, \"ana\", {{std::string(70, 'A'), 1}}, \"\"};\n    price_order(bad, catalog(), nullptr, 0);\n    EXPECT_EQ(std::strlen(last_pricing_error()), 63u);\n    EXPECT_EQ(std::string(last_pricing_error()), \"unknown sku: \" + std::string(50, 'A'));\n}\n",
+    "new": ""
+   }
+  ]
+ }
+]

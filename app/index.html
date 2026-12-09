@@ -2,6 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Progress is stored per origin, and localhost and 127.0.0.1 are different origins: opened on one, you would see
+      // an empty course that is full on the other. Always use localhost (the path and #route are kept).
+      if (location.hostname === "127.0.0.1") location.replace(location.href.replace("//127.0.0.1", "//localhost"));
+    </script>
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CPP: Zero to Hero</title>

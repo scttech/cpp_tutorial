@@ -1,0 +1,15 @@
+fixing-what-looks-wrong:
+  title: "Fixing a quirk while you record it"
+  text: "SAVE50 gives a $5 discount because the code only compares the first 5 letters. It looks like a bug, but a characterization test records what happens today. Record it, comment it, and raise it as a separate ticket."
+expected-values-from-the-spec:
+  title: "Expecting what the code should do"
+  text: "A characterization test is not a specification. Work out the expected value from your head and you may be right and still fail, or be wrong and not notice. Run the code, read the real value from the failure, and record that."
+one-giant-test:
+  title: "One giant test"
+  text: "When forty checks live in one TEST, the first failure hides the rest, and the name tells you nothing. Group related cases into small tests with names that say which behaviour broke, such as ShippingByWeight."
+testing-only-the-happy-path:
+  title: "Recording only the sunny cases"
+  text: "Most surprises in old code sit at the edges: exactly $50.00, exactly 500 g, 20 lines against 21, a bad SKU, an empty order. A safety net with holes lets the refactoring through at exactly those places."
+copying-the-implementation-into-the-test:
+  title: "Copying the formula into the test"
+  text: "If the test computes 0.0825 * subtotal itself, it passes as long as code and test agree, even when both are wrong, and it changes together with the code. Record plain numbers, such as 889 cents for one pen."

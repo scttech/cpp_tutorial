@@ -363,6 +363,7 @@ def grade(files, tests, flags, libs, lim, result, env):
     lines = [protocol_line(manifest.get("baseline", "Your tests pass on the correct code"), "works", "pass" if passed else "fail",
                            None if passed else manifest.get("baselineFail", "Your tests fail even though the code under test is correct. Fix the tests first (see the output)."))]
     deadline = time.monotonic() + compile_s
+    shared_objs = None
     for i, v in enumerate(variants):
         name = v.get("label") or v["name"]
         tier = v.get("tier", "works")
@@ -378,8 +379,34 @@ def grade(files, tests, flags, libs, lim, result, env):
         if left <= 0:
             lines.append(protocol_line(name, tier, "error", "ran out of time before this check"))
             continue
-        built = run_capped(["clang++", *flags, "-isystem/opt/zth/include", "-I" + vdir, *[f"{vdir}/{n}" for n in user_sources], *link_flags(libs),
-                            "-o", f"{vdir}/a.out"], "", left, 262144)
+        # Only the files the variant replaces are compiled again; the other objects come from one compile of the learner's files.
+        # A variant that replaces a header (or adds a file) is compiled from scratch.
+        changed = [k[len(prefix):] for k in tests if k.startswith(prefix)]
+        cc = ["clang++", *flags, "-isystem/opt/zth/include", "-I" + vdir]
+        if changed and all(n in user_sources for n in changed):
+            if shared_objs is None:
+                shared_objs = {}
+                os.makedirs(f"{WORK}/gobj", exist_ok=True)
+                for j, n in enumerate(user_sources):
+                    o = f"{WORK}/gobj/{j}.o"
+                    r = run_capped(["clang++", *flags, "-isystem/opt/zth/include", "-I" + WORK, "-c", f"{WORK}/{n}", "-o", o], "", max(deadline - time.monotonic(), 1), 262144)
+                    shared_objs[n] = o if r["exitCode"] == 0 and not r["timedOut"] else None
+            objs = []
+            built = {"timedOut": False, "exitCode": 0, "stderr": ""}
+            for n in user_sources:
+                if n in changed or shared_objs.get(n) is None:
+                    o = f"{vdir}/{n.replace('/', '_')}.o"
+                    r = run_capped([*cc, "-c", f"{vdir}/{n}", "-o", o], "", max(deadline - time.monotonic(), 1), 262144)
+                    if r["timedOut"] or r["exitCode"] != 0:
+                        built = r
+                        break
+                    objs.append(o)
+                else:
+                    objs.append(shared_objs[n])
+            if built["exitCode"] == 0 and not built["timedOut"]:
+                built = run_capped([*cc, *objs, *link_flags(libs), "-o", f"{vdir}/a.out"], "", max(deadline - time.monotonic(), 1), 262144)
+        else:
+            built = run_capped([*cc, *[f"{vdir}/{n}" for n in user_sources], *link_flags(libs), "-o", f"{vdir}/a.out"], "", left, 262144)
         if built["timedOut"] or built["exitCode"] != 0:
             lines.append(protocol_line(name, tier, "error", "your tests do not compile against this variant: " + built["stderr"][:300]))
             continue

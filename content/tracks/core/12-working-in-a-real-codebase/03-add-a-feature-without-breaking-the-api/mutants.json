@@ -1,0 +1,197 @@
+[
+ {
+  "name": "field-in-the-middle",
+  "why": "the new field is declared before the lines, so the positional Order{id, customer, lines, coupon} of other teams no longer compiles",
+  "edits": [
+   {
+    "file": "orders/types.hpp",
+    "old": "    bool gift_wrap = false;  // ORD-318. Added last, with a default, so Order{id, customer, lines, coupon} keeps compiling.\n",
+    "new": ""
+   },
+   {
+    "file": "orders/types.hpp",
+    "old": "    std::vector<Line> lines;\n",
+    "new": "    bool gift_wrap = false;\n    std::vector<Line> lines;\n"
+   }
+  ],
+  "extraFiles": {
+   "EXPECT_COMPILE_FAIL": "The build itself must reject this change.\n"
+  }
+ },
+ {
+  "name": "extra-parameter-on-price-order",
+  "why": "price_order gets a fifth, defaulted parameter: callers still compile, but the function other teams link against is gone",
+  "edits": [
+   {
+    "file": "orders/pricing.hpp",
+    "old": "double price_order(const Order& o, const Catalog& c, char* error, int error_size);",
+    "new": "double price_order(const Order& o, const Catalog& c, char* error, int error_size, bool gift_wrap = false);"
+   },
+   {
+    "file": "orders/pricing.cpp",
+    "old": "double price_order(const Order& o, const Catalog& c, char* error, int error_size) {",
+    "new": "double price_order(const Order& o, const Catalog& c, char* error, int error_size, bool) {"
+   }
+  ],
+  "extraFiles": {
+   "EXPECT_COMPILE_FAIL": "The build itself must reject this change.\n"
+  }
+ },
+ {
+  "name": "field-without-a-default",
+  "why": "the field has no default value",
+  "edits": [
+   {
+    "file": "orders/types.hpp",
+    "old": "    bool gift_wrap = false;  // ORD-318. Added last, with a default, so Order{id, customer, lines, coupon} keeps compiling.\n",
+    "new": "    bool gift_wrap;\n"
+   }
+  ]
+ },
+ {
+  "name": "wrap-is-taxed",
+  "why": "gift wrap is added before tax is computed",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "    double net = subtotal - discount;\n",
+    "new": "    double net = subtotal - discount + (o.gift_wrap ? kGiftWrapFee : 0.0);\n"
+   },
+   {
+    "file": "orders/pricing.cpp",
+    "old": "    double wrap = o.gift_wrap ? kGiftWrapFee : 0.0;\n    return round2(net + tax + ship + wrap);\n",
+    "new": "    return round2(net + tax + ship);\n"
+   }
+  ]
+ },
+ {
+  "name": "wrap-is-discounted",
+  "why": "the coupon and VIP discounts apply to the gift wrap as well",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "        subtotal += line;\n",
+    "new": "        subtotal += line;\n"
+   },
+   {
+    "file": "orders/pricing.cpp",
+    "old": "    double discount = 0;\n",
+    "new": "    if (o.gift_wrap) subtotal += kGiftWrapFee;\n    double discount = 0;\n"
+   },
+   {
+    "file": "orders/pricing.cpp",
+    "old": "    double wrap = o.gift_wrap ? kGiftWrapFee : 0.0;\n    return round2(net + tax + ship + wrap);\n",
+    "new": "    return round2(net + tax + ship);\n"
+   }
+  ]
+ },
+ {
+  "name": "wrap-counts-for-free-shipping",
+  "why": "the free-shipping test looks at the items plus the wrap",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "(free_ship || net >= FREE_SHIP_OVER)",
+    "new": "(free_ship || net + (o.gift_wrap ? kGiftWrapFee : 0.0) >= FREE_SHIP_OVER)"
+   }
+  ]
+ },
+ {
+  "name": "wrap-per-line",
+  "why": "the wrap fee is charged once per line",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "    double wrap = o.gift_wrap ? kGiftWrapFee : 0.0;\n",
+    "new": "    double wrap = o.gift_wrap ? kGiftWrapFee * static_cast<double>(o.lines.size()) : 0.0;\n"
+   }
+  ]
+ },
+ {
+  "name": "wrap-never-priced",
+  "why": "the field exists and the receipt shows it, but the price ignores it",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "    double wrap = o.gift_wrap ? kGiftWrapFee : 0.0;\n    return round2(net + tax + ship + wrap);\n",
+    "new": "    return round2(net + tax + ship);\n"
+   }
+  ]
+ },
+ {
+  "name": "receipt-without-wrap-line",
+  "why": "the price includes the wrap but the receipt does not show it",
+  "edits": [
+   {
+    "file": "orders/receipt.cpp",
+    "old": "    if (o.gift_wrap) {\n        snprintf(buf, sizeof buf, \"  %-15s %8.2f\\n\", \"Gift wrap\", kGiftWrapFee);\n        out += buf;\n    }\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "receipt-wrap-line-after-total",
+  "why": "the receipt prints the gift wrap line at the very end",
+  "edits": [
+   {
+    "file": "orders/receipt.cpp",
+    "old": "    if (o.gift_wrap) {\n        snprintf(buf, sizeof buf, \"  %-15s %8.2f\\n\", \"Gift wrap\", kGiftWrapFee);\n        out += buf;\n    }\n",
+    "new": ""
+   },
+   {
+    "file": "orders/receipt.cpp",
+    "old": "    return out;\n",
+    "new": "    if (o.gift_wrap) out += \"  Gift wrap           3.50\"+std::string(1, 10);\n    return out;\n"
+   }
+  ]
+ },
+ {
+  "name": "receipt-misaligned-wrap-line",
+  "why": "the gift wrap amount is not lined up with the items",
+  "edits": [
+   {
+    "file": "orders/receipt.cpp",
+    "old": "\"  %-15s %8.2f",
+    "new": "\"  %-12s %8.2f"
+   }
+  ]
+ },
+ {
+  "name": "fee-written-twice",
+  "why": "the receipt has its own copy of 3.50",
+  "edits": [
+   {
+    "file": "orders/receipt.cpp",
+    "old": "\"Gift wrap\", kGiftWrapFee);",
+    "new": "\"Gift wrap\", 3.50);"
+   },
+   {
+    "file": "orders/types.hpp",
+    "old": "inline constexpr double kGiftWrapFee = 3.50;",
+    "new": "inline constexpr double kGiftWrapFee = 3.50;\ninline constexpr double kOtherFee = 3.50;"
+   }
+  ]
+ },
+ {
+  "name": "wrap-on-an-empty-order",
+  "why": "an order with no lines is charged the wrap",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "    if (o.lines.empty()) return 0.0;\n",
+    "new": "    if (o.lines.empty()) return o.gift_wrap ? kGiftWrapFee : 0.0;\n"
+   }
+  ]
+ },
+ {
+  "name": "refactor-slips-the-tax-rate",
+  "why": "existing orders change: the tax rate constant is mistyped while the code is touched",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "#define TAX_RATE 0.0825",
+    "new": "#define TAX_RATE 0.0820"
+   }
+  ]
+ }
+]

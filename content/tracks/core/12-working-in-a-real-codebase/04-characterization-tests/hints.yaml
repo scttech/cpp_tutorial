@@ -1,0 +1,24 @@
+ladder:
+  - level: 1
+    text: "Do not work out the prices yourself. Run Tests: the starter test fails and the message shows what price_order() really returned (\"Which is: 629\"). Copy that number into the test. Repeat for other orders: pick one, guess anything, run, record the real value."
+  - level: 2
+    text: "Cover each rule in pricing.cpp with a few orders: the bulk discount (9 against 10 of one item), SAVE10, SAVE5, FREESHIP, the VIP- prefix, tax, and the three shipping bands. Then cover the edges: exactly $50.00 of items, exactly 500 g and 2000 g, coupons that only START like a real one (SAVE10XYZ, SAVE50)."
+  - level: 3
+    text: "Add the failures, too: an unknown SKU, a quantity of 0, 21 lines against 20, an empty order. For each, check the return value (-1) AND the exact message in the error buffer, and what last_pricing_error() says after a later successful call. Give each group its own small TEST."
+  - level: 4
+    text: |
+      // Mixed examples. The numbers are what the code returned today.
+      TEST(PriceOrder, BulkDiscountStartsAtTenOfOneItem) {
+          EXPECT_EQ(cents(price("ana", {{"PEN", 9}})), 1668LL);
+          EXPECT_EQ(cents(price("ana", {{"PEN", 10}})), 1733LL);
+      }
+      TEST(Quirks, CouponsAreMatchedByTheirFirstLetters) {
+          EXPECT_EQ(cents(price("ana", {{"PEN", 3}}, "SAVE100")), 850LL);  // starts with SAVE10: counts as SAVE10
+          EXPECT_EQ(cents(price("ana", {{"PEN", 3}}, "SAVE50")), 499LL);   // starts with SAVE5: counts as SAVE5
+      }
+      TEST(Errors, AnUnknownSkuIsRejected) {
+          char err[64];
+          const Order o{1, "ana", {{"TEAPOT", 1}}, ""};
+          EXPECT_EQ(cents(price_order(o, catalog(), err, sizeof err)), -100LL);
+          EXPECT_STREQ(err, "unknown sku: TEAPOT");
+      }
