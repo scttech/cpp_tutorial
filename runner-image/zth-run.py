@@ -340,7 +340,9 @@ def debug(files, tests, flags, libs, stdin_data, test_name, lim, result):
 
 def grade(files, tests, flags, libs, lim, result, env):
     """tests/grade.json lists the variants; each one overlays files from tests/variants/<name>/. The learner's tests must PASS on the
-    correct code and FAIL on every variant (a variant the tests do not notice is a bug the tests cannot catch)."""
+    correct code and FAIL on every variant (a variant the tests do not notice is a bug the tests cannot catch).
+    "baselineFail" replaces the message for tests that fail on the learner's code: in a fix-the-bug lesson, a failing test before the
+    fix is a step forward, not a mistake in the tests."""
     manifest = json.loads(tests["grade.json"])
     variants = manifest.get("variants", [])
     user_sources = [n for n in files if is_source(n)]
@@ -359,7 +361,7 @@ def grade(files, tests, flags, libs, lim, result, env):
     result.update(base)
     passed = base["exitCode"] == 0 and not base["timedOut"] and not base["signal"]
     lines = [protocol_line(manifest.get("baseline", "Your tests pass on the correct code"), "works", "pass" if passed else "fail",
-                           None if passed else "Your tests fail even though the code under test is correct. Fix the tests first (see the output).")]
+                           None if passed else manifest.get("baselineFail", "Your tests fail even though the code under test is correct. Fix the tests first (see the output)."))]
     deadline = time.monotonic() + compile_s
     for i, v in enumerate(variants):
         name = v.get("label") or v["name"]

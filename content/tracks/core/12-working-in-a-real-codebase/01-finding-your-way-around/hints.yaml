@@ -1,0 +1,16 @@
+ladder:
+  - level: 1
+    text: "Open README.md first: its table says which folder owns what. Then open main.cpp and follow the calls one at a time. Use Ctrl+F inside a file to find a name, and the file tree to jump between files."
+  - level: 2
+    text: "Top-down for questions 1 to 4: main.cpp calls tally::dispatch (commands.cpp), dispatch calls one cmd_ function per command, and each of those calls into money, date, ledger, budget or csv. For each question, find the command that does the job, then follow the call that does the actual work."
+  - level: 3
+    text: "Questions 5 to 7 need more than one step. 5: parse_date checks the day against days_in_month, and days_in_month asks a helper about February. 6: monthly_report prints numbers it gets from the Ledger; which Ledger function returns a map of category to Money? 7: search every .cpp for 'check(' and skip the definition itself."
+  - level: 4
+    text: |
+      1: tally/money.cpp:parse_money
+      2: tally/commands.cpp:dispatch
+      3: tally/budget.cpp:Budget::check
+      4: tally/csv.cpp:split_csv_line
+      5: tally/date.cpp:is_leap
+      6: tally/ledger.cpp:Ledger::total_by_category
+      7: tally/report.cpp:monthly_report

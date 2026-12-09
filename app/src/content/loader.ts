@@ -5,17 +5,23 @@ import type { HintLevel, Lesson, LessonMeta, Module } from "./types";
 // Content lives in /content at the repo root (shared with the CI validator and, later, the runner).
 
 // Light assets are bundled up front; tests and solutions are lazy chunks.
-const eager = import.meta.glob(
-  [
-    "../../../content/tracks/**/*.{yaml,md,cpp,hpp,h,txt}",
-    "!../../../content/tracks/**/tests/**",
-    "!../../../content/tracks/**/solution/**",
-    "!../../../content/tracks/**/mutants/**",
-  ],
-  { query: "?raw", import: "default", eager: true },
-) as Record<string, string>;
-const lazyTests = import.meta.glob("../../../content/tracks/**/tests/**/*", { query: "?raw", import: "default" }) as Record<string, () => Promise<string>>;
-const lazySolutions = import.meta.glob("../../../content/tracks/**/solution/**/*", { query: "?raw", import: "default" }) as Record<string, () => Promise<string>>;
+// A starter may have folders of its own, including one called tests/ (a project's unit tests), so the starter files have their
+// own glob (every file type: a lesson can hand out a .diff or a .txt) and the other globs leave starter/ and mutants/ alone.
+const eager = {
+  ...import.meta.glob(
+    [
+      "../../../content/tracks/**/*.{yaml,md}",
+      "!../../../content/tracks/**/tests/**",
+      "!../../../content/tracks/**/solution/**",
+      "!../../../content/tracks/**/starter/**",
+      "!../../../content/tracks/**/mutants/**",
+    ],
+    { query: "?raw", import: "default", eager: true },
+  ),
+  ...import.meta.glob("../../../content/tracks/**/starter/**/*", { query: "?raw", import: "default", eager: true }),
+} as Record<string, string>;
+const lazyTests = import.meta.glob(["../../../content/tracks/**/tests/**/*", "!../../../content/tracks/**/starter/**", "!../../../content/tracks/**/mutants/**"], { query: "?raw", import: "default" }) as Record<string, () => Promise<string>>;
+const lazySolutions = import.meta.glob(["../../../content/tracks/**/solution/**/*", "!../../../content/tracks/**/mutants/**"], { query: "?raw", import: "default" }) as Record<string, () => Promise<string>>;
 
 async function loadDir(group: Record<string, () => Promise<string>>, dir: string, sub: string) {
   const prefix = `${dir}/${sub}/`;

@@ -1,0 +1,117 @@
+[
+ {
+  "name": "fix-reverted",
+  "why": "the bug is still there: only the test was added",
+  "edits": [
+   {
+    "file": "tally/money.cpp",
+    "old": "    if (frac.size() == 1) cents += to_int(frac) * 10;  // \"12.5\" is 12 and 5 tenths (#142)\n    if (frac.size() == 2) cents += to_int(frac);\n",
+    "new": "    if (!frac.empty()) cents += to_int(frac);\n"
+   }
+  ]
+ },
+ {
+  "name": "no-regression-test",
+  "why": "the code is fixed but no test reproduces the issue",
+  "edits": [
+   {
+    "file": "tests/money_test.cpp",
+    "old": "// #142: one digit after the point is tenths. \"12.5\" was read as 12.05.\nTEST(ParseMoney, OneDecimalIsTenths_Issue142) {\n    EXPECT_EQ(parse_money(\"12.5\"), Money{1250});\n    EXPECT_EQ(parse_money(\"4.9\"), Money{490});\n    EXPECT_EQ(parse_money(\"0.5\"), Money{50});\n    EXPECT_EQ(parse_money(\"-2.5\"), Money{-250});\n}\n\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "test-only-says-not-1205",
+  "why": "the new test only checks that the answer is not 12.05",
+  "edits": [
+   {
+    "file": "tests/money_test.cpp",
+    "old": "// #142: one digit after the point is tenths. \"12.5\" was read as 12.05.\nTEST(ParseMoney, OneDecimalIsTenths_Issue142) {\n    EXPECT_EQ(parse_money(\"12.5\"), Money{1250});\n    EXPECT_EQ(parse_money(\"4.9\"), Money{490});\n    EXPECT_EQ(parse_money(\"0.5\"), Money{50});\n    EXPECT_EQ(parse_money(\"-2.5\"), Money{-250});\n}\n\n",
+    "new": "// #142\nTEST(ParseMoney, OneDecimal_Issue142) { EXPECT_NE(parse_money(\"12.5\"), Money{1205}); }\n\n"
+   }
+  ]
+ },
+ {
+  "name": "fix-multiplies-every-fraction",
+  "why": "the fix multiplies two-digit fractions by 10 too",
+  "edits": [
+   {
+    "file": "tally/money.cpp",
+    "old": "    if (frac.size() == 1) cents += to_int(frac) * 10;  // \"12.5\" is 12 and 5 tenths (#142)\n    if (frac.size() == 2) cents += to_int(frac);\n",
+    "new": "    if (!frac.empty()) cents += to_int(frac) * 10;  // #142\n"
+   }
+  ]
+ },
+ {
+  "name": "fix-forgets-the-sign",
+  "why": "the one-decimal path returns before the sign is applied",
+  "edits": [
+   {
+    "file": "tally/money.cpp",
+    "old": "    if (frac.size() == 1) cents += to_int(frac) * 10;  // \"12.5\" is 12 and 5 tenths (#142)\n    if (frac.size() == 2) cents += to_int(frac);\n",
+    "new": "    if (frac.size() == 1) return Money{cents + to_int(frac) * 10};  // #142\n    if (frac.size() == 2) cents += to_int(frac);\n"
+   }
+  ]
+ },
+ {
+  "name": "fix-rejects-one-decimal",
+  "why": "the fix rejects one decimal instead of reading it",
+  "edits": [
+   {
+    "file": "tally/money.cpp",
+    "old": "(frac.size() > 2 ||",
+    "new": "(frac.size() != 2 ||"
+   }
+  ]
+ },
+ {
+  "name": "fix-accepts-three-decimals",
+  "why": "the fix also loosens the limit on digits after the point",
+  "edits": [
+   {
+    "file": "tally/money.cpp",
+    "old": "(frac.size() > 2 ||",
+    "new": "(frac.size() > 3 ||"
+   }
+  ]
+ },
+ {
+  "name": "no-negative-in-the-test",
+  "why": "the new test has no negative amount",
+  "edits": [
+   {
+    "file": "tests/money_test.cpp",
+    "old": "    EXPECT_EQ(parse_money(\"-2.5\"), Money{-250});\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "old-test-deleted",
+  "why": "the TwoDecimals test was deleted",
+  "edits": [
+   {
+    "file": "tests/money_test.cpp",
+    "old": "TEST(ParseMoney, TwoDecimals) {\n    EXPECT_EQ(parse_money(\"42.50\"), Money{4250});\n    EXPECT_EQ(parse_money(\"0.07\"), Money{7});\n}\n\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "issue-not-named",
+  "why": "neither the new test's name nor a comment says which issue it is for",
+  "edits": [
+   {
+    "file": "tests/money_test.cpp",
+    "old": "// #142: one digit after the point is tenths. \"12.5\" was read as 12.05.\nTEST(ParseMoney, OneDecimalIsTenths_Issue142)",
+    "new": "TEST(ParseMoney, OneDecimalIsTenths)"
+   },
+   {
+    "file": "tally/money.cpp",
+    "old": "  // \"12.5\" is 12 and 5 tenths (#142)",
+    "new": ""
+   }
+  ]
+ }
+]

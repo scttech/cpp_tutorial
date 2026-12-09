@@ -1,0 +1,18 @@
+reading-every-file-top-to-bottom:
+  title: "Reading every file from top to bottom"
+  text: "A real codebase has hundreds or thousands of files; nobody reads them all, and nobody remembers what they read that way. Start from a question (\"where is the amount parsed?\") and read only the path that answers it. Understanding grows one question at a time."
+the-readme-is-the-map:
+  title: "Skipping the README and the folder layout"
+  text: "The README, the folder names and the build file (CMakeLists.txt, Makefile) are the map someone already drew for you. Five minutes there tells you which folder owns what, where the entry point is and which conventions to follow. Maps go stale, so trust the code when they disagree."
+declaration-is-not-definition:
+  title: "The header is not where the code is"
+  text: "A `.hpp` usually only *declares* a function: its name, parameters and a comment. The body, the code that runs, is in the matching `.cpp`. When you report where something happens, name the file with the body. Templates and `inline` functions are the exception: their bodies live in the header."
+the-printer-is-not-the-calculator:
+  title: "Stopping at the function that prints the result"
+  text: "The function that shows a number is rarely the one that computes it. `monthly_report` prints the totals, but `Ledger::total_by_category` adds them up. When you are hunting a wrong number, follow where the value comes from, not where it goes."
+find-the-callers:
+  title: "Following calls down but never up"
+  text: "Reading from `main` downwards answers \"what does this do?\". Bug reports usually need the other direction: \"who calls this, and with what?\". Search for the name followed by `(` (`grep -rn \"check(\" src/`, `git grep`, or \"Find All References\" in an IDE) and skip the hits that are the definition or a comment."
+the-pattern-has-exceptions:
+  title: "Assuming the pattern holds everywhere"
+  text: "Every command in tally has a `cmd_` function except `import`, which is handled inline in `dispatch`. Real code is like that: patterns hold mostly, and the exceptions are where you get lost. When a search for the expected name finds nothing, go back to the place that chooses between the cases (here, `dispatch`) and read it."

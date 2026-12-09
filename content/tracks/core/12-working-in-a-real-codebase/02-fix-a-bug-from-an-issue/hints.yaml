@@ -1,0 +1,23 @@
+ladder:
+  - level: 1
+    text: "Start with the test, not the fix. In tests/money_test.cpp add TEST(ParseMoney, OneDecimalIsTenths_Issue142) that expects parse_money(\"12.5\") to be Money{1250}. Run Tests: it must fail on the code you started with. That failure is the bug, reproduced."
+  - level: 2
+    text: "In parse_money (tally/money.cpp), frac holds the digits after the point. The last step adds to_int(frac) cents whatever its length, so \"5\" adds 5 cents. One digit is tenths of a dollar (×10 cents); two digits are cents."
+  - level: 3
+    text: "Replace the line that adds the fraction with two lines: if frac has one digit, add to_int(frac) * 10; if it has two, add to_int(frac). Keep the sign handling after it, so -2.5 becomes -250. Then add more lines to your test: 4.9, 0.5 and -2.5. Keep every test that was already in the file."
+  - level: 4
+    text: |
+      // tally/money.cpp, in parse_money
+      std::int64_t cents = to_int(whole) * 100;
+      if (frac.size() == 1) cents += to_int(frac) * 10;  // "12.5" is 12 and 5 tenths (#142)
+      if (frac.size() == 2) cents += to_int(frac);
+      return Money{negative ? -cents : cents};
+
+      // tests/money_test.cpp
+      // #142: one digit after the point is tenths. "12.5" was read as 12.05.
+      TEST(ParseMoney, OneDecimalIsTenths_Issue142) {
+          EXPECT_EQ(parse_money("12.5"), Money{1250});
+          EXPECT_EQ(parse_money("4.9"), Money{490});
+          EXPECT_EQ(parse_money("0.5"), Money{50});
+          EXPECT_EQ(parse_money("-2.5"), Money{-250});
+      }

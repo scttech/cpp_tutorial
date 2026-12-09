@@ -146,6 +146,40 @@ h1, h2, h3, h4 { margin: 0.4em 0; }
 .tab { background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); padding: 6px 12px; cursor: pointer; font: inherit; }
 .tab.on { color: var(--fg); border-bottom-color: var(--gold); }
 .tab .ro { color: var(--muted); font-size: 0.8em; }
+
+/* Lessons with many files or folders: a collapsible file tree beside the editor */
+.editor.with-tree > .editor-body { flex: 1; min-height: 0; display: flex; }
+.editor-bar { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-bottom: 1px solid var(--edge); flex: none; }
+.ft-toggle { background: none; border: 1px solid var(--edge); border-radius: 4px; color: var(--fg); padding: 2px 8px; cursor: pointer; font: inherit; }
+.ft-toggle:hover { border-color: var(--blue); }
+.ft-current { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ft-current .ro, .file-tree .ro { color: var(--muted); font-size: 0.8em; font-family: inherit; }
+.ft-panel { width: 220px; flex: none; overflow: auto; border-right: 1px solid var(--edge); background: var(--panel2); }
+.ft-panel[hidden] { display: none; }
+.editor-pane { flex: 1; min-width: 0; min-height: 0; }
+.file-tree { list-style: none; margin: 0; padding: 4px 0; font-size: 0.9em; }
+.ft-row { padding: 2px 8px; cursor: pointer; white-space: nowrap; color: var(--muted); border-left: 3px solid transparent; }
+.ft-row:hover { background: var(--panel); }
+.ft-row.on { color: var(--fg); border-left-color: var(--gold); background: var(--panel); }
+.ft-row:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.ft-dir { color: var(--fg); }
+.ft-icon { display: inline-block; width: 1.1em; }
+.ft-bad { color: var(--bad); }
+.ft-panel.wide { width: 340px; }
+.ft-panel [hidden] { display: none; }
+.search-panel { padding: 8px; font-size: 0.9em; }
+.search-input { width: 100%; box-sizing: border-box; background: var(--code-bg); color: var(--fg); border: 1px solid var(--field-edge); border-radius: 4px; padding: 4px 6px; font: inherit; }
+.search-options { display: flex; gap: 12px; margin: 6px 0; color: var(--muted); }
+.search-summary { margin: 4px 0 8px; color: var(--muted); }
+.search-file { margin: 8px 0 2px; font-size: 0.9em; font-family: ui-monospace, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-count { background: var(--panel); border-radius: 8px; padding: 0 6px; font-size: 0.85em; color: var(--muted); }
+.search-results ul { list-style: none; margin: 0; padding: 0; }
+.search-hit { display: flex; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-left: 3px solid transparent; color: var(--fg); padding: 2px 4px; cursor: pointer; font: inherit; font-family: ui-monospace, Consolas, monospace; }
+.search-hit:hover { background: var(--panel); border-left-color: var(--gold); }
+.search-hit:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.search-line { color: var(--muted); min-width: 2.2em; text-align: right; flex: none; }
+.search-text { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.search-text mark { background: var(--gold); color: #000; border-radius: 2px; }
 .spinner, .timing { margin-left: auto; font-size: 0.8rem; color: var(--muted); }
 .spinner { color: var(--gold); }
 

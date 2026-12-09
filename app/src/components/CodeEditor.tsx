@@ -6,6 +6,10 @@ import "../monaco";
 import { activeTheme, usePrefs } from "../prefs/prefs";
 import type { ResolvedTheme } from "../prefs/prefs";
 import { Tabs, panelProps } from "./Tabs";
+import { FileTree } from "./FileTree";
+import { SearchPanel } from "./SearchPanel";
+import type { SearchMatch } from "./searchFiles";
+import { languageOf, wantsTree } from "./fileTreeModel";
 import type { CompileDiagnostic } from "../runner/types";
 
 interface Props {
@@ -29,7 +33,7 @@ interface Props {
 /** The model of a lesson file, as the editor names it (created when the editor has not shown the file yet). */
 export function lessonModel(monaco: typeof Monaco, name: string, text: string): Monaco.editor.ITextModel {
   const uri = monaco.Uri.parse(name);
-  return monaco.editor.getModel(uri) ?? monaco.editor.createModel(text, "cpp", uri);
+  return monaco.editor.getModel(uri) ?? monaco.editor.createModel(text, languageOf(name), uri);
 }
 
 /** The lesson file a model holds (the reverse of lessonModel). */
@@ -44,8 +48,22 @@ export function CodeEditor(p: Props) {
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
   const monacoRef = useRef<typeof Monaco | null>(null);
   // Keep latest callbacks reachable from Monaco commands registered once at mount.
-  const cb = useRef({ run: p.onRun, tests: p.onRunTests });
-  cb.current = { run: p.onRun, tests: p.onRunTests };
+  const [treeOpen, setTreeOpen] = useState(true);
+  const [sidebar, setSidebar] = useState<"files" | "search">("files");
+  const [seed, setSeed] = useState({ text: "", nonce: 0 });
+  const [found, setFound] = useState<{ file: string; match: SearchMatch; nonce: number } | null>(null);
+
+  // Ctrl+Shift+F (and the Search button): open the search panel, seeded with a one-line selection in the editor.
+  const openSearch = () => {
+    const editor = editorRef.current;
+    const sel = editor?.getSelection();
+    const text = sel && !sel.isEmpty() && sel.startLineNumber === sel.endLineNumber ? (editor?.getModel()?.getValueInRange(sel) ?? "") : "";
+    setSeed((s) => ({ text, nonce: s.nonce + 1 }));
+    setSidebar("search");
+    setTreeOpen(true);
+  };
+  const cb = useRef({ run: p.onRun, tests: p.onRunTests, search: openSearch });
+  cb.current = { run: p.onRun, tests: p.onRunTests, search: openSearch };
   const latest = useRef(p);
   latest.current = p;
 
@@ -69,6 +87,7 @@ export function CodeEditor(p: Props) {
     setReady(true);
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => cb.current.run());
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter, () => cb.current.tests());
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF, () => cb.current.search());
     latest.current.onEditorMount?.(editor, monaco);
   };
 
@@ -99,6 +118,16 @@ export function CodeEditor(p: Props) {
       editorRef.current.focus();
     }
   }, [p.jumpTo, p.active]);
+
+  // A search result: open its file (the editor swaps models when `active` changes), then select the match.
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!found || found.file !== p.active || !editor) return;
+    const { line, column, length } = found.match;
+    editor.revealLineInCenter(line);
+    editor.setSelection({ startLineNumber: line, startColumn: column, endLineNumber: line, endColumn: column + length });
+    editor.focus();
+  }, [found, p.active]);
 
   // Vim or Emacs keys: loaded on demand so the default editor does not pay for them.
   const prefs = usePrefs();
@@ -131,41 +160,106 @@ export function CodeEditor(p: Props) {
   }, [ready, prefs.keys]);
 
   const names = Object.keys(p.files);
-  const label = `Code editor, ${p.active}${p.readonlyFiles.includes(p.active) ? ", read-only" : ""}. Press Ctrl+M to make the Tab key move focus out of the editor.`;
+  const tree = wantsTree(names);
+  const errorFiles = new Set(p.diagnostics.filter((d) => d.severity === "error").map((d) => d.file));
+  const ro = p.readonlyFiles.includes(p.active);
+  const label = `Code editor, ${p.active}${ro ? ", read-only" : ""}. Press Ctrl+M to make the Tab key move focus out of the editor.`;
+  const editor = (
+    <Editor
+      height="100%"
+      theme={MONACO_THEME[activeTheme()]}
+      language={languageOf(p.active)}
+      path={p.active}
+      value={p.files[p.active] ?? ""}
+      onChange={handleChange}
+      onMount={onMount}
+      wrapperProps={panelProps("files", p.active)}
+      options={{
+        readOnly: !!p.locked || p.readonlyFiles.includes(p.active),
+        ...(p.locked ? { readOnlyMessage: { value: p.locked } } : {}),
+        glyphMargin: !!p.glyphMargin,
+        minimap: { enabled: false },
+        fontSize: prefs.editorFont,
+        wordWrap: prefs.wordWrap ? "on" : "off",
+        scrollBeyondLastLine: false,
+        automaticLayout: true,
+        tabSize: 4,
+        renderWhitespace: "selection",
+        ariaLabel: label,
+        accessibilitySupport: "auto",
+      }}
+    />
+  );
+  const vim = prefs.keys === "vim" && <div ref={statusRef} className="vim-status" aria-live="polite" />;
+  if (!tree)
+    return (
+      <div className="editor">
+        <Tabs
+          prefix="files"
+          label="Source files"
+          tabs={names.map((n) => ({ id: n, label: <>{n}{p.readonlyFiles.includes(n) && <span className="ro"> (read-only)</span>}</> }))}
+          value={p.active}
+          onChange={p.onSelect}
+        />
+        {editor}
+        {vim}
+      </div>
+    );
+  // Many files, or files in folders: a collapsible tree beside the editor, and the open file's path above it.
   return (
-    <div className="editor">
-      <Tabs
-        prefix="files"
-        label="Source files"
-        tabs={names.map((n) => ({ id: n, label: <>{n}{p.readonlyFiles.includes(n) && <span className="ro"> (read-only)</span>}</> }))}
-        value={p.active}
-        onChange={p.onSelect}
-      />
-      <Editor
-        height="100%"
-        theme={MONACO_THEME[activeTheme()]}
-        language="cpp"
-        path={p.active}
-        value={p.files[p.active] ?? ""}
-        onChange={handleChange}
-        onMount={onMount}
-        wrapperProps={panelProps("files", p.active)}
-        options={{
-          readOnly: !!p.locked || p.readonlyFiles.includes(p.active),
-          ...(p.locked ? { readOnlyMessage: { value: p.locked } } : {}),
-          glyphMargin: !!p.glyphMargin,
-          minimap: { enabled: false },
-          fontSize: prefs.editorFont,
-          wordWrap: prefs.wordWrap ? "on" : "off",
-          scrollBeyondLastLine: false,
-          automaticLayout: true,
-          tabSize: 4,
-          renderWhitespace: "selection",
-          ariaLabel: label,
-          accessibilitySupport: "auto",
-        }}
-      />
-      {prefs.keys === "vim" && <div ref={statusRef} className="vim-status" aria-live="polite" />}
+    <div
+      className="editor with-tree"
+      onKeyDown={(e) => {
+        // Outside the code editor (the tree, the search box) the shortcut is handled here; inside it, by the editor's own command.
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "f") {
+          e.preventDefault();
+          openSearch();
+        }
+      }}
+    >
+      <div className="editor-bar">
+        <button
+          type="button"
+          className="ft-toggle"
+          aria-expanded={treeOpen && sidebar === "files"}
+          aria-controls="file-tree"
+          onClick={() => {
+            if (sidebar === "files") setTreeOpen((o) => !o);
+            else {
+              setSidebar("files");
+              setTreeOpen(true);
+            }
+          }}
+        >
+          <span aria-hidden="true">{treeOpen && sidebar === "files" ? "◂" : "▸"}</span> Files
+        </button>
+        <button type="button" className="ft-toggle" aria-expanded={treeOpen && sidebar === "search"} aria-controls="file-tree" aria-keyshortcuts="Control+Shift+F" title="Find in all files (Ctrl+Shift+F)" onClick={openSearch}>
+          Search
+        </button>
+        <span className="ft-current">
+          {p.active}
+          {ro && <span className="ro"> (read-only)</span>}
+        </span>
+      </div>
+      <div className="editor-body">
+        <div id="file-tree" className={`ft-panel${sidebar === "search" ? " wide" : ""}`} hidden={!treeOpen}>
+          <div hidden={sidebar !== "files"}>
+            <FileTree files={names} readonlyFiles={p.readonlyFiles} errorFiles={errorFiles} active={p.active} onOpen={p.onSelect} />
+          </div>
+          <div hidden={sidebar !== "search"}>
+            <SearchPanel
+              files={p.files}
+              seed={seed}
+              onOpen={(file, match) => {
+                setFound({ file, match, nonce: Date.now() });
+                p.onSelect(file);
+              }}
+            />
+          </div>
+        </div>
+        <div className="editor-pane">{editor}</div>
+      </div>
+      {vim}
     </div>
   );
 }

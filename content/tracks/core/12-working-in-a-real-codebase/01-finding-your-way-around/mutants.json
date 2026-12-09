@@ -1,0 +1,16 @@
+[
+  { "name": "amount-formatter", "why": "names the function that prints an amount instead of the one that parses it", "edits": [ { "file": "answers.txt", "old": "1: tally/money.cpp:parse_money", "new": "1: tally/money.cpp:format_money" } ] },
+  { "name": "command-is-main", "why": "stops at main, which only reads lines", "edits": [ { "file": "answers.txt", "old": "2: tally/commands.cpp:dispatch", "new": "2: main.cpp:main" } ] },
+  { "name": "budget-is-the-report", "why": "names the function that prints the warnings instead of the one that decides them", "edits": [ { "file": "answers.txt", "old": "3: tally/budget.cpp:Budget::check", "new": "3: tally/report.cpp:monthly_report" } ] },
+  { "name": "csv-is-import", "why": "stops at import_csv, which hands each line to the splitter", "edits": [ { "file": "answers.txt", "old": "4: tally/csv.cpp:split_csv_line", "new": "4: tally/csv.cpp:import_csv" } ] },
+  { "name": "csv-wrong-file", "why": "the right function name in the wrong file", "edits": [ { "file": "answers.txt", "old": "4: tally/csv.cpp:split_csv_line", "new": "4: tally/strings.hpp:split_csv_line" } ] },
+  { "name": "leap-is-days-in-month", "why": "stops one call short of the leap-year rule", "edits": [ { "file": "answers.txt", "old": "5: tally/date.cpp:is_leap", "new": "5: tally/date.cpp:days_in_month" } ] },
+  { "name": "totals-are-the-printer", "why": "names the function that prints the totals instead of the one that adds them up", "edits": [ { "file": "answers.txt", "old": "6: tally/ledger.cpp:Ledger::total_by_category", "new": "6: tally/report.cpp:monthly_report" } ] },
+  { "name": "totals-is-total", "why": "names the month total instead of the per-category totals", "edits": [ { "file": "answers.txt", "old": "6: tally/ledger.cpp:Ledger::total_by_category", "new": "6: tally/ledger.cpp:Ledger::total" } ] },
+  { "name": "caller-is-the-callee", "why": "answers with Budget::check itself instead of its caller", "edits": [ { "file": "answers.txt", "old": "7: tally/report.cpp:monthly_report", "new": "7: tally/budget.cpp:Budget::check" } ] },
+  { "name": "caller-is-cmd-report", "why": "names the command that calls the caller, one level too high", "edits": [ { "file": "answers.txt", "old": "7: tally/report.cpp:monthly_report", "new": "7: tally/commands.cpp:cmd_report" } ] },
+  { "name": "question-7-unanswered", "why": "leaves the last question blank", "edits": [ { "file": "answers.txt", "old": "7: tally/report.cpp:monthly_report", "new": "7:" } ] },
+  { "name": "no-file-given", "why": "gives only the function, not the file", "edits": [ { "file": "answers.txt", "old": "2: tally/commands.cpp:dispatch", "new": "2: dispatch" } ] },
+  { "name": "header-instead-of-definition", "why": "names the header that declares the function, not the .cpp that defines it", "edits": [ { "file": "answers.txt", "old": "1: tally/money.cpp:parse_money", "new": "1: tally/money.hpp:parse_money" } ] },
+  { "name": "bare-file-name", "why": "gives the file name without its folder", "edits": [ { "file": "answers.txt", "old": "3: tally/budget.cpp:Budget::check", "new": "3: budget.cpp:Budget::check" } ] }
+]

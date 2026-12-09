@@ -1,0 +1,35 @@
+{
+  "baseline": "Your tests pass on your tally/money.cpp",
+  "baselineFail": "A test fails on your tally/money.cpp. If it is your new test for #142 and you have not fixed the code yet, good: you have reproduced the bug. Now fix tally/money.cpp until every test passes. If the failing test is one that was already there, your change broke something (see the output).",
+  "clean": true,
+  "check": "check.cpp",
+  "testSources": [
+    "tests/money_test.cpp"
+  ],
+  "variants": [
+    {
+      "name": "the-reported-bug",
+      "label": "\"12.5\" is read as 12.05 (the bug from issue #142)",
+      "tier": "works",
+      "hint": "This is the issue itself: write a test that parses \"12.5\" and expects 1250 cents. It must fail on the code you started with."
+    },
+    {
+      "name": "one-decimal-rejected",
+      "label": "\"12.5\" is rejected instead of read as 12.50",
+      "tier": "works",
+      "hint": "Checking that the answer is not 12.05 is not enough: check that it IS 12.50."
+    },
+    {
+      "name": "every-fraction-times-ten",
+      "label": "a careless fix multiplies every fraction by 10, so 42.50 becomes 47.00",
+      "tier": "works",
+      "hint": "Keep the tests that were already there: they protect two-decimal amounts."
+    },
+    {
+      "name": "negative-tenths-lose-the-sign",
+      "label": "a fix that handles one decimal on its own path forgets the minus sign (\"-2.5\" becomes 2.50)",
+      "tier": "robust",
+      "hint": "Refunds are negative. Test a negative amount with one decimal too."
+    }
+  ]
+}

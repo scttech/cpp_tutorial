@@ -12,6 +12,7 @@
 // env: APP_URL overrides the app address, SHOTS is a directory for screenshots.
 import { readFile, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { join, relative, sep } from "node:path";
 import { chromium } from "playwright";
 
 export function createSuite({ app = "http://localhost:5173", track, timeoutMs = 90000 } = {}) {
@@ -75,9 +76,14 @@ export function createSuite({ app = "http://localhost:5173", track, timeoutMs = 
     await page.keyboard.insertText(text.replace(/^[ 	]+/gm, ""));
   }
 
-  /** Switch to the file's tab and replace its contents. */
+  /** Open a file in the editor: its tab, or its row in the file tree (both have the id files-tab-<path>). */
+  async function openFile(page, name) {
+    await page.locator(`[id="files-tab-${name}"]`).click();
+  }
+
+  /** Switch to the file's tab (or tree row) and replace its contents. */
   async function setFile(page, name, text) {
-    await page.getByRole("tab", { name: new RegExp(`^${name.replace(".", "\\.")}`) }).click();
+    await openFile(page, name);
     await page.waitForTimeout(120);
     await setCode(page, text);
   }
@@ -94,7 +100,11 @@ export function createSuite({ app = "http://localhost:5173", track, timeoutMs = 
   async function solutionFiles(dir) {
     const base = new URL(`${dir}/solution/`, trackBase);
     const out = {};
-    for (const f of await readdir(fileURLToPath(base))) out[f] = await readFile(fileURLToPath(new URL(f, base)), "utf8");
+    for (const f of await readdir(fileURLToPath(base), { recursive: true, withFileTypes: true })) {
+      if (!f.isFile()) continue;
+      const path = relative(fileURLToPath(base), join(f.parentPath, f.name)).split(sep).join("/");
+      out[path] = await readFile(join(f.parentPath, f.name), "utf8");
+    }
     return out;
   }
 
@@ -122,5 +132,5 @@ export function createSuite({ app = "http://localhost:5173", track, timeoutMs = 
     process.exit(failures ? 1 : 0);
   }
 
-  return { APP, SHOTS, check, launch, watch, newPage, shot, open, setCode, setFile, runTests, solutionFiles, solve, crashed, finish, get browser() { return browser; } };
+  return { APP, SHOTS, check, launch, watch, newPage, shot, open, openFile, setCode, setFile, runTests, solutionFiles, solve, crashed, finish, get browser() { return browser; } };
 }

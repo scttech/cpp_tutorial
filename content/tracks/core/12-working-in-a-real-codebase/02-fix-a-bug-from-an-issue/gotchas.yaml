@@ -1,0 +1,18 @@
+fixing-before-reproducing:
+  title: "Fixing before reproducing"
+  text: "If you change the code before you have seen the bug happen, you can't tell whether your change fixed it, fixed something else, or did nothing. Reproduce it first, ideally as a failing test, so \"fixed\" means \"this test went from red to green\"."
+a-test-that-passes-before-the-fix:
+  title: "A regression test that never failed"
+  text: "A test written after the fix that passes at once proves nothing: it might pass whether or not the bug is there. Run it on the old code (comment out the fix, or `git stash`) and watch it fail. If it doesn't, it doesn't test the bug."
+fixing-the-symptom-not-the-cause:
+  title: "Fixing the symptom where you saw it"
+  text: "The user saw the bug in `add`, so the tempting fix is in `cmd_add`. But CSV import has the same bug, because both call `parse_money`. Follow the wrong value back to where it is made and fix it there, once. Any other caller you haven't thought of gets the fix too."
+the-fix-breaks-the-neighbours:
+  title: "A fix that breaks the cases next to it"
+  text: "Multiplying every fraction by 10 fixes `12.5` and breaks `12.50`. A new early `return` fixes the happy path and skips the minus sign. After every fix, test the neighbouring cases (other lengths, negatives, inputs that must stay invalid), not just the one in the report."
+deleting-the-test-that-got-in-the-way:
+  title: "Deleting the test that went red"
+  text: "When an existing test fails after your change, the test is usually right: it protects behaviour someone relies on. Change it only if the behaviour it pins down is really wrong, and say so in the pull request. Deleting it to get a green build is how regressions ship."
+a-test-nobody-can-trace:
+  title: "A regression test nobody can trace back"
+  text: "`TEST(ParseMoney, Test7)` tells the next reader nothing. Name the case and the issue (`OneDecimalIsTenths_Issue142`, or a comment `// #142: ...`), so when it fails in a year, whoever sees it can find the original report and the reasoning."
