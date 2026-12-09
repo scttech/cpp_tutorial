@@ -136,6 +136,9 @@ try {
   const fresh = await newPage();
   await solve(fresh, "core.codebase.finding-your-way", "01-finding-your-way-around", "Finding your way around");
   await solve(fresh, "core.codebase.fix-a-bug", "02-fix-a-bug-from-an-issue", "Fix a bug from an issue");
+  await solve(fresh, "core.codebase.add-a-feature", "03-add-a-feature-without-breaking-the-api", "Add a feature without breaking the API");
+  await solve(fresh, "core.codebase.characterization-tests", "04-characterization-tests", "Characterization tests");
+  await solve(fresh, "core.codebase.modernize-legacy", "05-modernize-the-legacy-code", "Modernize the legacy code");
 } catch (e) {
   t.crashed(e);
 }

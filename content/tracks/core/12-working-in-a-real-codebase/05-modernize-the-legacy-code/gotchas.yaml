@@ -1,0 +1,15 @@
+rewriting-everything-at-once:
+  title: "Rewriting the whole file in one go"
+  text: "Change everything and run the tests once, and a failure could be anywhere. A refactoring is a series of small steps, each followed by a test run, so the step that broke something is always the last one."
+improving-behaviour-during-a-refactoring:
+  title: "Improving behaviour while refactoring"
+  text: "A refactoring keeps behaviour. Turning the SAVE10 prefix test into an exact match is a fix, not a modernization, and it changes prices other teams rely on. Keep the quirk, comment it, and file a separate ticket."
+losing-an-implicit-limit:
+  title: "Losing a limit the old code had by accident"
+  text: "The old message went through a 64-byte buffer, so it was cut at 63 characters, though nothing said so. A std::string has no limit and silently drops that behaviour. Find the limits hidden in buffer sizes and keep them on purpose."
+swapping-a-function-that-looks-the-same:
+  title: "Swapping in a function that looks the same"
+  text: "std::round(x * 100) / 100 and floor(x * 100 + 0.5) / 100 agree on most values and differ on a few. A replacement that is 'obviously equivalent' needs a test that proves it, or it stays as it was."
+silencing-the-analyzer-with-nolint:
+  title: "Silencing the analyzer instead of fixing the code"
+  text: "A NOLINT comment hides a clang-tidy finding without changing the code. Understand the finding first. A few are false alarms and may be suppressed with a reason. Most are real, and the fix is a small change."

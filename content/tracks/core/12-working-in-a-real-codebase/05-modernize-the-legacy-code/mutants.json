@@ -1,0 +1,189 @@
+[
+ {
+  "name": "save10-needs-the-whole-word",
+  "why": "SAVE100 and SAVE10XYZ are no longer accepted as SAVE10 (an exact match replaced the prefix test)",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "starts_with(coupon, \"SAVE10\")",
+    "new": "coupon == \"SAVE10\""
+   }
+  ]
+ },
+ {
+  "name": "save5-needs-the-whole-word",
+  "why": "SAVE50 is no longer accepted as SAVE5",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "starts_with(coupon, \"SAVE5\")",
+    "new": "coupon == \"SAVE5\""
+   }
+  ]
+ },
+ {
+  "name": "freeship-takes-a-prefix",
+  "why": "FREESHIPPING is accepted as FREESHIP",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "coupon == \"FREESHIP\"",
+    "new": "starts_with(coupon, \"FREESHIP\")"
+   }
+  ]
+ },
+ {
+  "name": "vip-prefix-without-dash",
+  "why": "a customer named VIPana gets the VIP discount",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "starts_with(o.customer, \"VIP-\")",
+    "new": "starts_with(o.customer, \"VIP\")"
+   }
+  ]
+ },
+ {
+  "name": "bulk-needs-more-than-ten",
+  "why": "the bulk discount needs 11 of an item",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "if (l.qty >= kBulkQty)",
+    "new": "if (l.qty > kBulkQty)"
+   }
+  ]
+ },
+ {
+  "name": "message-not-cut",
+  "why": "the stored message is no longer cut at 63 characters",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "g_last_error = message.substr(0, kMaxMessage);",
+    "new": "g_last_error = message;"
+   }
+  ]
+ },
+ {
+  "name": "error-buffer-overrun",
+  "why": "the caller's buffer is written without regard to its size",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "std::min(g_last_error.size(), room)",
+    "new": "g_last_error.size()"
+   }
+  ]
+ },
+ {
+  "name": "last-error-never-cleared",
+  "why": "last_pricing_error() keeps the old message after a success",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "    g_last_error.clear();\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "caller-buffer-not-cleared",
+  "why": "the caller's buffer keeps old text after a success",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "    if (error != nullptr && error_size > 0) error[0] = '\\0';\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "free-shipping-over-fifty",
+  "why": "free shipping needs MORE than $50.00",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "net >= kFreeShipOver",
+    "new": "net > kFreeShipOver"
+   }
+  ]
+ },
+ {
+  "name": "twenty-one-lines",
+  "why": "21 lines are accepted",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "kMaxLines = 20;",
+    "new": "kMaxLines = 21;"
+   }
+  ]
+ },
+ {
+  "name": "vip-from-the-subtotal",
+  "why": "the VIP discount is taken from the subtotal, not from what the coupon left",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "(subtotal - discount) * kVipPct",
+    "new": "subtotal * kVipPct"
+   }
+  ]
+ },
+ {
+  "name": "unknown-sku-message",
+  "why": "the unknown SKU message changed",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "\"unknown sku: \"",
+    "new": "\"unknown SKU: \""
+   }
+  ]
+ },
+ {
+  "name": "one-define-left",
+  "why": "a #define is still there (works, but not modern)",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "constexpr int kBulkQty = 10;",
+    "new": "#define kBulkQty 10"
+   }
+  ]
+ },
+ {
+  "name": "c-cast-left",
+  "why": "a C-style cast is still there",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "static_cast<std::size_t>(error_size)",
+    "new": "(std::size_t)error_size"
+   }
+  ]
+ },
+ {
+  "name": "index-loop-left",
+  "why": "the loop over the lines is an index loop again",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "    for (const Line& l : o.lines) {\n",
+    "new": "    for (std::size_t i = 0; i < o.lines.size(); ++i) {\n        const Line& l = o.lines[i];\n"
+   }
+  ]
+ },
+ {
+  "name": "null-macro-left",
+  "why": "NULL instead of nullptr",
+  "edits": [
+   {
+    "file": "orders/pricing.cpp",
+    "old": "if (p == nullptr) {",
+    "new": "if (p == NULL) {"
+   }
+  ]
+ }
+]

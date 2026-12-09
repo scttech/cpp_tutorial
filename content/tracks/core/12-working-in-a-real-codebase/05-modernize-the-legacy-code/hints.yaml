@@ -1,0 +1,32 @@
+ladder:
+  - level: 1
+    text: "Do not rewrite the file in one go. Run Tests first (all Works and Robust tests pass; only Clean fails). Then change ONE thing, such as the #defines, and run again. A test that turns red names the step you just took."
+  - level: 2
+    text: "Constants: put 'constexpr' values (kTaxRate, kBulkQty, ...) in an unnamed namespace. The message: build it as a std::string (\"unknown sku: \" + l.sku), keep the first 63 characters in a std::string g_last_error, and copy at most error_size - 1 of them into the caller's buffer when it is not null. Prefixes: a small starts_with(std::string_view, std::string_view) helper."
+  - level: 3
+    text: "Keep the behaviour exactly: SAVE10 and SAVE5 are prefix tests, FREESHIP is an exact match, VIP- is a prefix of the customer, SAVE5 takes min(subtotal, 5.0). Leave round2 as it is. last_pricing_error() returns g_last_error.c_str(), and g_last_error is cleared at the start of every call."
+  - level: 4
+    text: |
+      // orders/pricing.cpp (the parts that change most)
+      namespace {
+      constexpr double kTaxRate = 0.0825;
+      constexpr int kBulkQty = 10;
+      constexpr std::size_t kMaxLines = 20;
+      constexpr std::size_t kMaxMessage = 63;
+      std::string g_last_error;
+
+      bool starts_with(std::string_view text, std::string_view prefix) { return text.substr(0, prefix.size()) == prefix; }
+
+      void fail(char* error, int error_size, const std::string& message) {
+          g_last_error = message.substr(0, kMaxMessage);
+          if (error != nullptr && error_size > 0) {
+              const std::size_t n = std::min(g_last_error.size(), static_cast<std::size_t>(error_size) - 1);
+              g_last_error.copy(error, n);
+              error[n] = '\0';
+          }
+      }
+      }  // namespace
+
+      // in price_order
+      for (const Line& l : o.lines) { ... }
+      if (starts_with(o.coupon, "SAVE10")) ...
