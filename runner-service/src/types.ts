@@ -30,6 +30,16 @@ export interface RunRequest {
   limits: RunLimits;
   /** Mode "debug": record this one test of testFiles (by name) instead of the program's main(). */
   debugTest?: string;
+  /** Mode "debug": expressions evaluated at every step (see watch.ts). */
+  watches?: string[];
+  /** Mode "debug": conditional breakpoints: the expression is checked each time the program arrives at that file and line. */
+  conditions?: BreakCondition[];
+}
+
+export interface BreakCondition {
+  file: string;
+  line: number;
+  expr: string;
 }
 
 export interface CompileDiagnostic {
@@ -107,6 +117,8 @@ export interface DebugValue {
   c?: [name: string, value: DebugValue][];
   /** Elements not recorded (containers show their first 50). */
   more?: number;
+  /** A watch expression that could not be evaluated: v is gdb's message. */
+  x?: boolean;
 }
 
 /** A variable: its name, its type as written, and its value (an index into DebugTrace.values). */
@@ -130,6 +142,10 @@ export interface DebugStep {
   /** How much of stdout and stderr had been written (JavaScript string offsets). */
   o: number;
   e: number;
+  /** The watch expressions' values at this step (an index into watchSets). */
+  w?: number;
+  /** The conditional breakpoints (indexes into DebugTrace.conditions) whose condition holds at this step. */
+  c?: number[];
 }
 
 export interface DebugTrace {
@@ -137,6 +153,12 @@ export interface DebugTrace {
   frames: DebugFrame[];
   globals: DebugVar[][];
   values: DebugValue[];
+  /** The expressions that were watched, and for each distinct set of results one [type, value] per expression. */
+  watches?: string[];
+  watchSets?: [type: string, value: number][][];
+  /** The conditional breakpoints as asked for, and for each why its condition could not be evaluated (null: it could). */
+  conditions?: BreakCondition[];
+  conditionErrors?: (string | null)[];
   /** Why the recording ends: the program exited or crashed, or a limit (steps, size, time) was reached. */
   end: { reason: "exited" | "signal" | "steps" | "size" | "time" | "error"; exitCode?: number; signal?: string; message?: string };
 }
@@ -172,4 +194,6 @@ export interface SandboxJob {
   analyzers: AnalyzerSpec[];
   limits: RunLimits;
   debugTest?: string;
+  watches?: string[];
+  conditions?: BreakCondition[];
 }

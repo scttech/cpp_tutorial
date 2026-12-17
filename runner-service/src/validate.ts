@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Config } from "./config.js";
 import type { RunRequest } from "./types.js";
+import { MAX_WATCHES, watchProblem } from "./watch.js";
 
 const MODES = ["run", "test", "grade", "debug"] as const;
 
@@ -52,6 +53,26 @@ export const runBodySchema = z.object({
     .default([]),
   stdin: z.string().max(64 * 1024).optional(),
   debugTest: z.string().min(1).max(500).optional(),
+  conditions: z
+    .array(
+      z.object({
+        file: z.string().regex(FILE_NAME).max(200),
+        line: z.number().int().positive().max(1_000_000),
+        expr: z.string().superRefine((w, ctx) => {
+          const problem = watchProblem(w);
+          if (problem) ctx.addIssue({ code: "custom", message: problem });
+        }),
+      }),
+    )
+    .max(MAX_WATCHES)
+    .optional(),
+  watches: z
+    .array(z.string().superRefine((w, ctx) => {
+      const problem = watchProblem(w);
+      if (problem) ctx.addIssue({ code: "custom", message: problem });
+    }))
+    .max(MAX_WATCHES)
+    .optional(),
   limits: z
     .object({
       wallMs: z.number().int().positive().optional(),
@@ -60,7 +81,9 @@ export const runBodySchema = z.object({
     })
     .default({}),
 })
-  .refine((b) => b.debugTest === undefined || b.mode === "debug", { message: "debugTest needs mode debug", path: ["debugTest"] });
+  .refine((b) => b.debugTest === undefined || b.mode === "debug", { message: "debugTest needs mode debug", path: ["debugTest"] })
+  .refine((b) => b.watches === undefined || b.mode === "debug", { message: "watches needs mode debug", path: ["watches"] })
+  .refine((b) => b.conditions === undefined || b.mode === "debug", { message: "conditions needs mode debug", path: ["conditions"] });
 
 export type RunBody = z.infer<typeof runBodySchema>;
 
@@ -76,6 +99,8 @@ export function normalize(body: RunBody, cfg: Config): RunRequest & { mode: (typ
     analyzers: body.analyzers,
     stdin: body.stdin ?? "",
     ...(body.debugTest !== undefined ? { debugTest: body.debugTest } : {}),
+    ...(body.watches !== undefined ? { watches: body.watches } : {}),
+    ...(body.conditions !== undefined ? { conditions: body.conditions } : {}),
     limits: {
       wallMs: Math.min(body.limits.wallMs ?? 5000, c.wallMs),
       memoryMb: Math.min(body.limits.memoryMb ?? 256, c.memoryMb),

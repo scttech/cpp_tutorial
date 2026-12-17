@@ -9,6 +9,7 @@ const MAX_TABLE = 200_000;
 const MAX_TEXT = 1000;
 const MAX_CHILDREN = 64;
 const MAX_STACK = 64;
+const MAX_WATCHES = 8;
 
 const text = z.string().max(MAX_TEXT);
 const id = z.number().int().nonnegative();
@@ -18,6 +19,7 @@ const value: z.ZodType<DebugValue> = z.lazy(() =>
     v: text,
     c: z.array(z.tuple([text, value])).max(MAX_CHILDREN).optional(),
     more: z.number().int().positive().optional(),
+    x: z.boolean().optional(),
   }),
 );
 
@@ -32,6 +34,8 @@ const schema = z.object({
         g: z.number().int().min(-1),
         o: z.number().int().nonnegative(),
         e: z.number().int().nonnegative(),
+        w: id.optional(),
+        c: z.array(id).max(MAX_WATCHES).optional(),
       }),
     )
     .max(MAX_STEPS),
@@ -40,6 +44,10 @@ const schema = z.object({
     .max(MAX_TABLE),
   globals: z.array(z.array(variable).max(500)).max(MAX_TABLE),
   values: z.array(value).max(MAX_TABLE),
+  watches: z.array(text).max(MAX_WATCHES).optional(),
+  watchSets: z.array(z.array(z.tuple([text, id])).max(MAX_WATCHES)).max(MAX_TABLE).optional(),
+  conditions: z.array(z.object({ file: text, line: z.number().int().positive(), expr: text })).max(MAX_WATCHES).optional(),
+  conditionErrors: z.array(text.nullable()).max(MAX_WATCHES).optional(),
   end: z.object({
     reason: z.enum(["exited", "signal", "steps", "size", "time", "error"]),
     exitCode: z.number().int().optional(),
@@ -57,6 +65,9 @@ export function parseTrace(raw: unknown): DebugTrace | undefined {
   const ok =
     t.frames.every((f) => f.vars === null || varsOk(f.vars)) &&
     t.globals.every(varsOk) &&
-    t.steps.every((s) => s.s.every((f) => f < t.frames.length) && s.g < t.globals.length && s.d >= s.s.length);
+    t.steps.every((s) => s.s.every((f) => f < t.frames.length) && s.g < t.globals.length && s.d >= s.s.length) &&
+    t.steps.every((s) => s.w === undefined || (t.watchSets !== undefined && s.w < t.watchSets.length)) &&
+    t.steps.every((s) => (s.c ?? []).every((c) => c < (t.conditions?.length ?? 0))) &&
+    (t.watchSets ?? []).every((set) => set.length === (t.watches?.length ?? 0) && set.every(([, v]) => v < t.values.length));
   return ok ? t : undefined;
 }

@@ -12,7 +12,10 @@ import type { CompileDiagnostic, RunResult } from "../runner";
 import { closePlayground, getPlayground, hasMain, playgroundFlags, TEMPLATE, updatePlayground, usePlayground } from "../state/playground";
 import type { Checks, Standard } from "../state/playground";
 import { DebugPanel } from "../debugger/DebugPanel";
+import { conditionProblems } from "../debugger/trace";
 import { useDebugger } from "../debugger/useDebugger";
+import type { Breakpoint } from "../debugger/useDebugger";
+import { useWatches } from "../debugger/useWatches";
 import { MONACO_THEME } from "./CodeEditor";
 import { CopyButton } from "./CopyButton";
 import { Breakpoints } from "../debugger/Breakpoints";
@@ -47,8 +50,10 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
     shownFile: "main.cpp",
   });
   const session = dbg.session;
+  const watches = useWatches();
 
-  const run = async (mode: "run" | "debug" = "run") => {
+  /** `again`: record the same run with these watches, and open it at this step. */
+  const run = async (mode: "run" | "debug" = "run", again?: { watches: string[]; at: number }) => {
     if (abortRef.current) return;
     const ctl = new AbortController();
     abortRef.current = ctl;
@@ -65,6 +70,8 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
           testFiles: {},
           flags: playgroundFlags(cur, sanitizers, runner.id === "server"),
           stdin: cur.stdin,
+          ...(mode === "debug" && (again?.watches ?? watches.list).length > 0 ? { watches: again?.watches ?? watches.list } : {}),
+          ...(mode === "debug" && dbg.conditions().length > 0 ? { conditions: dbg.conditions() } : {}),
           // the debugger (gdb) needs memory of its own besides the program's
           limits: mode === "debug" ? { wallMs: 10_000, memoryMb: 512 } : { wallMs: 10_000 },
         },
@@ -72,7 +79,7 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
       );
       setResult({ ...res, diagnostics: withFriendly(res.diagnostics) });
       if (mode === "debug" && res.compiled) {
-        if (res.trace) dbg.start({ trace: res.trace, stdout: res.stdout, stderr: res.stderr });
+        if (res.trace) dbg.start({ trace: res.trace, stdout: res.stdout, stderr: res.stderr }, again?.at);
         else setError("The debugger could not record this run. Press Run to see what the program does.");
       }
     } catch (e) {
@@ -84,6 +91,10 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
     }
   };
   runRef.current = () => void run();
+  /** A breakpoint's condition or hit count was edited: a new condition needs the run recorded again, at the same step. */
+  const editBreakpoint = (b: Breakpoint, edit: { condition?: string; hits?: number }) => {
+    if (dbg.editBreakpoint(b.file, b.line, edit) && session) void run("debug", { watches: watches.list, at: dbg.step });
+  };
 
   const onMount: OnMount = (editor, monaco) => {
     editorRef.current = editor;
@@ -241,10 +252,25 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
             {canDebug && " Or press Debug to step through the program line by line, forwards and backwards, watching its variables. Click left of a line number for a breakpoint."}
           </p>
         )}
+        {canDebug && !session && (
+          <Breakpoints list={dbg.breakpoints} onClear={dbg.clearBreakpoints} onEdit={editBreakpoint} />
+        )}
         {session && !busy && (
           <>
-            <Breakpoints list={dbg.breakpoints} onClear={dbg.clearBreakpoints} />
-            <DebugPanel session={session} index={dbg.step} frame={dbg.frame} onMove={dbg.act} onIndex={dbg.setStep} onFrame={dbg.setFrame} />
+            <Breakpoints list={dbg.breakpoints} onClear={dbg.clearBreakpoints} onEdit={editBreakpoint} problems={conditionProblems(session.trace)} />
+            <DebugPanel
+              session={session}
+              index={dbg.step}
+              frame={dbg.frame}
+              onMove={dbg.act}
+              onIndex={dbg.setStep}
+              onFrame={dbg.setFrame}
+              addWatch={watches.with}
+              onWatches={(list) => {
+                watches.set(list);
+                void run("debug", { watches: list, at: dbg.step });
+              }}
+            />
           </>
         )}
         {result && !busy && !session && (

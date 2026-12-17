@@ -2,7 +2,7 @@ import type * as Monaco from "monaco-editor";
 import { useEffect, useRef, useState } from "react";
 import type { DebugTrace, TestResult } from "../runner/types";
 import { bpKey, move, view } from "./trace";
-import type { Action } from "./trace";
+import type { Action, BpRule } from "./trace";
 
 // The debugger's side of a code editor, shared by the Playground (one file) and the lesson page (several files in tabs):
 // breakpoints in the glyph margin, the current line (and the selected caller's), the debugger's keys, and the recording
@@ -20,7 +20,15 @@ export interface DebugSession {
 export interface Breakpoint {
   file: string;
   line: number;
+  /** Stop here only when this expression holds (the recorder checks it when the program arrives at the line). */
+  condition?: string;
+  /** Stop here only from the Nth time on (counting only the arrivals where the condition held). */
+  hits?: number;
 }
+
+/** What Continue needs to know about the breakpoints: "file:line" -> its condition and hit count. */
+export const rulesOf = (list: readonly Breakpoint[]): Map<string, BpRule> =>
+  new Map(list.map((b) => [bpKey(b.file, b.line), { ...(b.condition ? { condition: b.condition } : {}), ...(b.hits && b.hits > 1 ? { hits: b.hits } : {}) }]));
 
 /** The keys the debugger answers to while a recording is open. */
 export const DEBUG_KEYS: Record<string, Action> = { F8: "continue", "Shift+F8": "backContinue", F10: "over", F11: "into", "Shift+F11": "out" };
@@ -84,6 +92,8 @@ export function useDebugger(opts: Options) {
   const editorRef = useRef<Editor | null>(null);
   const debuggingKey = useRef<Monaco.editor.IContextKey<boolean> | null>(null);
   const bpIds = useRef(new Map<Monaco.editor.ITextModel, string[]>());
+  // a breakpoint's condition and hit count, by the id of its decoration (they move with the line when the code is edited)
+  const bpMeta = useRef(new Map<string, { condition?: string; hits?: number }>());
   const markIds = useRef(new Map<Monaco.editor.ITextModel, string[]>());
   // What is drawn, kept to draw it again: replacing a model's whole text (the editor does, when it shows another file while
   // read-only) drops every decoration on it.
@@ -105,8 +115,13 @@ export function useDebugger(opts: Options) {
     for (const [model, ids] of live(bpIds.current)) {
       const file = o.current.fileOf(model);
       if (!file) continue;
-      const lines = new Set(ids.map((id) => model.getDecorationRange(id)?.startLineNumber).filter((l): l is number => l !== undefined));
-      for (const line of lines) out.push({ file, line });
+      const seen = new Set<number>();
+      for (const id of ids) {
+        const line = model.getDecorationRange(id)?.startLineNumber;
+        if (line === undefined || seen.has(line)) continue;
+        seen.add(line);
+        out.push({ file, line, ...bpMeta.current.get(id) });
+      }
     }
     return out.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
   };
@@ -114,29 +129,36 @@ export function useDebugger(opts: Options) {
     knownBreakpoints.current = readBreakpoints();
     setBreakpoints(knownBreakpoints.current);
   };
-  const setLines = (model: Monaco.editor.ITextModel, lines: number[]) => {
+  const setLines = (model: Monaco.editor.ITextModel, bps: { line: number; condition?: string; hits?: number }[]) => {
     const monaco = monacoRef.current;
     if (!monaco || model.isDisposed()) return;
+    for (const old of bpIds.current.get(model) ?? []) bpMeta.current.delete(old);
     const ids = model.deltaDecorations(
       bpIds.current.get(model) ?? [],
-      lines.map((line) => ({
+      bps.map(({ line, condition, hits }) => ({
         range: new monaco.Range(line, 1, line, 1),
         options: {
           isWholeLine: true,
-          glyphMarginClassName: "dbg-bp",
-          glyphMarginHoverMessage: { value: "Breakpoint: Continue stops here. Click to remove." },
+          glyphMarginClassName: condition || (hits ?? 1) > 1 ? "dbg-bp cond" : "dbg-bp",
+          glyphMarginHoverMessage: {
+            value: `Breakpoint${condition ? ` when ${condition}` : ""}${(hits ?? 1) > 1 ? `, from the ${hits}th time` : ""}: Continue stops here. Click to remove; edit it in the list of breakpoints.`,
+          },
           stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
         },
       })),
     );
+    ids.forEach((id, k) => {
+      const { condition, hits } = bps[k]!;
+      if (condition || (hits ?? 1) > 1) bpMeta.current.set(id, { ...(condition ? { condition } : {}), ...(hits ? { hits } : {}) });
+    });
     if (ids.length > 0) bpIds.current.set(model, ids);
     else bpIds.current.delete(model);
   };
   const toggleAt = (model: Monaco.editor.ITextModel, line: number) => {
     const file = o.current.fileOf(model);
     if (!file) return;
-    const now = readBreakpoints().filter((b) => b.file === file).map((b) => b.line);
-    setLines(model, now.includes(line) ? now.filter((l) => l !== line) : [...now, line]);
+    const now = readBreakpoints().filter((b) => b.file === file);
+    setLines(model, now.some((b) => b.line === line) ? now.filter((b) => b.line !== line) : [...now, { file, line }]);
     refresh();
   };
   const toggleHere = () => {
@@ -149,20 +171,42 @@ export function useDebugger(opts: Options) {
     for (const model of [...live(bpIds.current).keys()]) setLines(model, []);
     refresh();
   };
+  /** Change a breakpoint's condition and hit count (an empty condition removes it). Returns whether the recording must be made
+   *  again: the recorder checks a condition when it records, so a new or changed one needs a new recording. */
+  const editBreakpoint = (file: string, line: number, edit: { condition?: string; hits?: number }): boolean => {
+    for (const model of live(bpIds.current).keys()) {
+      if (o.current.fileOf(model) !== file) continue;
+      const all = readBreakpoints().filter((b) => b.file === file);
+      const old = all.find((b) => b.line === line);
+      if (!old) return false;
+      const condition = edit.condition?.trim() || undefined;
+      const hits = edit.hits && edit.hits > 1 ? Math.floor(edit.hits) : undefined;
+      setLines(model, all.map((b) => (b.line === line ? { file, line, ...(condition ? { condition } : {}), ...(hits ? { hits } : {}) } : b)));
+      refresh();
+      return condition !== undefined && condition !== old.condition; // removing a condition needs nothing recorded
+    }
+    return false;
+  };
 
   // ---- the recording
-  const start = (next: DebugSession) => {
-    const bps = new Set(readBreakpoints().map((b) => bpKey(b.file, b.line)));
+  /** Open a recording. `at`: the step to open at (recording the same run again with other watches keeps the place). */
+  const start = (next: DebugSession, at?: number) => {
+    const bps = rulesOf(readBreakpoints());
     const t = next.trace;
     // with breakpoints, the debugger opens at the first one; without, at the first line
     const first = t.steps.length > 0 ? t.frames[t.steps[0]!.s[0]!]! : null;
     setSession(next);
+    if (at !== undefined) {
+      setStepRaw(Math.min(Math.max(at, 0), Math.max(t.steps.length - 1, 0)));
+      setFrame(0);
+      return;
+    }
     setStepRaw(bps.size > 0 && first && !bps.has(bpKey(first.file, first.line)) ? move(t, 0, "continue", bps) : 0);
     setFrame(0);
   };
   const act = (action: Action) => {
     if (!session) return;
-    setStepRaw(move(session.trace, step, action, new Set(breakpoints.map((b) => bpKey(b.file, b.line)))));
+    setStepRaw(move(session.trace, step, action, rulesOf(breakpoints)));
     setFrame(0);
   };
   const actRef = useRef(act);
@@ -180,7 +224,7 @@ export function useDebugger(opts: Options) {
   const redraw = (model: Monaco.editor.ITextModel | null) => {
     const file = model ? o.current.fileOf(model) : null;
     if (!model || !file) return;
-    setLines(model, knownBreakpoints.current.filter((b) => b.file === file).map((b) => b.line));
+    setLines(model, knownBreakpoints.current.filter((b) => b.file === file));
     const ids = model.deltaDecorations(markIds.current.get(model) ?? [], drawnMarks.current.get(file) ?? []);
     if (ids.length > 0) markIds.current.set(model, ids);
     else markIds.current.delete(model);
@@ -271,5 +315,9 @@ export function useDebugger(opts: Options) {
     e.stopPropagation();
   };
 
-  return { attach, breakpoints, clearBreakpoints, session, start, stop, act, step, setStep, frame, setFrame, onKeyDown };
+  /** The conditional breakpoints, as the runner wants them (at most 8: the runner checks no more). Read from the editor, not from
+   *  state: an edit and the recording that follows it happen in the same event. */
+  const conditions = () => readBreakpoints().filter((b) => b.condition).slice(0, 8).map((b) => ({ file: b.file, line: b.line, expr: b.condition! }));
+
+  return { attach, breakpoints, clearBreakpoints, editBreakpoint, conditions, session, start, stop, act, step, setStep, frame, setFrame, onKeyDown };
 }

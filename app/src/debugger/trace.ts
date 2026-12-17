@@ -9,13 +9,22 @@ export type Action = "into" | "over" | "out" | "continue" | "back" | "backOver" 
 /** A breakpoint, as the set of breakpoints holds it: "max_by.hpp:12". */
 export const bpKey = (file: string, line: number): string => `${file}:${line}`;
 
+/** What a breakpoint also asks: stop only when `condition` holds there, and only from its `hits`-th (qualifying) arrival on. */
+export interface BpRule {
+  condition?: string;
+  hits?: number;
+}
+
+/** The breakpoints Continue stops at: plain "file:line" keys, or keys with a rule each. */
+export type BreakpointSet = ReadonlySet<string> | ReadonlyMap<string, BpRule>;
+
 const placeOf = (t: DebugTrace, i: number): string => {
   const f = t.frames[t.steps[i]!.s[0]!]!;
   return bpKey(f.file, f.line);
 };
 
 /** The step an action leads to from step i (i itself when there is nowhere to go). Breakpoints are bpKey(file, line). */
-export function move(t: DebugTrace, i: number, action: Action, breakpoints: ReadonlySet<string> = new Set()): number {
+export function move(t: DebugTrace, i: number, action: Action, breakpoints: BreakpointSet = new Set()): number {
   const last = t.steps.length - 1;
   if (last < 0) return 0;
   const depth = t.steps[i]!.d;
@@ -25,7 +34,7 @@ export function move(t: DebugTrace, i: number, action: Action, breakpoints: Read
   };
   // A breakpoint stops when the program arrives at its line: not again while it stays on that line (a loop written on one
   // line, a callback called from it), only once it has been somewhere else.
-  const arrivesAt = (j: number) => breakpoints.has(placeOf(t, j)) && (j === 0 || placeOf(t, j - 1) !== placeOf(t, j) || t.steps[j - 1]!.d !== t.steps[j]!.d);
+  const arrivesAt = stopAt(t, breakpoints);
   switch (action) {
     case "into":
       return Math.min(i + 1, last);
@@ -48,6 +57,42 @@ export function move(t: DebugTrace, i: number, action: Action, breakpoints: Read
     case "end":
       return last;
   }
+}
+
+/** Whether Continue stops when the program arrives at step j: a breakpoint is on its line, its condition (checked by the recorder
+ *  when it arrived) holds, and it has been reached often enough. */
+function stopAt(t: DebugTrace, breakpoints: BreakpointSet): (j: number) => boolean {
+  const rules: ReadonlyMap<string, BpRule> = breakpoints instanceof Map ? breakpoints : new Map([...breakpoints].map((k) => [k, {}]));
+  const arrives = (j: number) => rules.has(placeOf(t, j)) && (j === 0 || placeOf(t, j - 1) !== placeOf(t, j) || t.steps[j - 1]!.d !== t.steps[j]!.d);
+  const holds = (j: number) => {
+    const rule = rules.get(placeOf(t, j))!;
+    if (!rule.condition) return true;
+    const f = t.frames[t.steps[j]!.s[0]!]!;
+    const idx = (t.conditions ?? []).findIndex((c) => c.file === f.file && c.line === f.line && c.expr === rule.condition);
+    return idx < 0 || (t.steps[j]!.c ?? []).includes(idx); // not recorded with this condition: stop rather than skip silently
+  };
+  const qualifies = (j: number) => arrives(j) && holds(j);
+  if (![...rules.values()].some((r) => (r.hits ?? 1) > 1)) return qualifies;
+  // "from the Nth arrival on": the arrivals are counted from the start of the recording, per breakpoint
+  const ordinal = new Map<number, number>();
+  const seen = new Map<string, number>();
+  for (let j = 0; j < t.steps.length; j++) {
+    if (!qualifies(j)) continue;
+    const k = placeOf(t, j);
+    seen.set(k, (seen.get(k) ?? 0) + 1);
+    ordinal.set(j, seen.get(k)!);
+  }
+  return (j) => ordinal.has(j) && ordinal.get(j)! >= (rules.get(placeOf(t, j))!.hits ?? 1);
+}
+
+/** Why a conditional breakpoint's condition could not be evaluated in this recording: "file:line" -> the debugger's message. */
+export function conditionProblems(t: DebugTrace): Map<string, string> {
+  const out = new Map<string, string>();
+  (t.conditions ?? []).forEach((c, i) => {
+    const msg = t.conditionErrors?.[i];
+    if (msg) out.set(bpKey(c.file, c.line), msg);
+  });
+  return out;
 }
 
 export interface FrameView {

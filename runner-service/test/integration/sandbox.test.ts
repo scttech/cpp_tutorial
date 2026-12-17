@@ -9,7 +9,7 @@ import { buildServer } from "../../src/server.js";
 let app: Awaited<ReturnType<typeof buildServer>>;
 const docker = new Docker();
 
-async function run(source: string, opts: { flags?: string[]; wallMs?: number; stdin?: string; extra?: Record<string, string>; mode?: string } = {}) {
+async function run(source: string, opts: { flags?: string[]; wallMs?: number; stdin?: string; extra?: Record<string, string>; mode?: string; watches?: string[]; conditions?: { file: string; line: number; expr: string }[] } = {}) {
   const res = await app.inject({
     method: "POST",
     url: "/run",
@@ -18,6 +18,8 @@ async function run(source: string, opts: { flags?: string[]; wallMs?: number; st
       userFiles: { "main.cpp": source, ...(opts.extra ?? {}) },
       flags: opts.flags ?? ["-std=c++20", "-pthread"],
       stdin: opts.stdin,
+      watches: opts.watches,
+      conditions: opts.conditions,
       limits: { wallMs: opts.wallMs ?? 3000, memoryMb: 128 },
     },
   });
@@ -175,8 +177,8 @@ describe("debug mode (the debugger)", () => {
     values: { v: string; c?: [string, { v: string }][] }[];
     end: { reason: string; exitCode?: number; signal?: string };
   };
-  const debug = (source: string, opts: { stdin?: string; wallMs?: number } = {}) =>
-    run(source, { mode: "debug", flags: ["-std=c++20", "-Wall", "-pthread", "-fsanitize=address,undefined"], wallMs: opts.wallMs ?? 10_000, stdin: opts.stdin });
+  const debug = (source: string, opts: { stdin?: string; wallMs?: number; watches?: string[]; conditions?: { file: string; line: number; expr: string }[] } = {}) =>
+    run(source, { mode: "debug", flags: ["-std=c++20", "-Wall", "-pthread", "-fsanitize=address,undefined"], wallMs: opts.wallMs ?? 10_000, stdin: opts.stdin, watches: opts.watches, conditions: opts.conditions });
   /** "line: name=value, ..." for the newest frame of each step. */
   const lines = (t: Trace) =>
     t.steps.map((s) => {
@@ -261,6 +263,83 @@ describe("debug mode (the debugger)", () => {
     expect(r.stdout).toBe("7");
     const last = t.steps.at(-1)!;
     expect(t.globals[last.g]!.map(([n, , v]) => `${n}=${t.values[v]!.v}`)).toEqual(["total=7"]);
+  }, 60_000);
+
+  it("evaluates watch expressions at every step, shares unchanged results, reports the ones that cannot be evaluated, and never changes the run", async () => {
+    const src = [
+      "#include <vector>",
+      "int main() {", //                      2
+      "    std::vector<int> v{1, 2, 3};", //  3
+      "    int n = 0;", //                    4
+      "    for (int x : v) {", //             5
+      "        n += x;", //                   6
+      "    }", //                             7
+      "    return n;", //                     8
+      "}",
+    ].join("\n");
+    const r = await debug(src, { watches: ["n", "v.size()", "n * 2", "nope"] });
+    const t = r.trace as Omit<Trace, "steps" | "values"> & { watches: string[]; watchSets: [string, number][][]; steps: { w?: number }[]; values: { v: string; x?: boolean }[] };
+    expect(t.watches).toEqual(["n", "v.size()", "n * 2", "nope"]);
+    expect(t.end).toEqual({ reason: "exited", exitCode: 6 });
+    const at = (i: number) => t.watchSets[t.steps[i]!.w!]!.map(([type, v]) => `${type}|${t.values[v]!.v}${t.values[v]!.x ? " (error)" : ""}`);
+    const last = t.steps.length - 1;
+    expect(at(last)[0]).toBe("int|6");
+    expect(at(last)[2]).toBe("int|12");
+    expect(at(last)[3]).toContain("(error)");
+    expect(at(last)[3]).toContain("nope");
+    // v.size() is a call into the program: the learner's own container answers
+    expect(at(last)[1]).toMatch(/^(unsigned )?long\|3$/);
+    // a value that did not change between two steps is the same entry (stored once)
+    const sets = new Set(t.steps.map((s) => s.w));
+    expect(sets.size).toBeLessThan(t.steps.length);
+    expect(t.steps.every((s) => s.w !== undefined)).toBe(true);
+    expect(r.exitCode).toBe(6);
+  }, 90_000);
+
+  it("checks a conditional breakpoint each time the program arrives at its line, and says which conditions held", async () => {
+    const src = [
+      "#include <vector>",
+      "int main() {", //                      2
+      "    std::vector<int> v{1, 2, 3};", //  3
+      "    int n = 0;", //                    4
+      "    for (int x : v) {", //             5
+      "        n += x;", //                   6
+      "    }", //                             7
+      "    return n;", //                     8
+      "}",
+    ].join("\n");
+    const r = await debug(src, {
+      conditions: [
+        { file: "main.cpp", line: 6, expr: "x == 2" },
+        { file: "main.cpp", line: 6, expr: "n > 100" },
+        { file: "main.cpp", line: 6, expr: "nope" },
+        { file: "main.cpp", line: 8, expr: "n == 6" },
+      ],
+    });
+    const t = r.trace as Omit<Trace, "steps"> & { steps: { s: number[]; c?: number[] }[]; conditions: unknown[]; conditionErrors: (string | null)[] };
+    expect(t.conditions).toHaveLength(4);
+    const at = (line: number) => t.steps.filter((s) => t.frames[s.s[0]!]!.line === line);
+    // three arrivals at line 6: the first and third have x of 1 and 3 (only the unevaluable one holds), the second has x == 2
+    expect(at(6).map((s) => s.c ?? [])).toEqual([[2], [0, 2], [2]]);
+    expect(at(8).map((s) => s.c ?? [])).toEqual([[3]]);
+    expect(t.conditionErrors[0]).toBeNull();
+    expect(t.conditionErrors[2]).toContain("nope");
+    // a step at a line with no condition records nothing
+    expect(at(4).every((s) => s.c === undefined)).toBe(true);
+    expect(r.exitCode).toBe(6);
+  }, 90_000);
+
+  it("refuses a watch that would change the program, before anything runs", async () => {
+    for (const w of ["n = 99", "n++", "$rip", "n; n"]) {
+      const res = await app.inject({ method: "POST", url: "/run", payload: { mode: "debug", userFiles: { "main.cpp": "int main(){}" }, watches: [w] } });
+      expect(res.statusCode, w).toBe(400);
+    }
+  });
+
+  it("a run with no watches records none", async () => {
+    const r = await debug("int main() {\n    return 1;\n}\n");
+    expect(r.trace.watches ?? []).toEqual([]);
+    expect(r.trace.steps.every((s: { w?: number }) => s.w === undefined)).toBe(true);
   }, 60_000);
 
   it("a program that kills its debugger gets no recording, and the service carries on", async () => {

@@ -133,6 +133,75 @@ try {
   const bad = (await new AxeBuilder({ page }).include(".pg-out").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical");
   check(bad.length === 0, `the debugger has no serious accessibility problems${bad.length ? ": " + bad.map((v) => v.id).join(", ") : ""}`);
 
+  // ---- watch expressions: evaluated at every step, followed forwards and backwards
+  const watchBox = pg.getByLabel("Add a watch expression");
+  const watchRows = pg.locator(".dbg-watch .dbg-tree > li");
+  const watchText = async (n) => ((await watchRows.nth(n).locator(".dbg-leaf, .dbg-toggle").first().textContent()) ?? "").replace(/\s+/g, " ").trim();
+  const addWatch = async (expr, want) => {
+    await watchBox.fill(expr);
+    await watchBox.press("Enter");
+    for (let i = 0; i < 600 && (await watchRows.count()) !== want; i++) await page.waitForTimeout(100); // the run is recorded again
+    await pg.locator(".dbg").waitFor({ timeout: 60000 });
+  };
+  await press("start");
+  await watchBox.fill("total = 5");
+  await watchBox.press("Enter");
+  check(/only looks at the program/.test((await pg.locator(".dbg-watch-problem").textContent()) ?? ""), "a watch that would change the program is refused, with the reason");
+  check((await watchRows.count()) === 0, "...and nothing is recorded again for it");
+  await addWatch("x", 1);
+  check(/^x = No symbol "x" in current context\.$/.test(await watchText(0)), `where a variable is not in scope, its watch says why it has no value (${await watchText(0)})`);
+  await addWatch("total", 2);
+  await addWatch("total * 2", 3);
+  await addWatch("v.size()", 4);
+  check(/^v\.size\(\) /.test(await watchText(3)) && !/No symbol/.test(await watchText(3)), `a call is evaluated too (${await watchText(3)})`);
+  check(/^Step 1 of/.test(await at()), "adding watches recorded the run again and kept the place");
+  await pg.getByRole("button", { name: "Run until total changes" }).click();
+  check(/^total .*= 0/.test(await watchText(1)) && /total \* 2 .*= 0/.test(await watchText(2)), `Run until it changes goes to where total is set to 0 (${await watchText(1)})`);
+  await pg.getByRole("button", { name: "Run until total changes" }).click();
+  check(/^total .*= 1/.test(await watchText(1)) && /total \* 2 .*= 2/.test(await watchText(2)) && /changed/.test(await watchText(1)), `...then to the next change (inside square it has no value, which is not a change), which is marked (${await watchText(1)})`);
+  await pg.getByRole("button", { name: "Go to where total last changed" }).click();
+  check(/^total .*= 0/.test(await watchText(1)), "the other button goes back to the change before");
+  await press("end");
+  check(/^total .*= 14/.test(await watchText(1)) && /total \* 2 .*= 28/.test(await watchText(2)), `at the end the watches show the final values (${await watchText(1)})`);
+  check(/^v\.size\(\) .*= 3$/.test(await watchText(3)), `...and a call into the program's own container answers (${await watchText(3)})`);
+  check(await pg.getByRole("button", { name: "Run until total changes" }).isDisabled(), "there is no next change after the last one");
+  await shot(page, "debugger-watch");
+  await pg.getByRole("button", { name: "Stop watching total * 2" }).click();
+  for (let i = 0; i < 600 && (await watchRows.count()) !== 3; i++) await page.waitForTimeout(100);
+  await pg.locator(".dbg").waitFor({ timeout: 60000 });
+  check((await watchRows.count()) === 3 && !(await pg.locator(".dbg-watch").textContent())?.includes("total * 2"), "a watch can be removed");
+  check((await page.evaluate(() => localStorage.getItem("zth.debugger.watches"))) === '["x","total","v.size()"]', "the watches are kept for the next visit");
+
+  // ---- conditional breakpoints and hit counts
+  await pg.locator(".monaco-editor .line-numbers", { hasText: /^10$/ }).click();
+  check((await settle(".pg .monaco-editor .dbg-bp", 2)) === 2, "a second breakpoint is set on the loop body");
+  await pg.getByRole("button", { name: "Edit the breakpoint at line 10" }).click();
+  const condBox = pg.getByLabel("Stop only when");
+  await condBox.fill("x = 3");
+  await pg.getByRole("button", { name: "Save" }).click();
+  check(/only looks at the program/.test((await pg.locator(".dbg-bp-form [role=alert]").textContent()) ?? ""), "a condition that would change the program is refused");
+  await condBox.fill("x == 3");
+  await pg.getByRole("button", { name: "Save" }).click();
+  await page.waitForTimeout(400);
+  await pg.locator(".dbg").waitFor({ timeout: 60000 }); // a new condition: the run is recorded again
+  check(/\(when x == 3\)/.test((await pg.locator(".dbg-bps").textContent()) ?? ""), `the list shows the condition (${(await pg.locator(".dbg-bps").textContent())?.trim()})`);
+  check((await settle(".pg .monaco-editor .dbg-bp.cond", 1)) === 1, "a conditional breakpoint looks different in the margin");
+  await press("start");
+  await page.keyboard.press("F8");
+  check(/line 10 in main/.test(await at()) && /^x int = 3/.test(await varText("x")), `Continue stops at line 10 only when x == 3 (${await at()}; ${await varText("x")})`);
+  await page.keyboard.press("F8");
+  check(/line 12 in main/.test(await at()), "...and then carries on to the next breakpoint");
+  await pg.getByRole("button", { name: "Edit the breakpoint at line 10" }).click();
+  await condBox.fill("");
+  await pg.getByLabel("Stop from time number").fill("2");
+  await pg.getByRole("button", { name: "Save" }).click();
+  check(/from the 2nd time/.test((await pg.locator(".dbg-bps").textContent()) ?? "") && (await pg.locator(".dbg").count()) === 1, "a hit count needs no new recording");
+  await press("start");
+  await page.keyboard.press("F8");
+  check(/line 10 in main/.test(await at()) && /^x int = 2/.test(await varText("x")), `with a hit count of 2, Continue skips the first arrival (${await varText("x")})`);
+  await pg.locator(".monaco-editor .line-numbers", { hasText: /^10$/ }).click();
+  check((await settle(".pg .monaco-editor .dbg-bp", 1)) === 1, "clicking the line number removes the conditional breakpoint");
+
   // ---- the editor is read-only while debugging; stopping gives it back
   check(await page.evaluate(() => document.querySelector(".pg .monaco-editor textarea")?.getAttribute("readonly") !== null), "the program cannot be edited while debugging");
   await pg.getByRole("button", { name: "■ Stop debugging" }).click();

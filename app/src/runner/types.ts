@@ -36,6 +36,16 @@ export interface RunRequest {
   limits: Partial<RunLimits>;
   /** Mode "debug": record this one test of testFiles (by its name, as the results list it) instead of main(). */
   debugTest?: string;
+  /** Mode "debug": expressions the debugger evaluates at every step (at most 8; see debugger/watch.ts for what is allowed). */
+  watches?: string[];
+  /** Mode "debug": conditional breakpoints; each is checked when the program arrives at its file and line. */
+  conditions?: BreakCondition[];
+}
+
+export interface BreakCondition {
+  file: string;
+  line: number;
+  expr: string;
 }
 
 export interface CompileDiagnostic {
@@ -112,6 +122,8 @@ export interface DebugValue {
   c?: [name: string, value: DebugValue][];
   /** Elements not recorded (containers show their first 50). */
   more?: number;
+  /** A watch expression that could not be evaluated: v is the debugger's message. */
+  x?: boolean;
 }
 
 /** A variable: its name, its type as written, and its value (an index into DebugTrace.values). */
@@ -135,6 +147,10 @@ export interface DebugStep {
   /** How much of stdout and stderr had been written: offsets into RunResult.stdout and .stderr. */
   o: number;
   e: number;
+  /** The watch expressions' values at this step (an index into DebugTrace.watchSets); absent when nothing is watched. */
+  w?: number;
+  /** The conditional breakpoints (indexes into DebugTrace.conditions) whose condition holds at this step; absent when none does. */
+  c?: number[];
 }
 
 export type DebugEnd = { reason: "exited" | "signal" | "steps" | "size" | "time" | "error"; exitCode?: number; signal?: string; message?: string };
@@ -144,6 +160,12 @@ export interface DebugTrace {
   frames: DebugFrame[];
   globals: DebugVar[][];
   values: DebugValue[];
+  /** The expressions that were watched; watchSets holds, for each distinct set of results, one [type, value] per expression. */
+  watches?: string[];
+  watchSets?: [type: string, value: number][][];
+  /** The conditional breakpoints as asked for, and for each why its condition could not be evaluated (null: it could). */
+  conditions?: BreakCondition[];
+  conditionErrors?: (string | null)[];
   /** Why the recording ends: the program exited or crashed, or a limit (steps, size, time) was reached. */
   end: DebugEnd;
 }

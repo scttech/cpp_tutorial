@@ -69,6 +69,19 @@ try {
   check((await settle(".monaco-editor .dbg-line.caller", 1)) === 1, "the caller's line is marked");
   await shot(page, "lesson-debugger-caller");
 
+  // ---- a watch on a lesson page: recorded again, at the same step
+  const stepBefore = await at();
+  const wbox = right.getByLabel("Add a watch expression");
+  await wbox.fill("6 * 7");
+  await wbox.press("Enter");
+  await right.locator(".dbg-watch .dbg-tree > li").first().waitFor({ timeout: 90000 });
+  await waitDebugger();
+  check(/= 42/.test((await right.locator(".dbg-watch .dbg-tree > li").first().textContent()) ?? ""), "a watch is evaluated on a lesson page too");
+  check((await at()) === stepBefore, `...and the debugger is back at the same step (${await at()})`);
+  await right.getByRole("button", { name: "Stop watching 6 * 7" }).click();
+  for (let i = 0; i < 900 && (await right.locator(".dbg-watch .dbg-tree > li").count()) !== 0; i++) await page.waitForTimeout(100);
+  await waitDebugger();
+
   // ---- breakpoints belong to a file, stay when switching tabs, and Debug opens at the first one
   await right.getByRole("button", { name: "■ Stop debugging" }).click();
   check((await page.locator(".results [role=tablist]").count()) === 1, "Stop debugging brings the results back");
@@ -83,6 +96,15 @@ try {
   await waitDebugger();
   check(/max_by\.hpp line 26 in /.test(await at()), `Debug opens at the breakpoint in the header (${await at()})`);
   check(/Breakpoints: max_by\.hpp:26/.test((await right.locator(".dbg-bps").textContent()) ?? ""), "the breakpoints are listed with their file");
+  // a condition on a header's line: recorded again, and Continue still stops there (the condition always holds)
+  await right.getByRole("button", { name: "Edit the breakpoint at max_by.hpp:26" }).click();
+  await right.getByLabel("Stop only when").fill("1 == 1");
+  await right.getByRole("button", { name: "Save" }).click();
+  await page.waitForTimeout(400);
+  await waitDebugger();
+  check(/\(when 1 == 1\)/.test((await right.locator(".dbg-bps").textContent()) ?? ""), "a condition on a line of a header is kept, and the run recorded again");
+  await press("continue");
+  check(/max_by\.hpp line 26 in /.test(await at()), `Continue stops at the conditional breakpoint in the header (${await at()})`);
   const first = await at();
   await page.keyboard.press("F8");
   check(/max_by\.hpp line 26 in /.test(await at()) && (await at()) !== first, `F8 continues to the next time it gets there (${await at()})`);

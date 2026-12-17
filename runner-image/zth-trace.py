@@ -1,7 +1,8 @@
 """Records a step-by-step trace of a program for the debugger (Playground and lessons). Run by zth-run.py (mode "debug") as
     gdb -batch -nx -x /opt/zth/zth-trace.py      with ZTH_TRACE_CONFIG=<path of a JSON config>
 config = {"program": "/work/a.out", "files": ["main.cpp", ...], "stdin": path, "stdout": path, "stderr": path,
-          "out": path of the trace, "wallS": seconds, "maxSteps": n, "maxBytes": n, "env"?: {name: value}}
+          "out": path of the trace, "wallS": seconds, "maxSteps": n, "maxBytes": n, "env"?: {name: value},
+          "watches"?: [expression, ...], "conditions"?: [{"file": "main.cpp", "line": n, "expr": expression}, ...]}
 
 Only the files listed are the learner's code: anything else (a lesson's hidden tests in /work, the standard library, a test
 framework) is run through, not recorded. "env" is set in the program's environment (ZTH_ONLY: debug one test).
@@ -13,13 +14,19 @@ recording, forwards and backwards. Standard-library code is stepped over, but a 
 learner's files still stops inside callbacks (a comparator passed to std::sort, a lambda given to std::for_each).
 
 trace = {
-  "steps":  [{"s": [frame ids, newest first], "g": globals id or -1, "o": stdout bytes so far, "e": stderr bytes so far}],
+  "steps":  [{"s": [frame ids, newest first], "g": globals id or -1, "o": stdout bytes so far, "e": stderr bytes so far,
+              "w": id of the watch values (only when there are watches),
+              "c": [indexes of the conditions that hold here (only when a condition is checked at this line and one holds)]}],
   "frames": [{"fn": name, "file": "main.cpp", "line": n, "vars": [var, ...] or null}],  # null: too deep to record
   "globals": [[var, ...]],
   "values": [node, ...],
+  "watches": [expression, ...],      # as asked for
+  "watchSets": [[[type, id in values], ...]],   # per step, one entry per watch; a value that could not be evaluated has "x": true
+  "conditions": [{"file", "line", "expr"}, ...],  # the conditional breakpoints as asked for; step "c" indexes into this
+  "conditionErrors": [message or null, ...],      # per condition: why it could not be evaluated (the breakpoint then stops every time)
   "end": {"reason": "exited" | "signal" | "steps" | "size" | "time" | "error", "exitCode"?: n, "signal"?: "SIGSEGV", "message"?: str}
 }
-var = [name, type, id in values]; node = {"v": text, "c"?: [[name, node], ...], "more"?: number of children not shown}
+var = [name, type, id in values]; node = {"v": text, "c"?: [[name, node], ...], "more"?: number of children not shown, "x"?: true (an error message)}
 """
 import gdb  # gdb.error (and gdb.MemoryError, a gdb.error) are RuntimeErrors
 import json
@@ -36,9 +43,41 @@ MAX_CHILDREN = 50   # elements shown per container / array
 MAX_DEPTH = 3       # levels of nesting shown under a variable
 MAX_TEXT = 300      # characters of one value's text
 MAX_FRAMES = 64     # user frames recorded per step (deep recursion shows the newest ones)
+MAX_WATCHES = 8
 VAR_FRAMES = 16     # of those, the newest whose variables are recorded
 
 started = time.monotonic()
+# ---- watch expressions -------------------------------------------------------------------------------------------------
+# An expression the learner typed, evaluated by gdb in the newest frame of their code at every step. gdb would also assign
+# (x = 5, i++) or reach its own variables ($rip) and strings in the program's memory ("abc"), which would change the run being
+# watched, so those are refused here (runner-service/src/watch.ts and app/src/debugger/watch.ts apply the same rule).
+# Function calls are allowed (v.size(), at(3)): the learner's own code runs when the expression does.
+
+def watch_problem(expr):
+    """Why gdb must not be given this expression, or None."""
+    if not isinstance(expr, str) or not expr.strip() or len(expr) > 200:
+        return "empty or too long"
+    if any(ord(c) < 32 or ord(c) > 126 for c in expr):
+        return "plain text only"
+    if any(c in expr for c in '$`;"'):
+        return "this character is not allowed in a watch"
+    if "++" in expr or "--" in expr or re.search(r"(<<|>>|[-+*/%&|^])=", expr):
+        return "a watch only looks; it cannot change the program"
+    if "=" in re.sub(r"==|!=|<=|>=", "  ", expr):
+        return "a watch only looks; it cannot change the program"
+    return None
+
+
+WATCHES = [w.strip() for w in CFG.get("watches", [])[:MAX_WATCHES] if watch_problem(w) is None]
+# Conditional breakpoints: the expression is evaluated when the program arrives at that file and line, and the step records
+# which conditions hold. The browser decides where Continue stops, so the same recording serves any breakpoints on those lines.
+CONDITIONS = [c for c in CFG.get("conditions", [])[:MAX_WATCHES]
+              if isinstance(c, dict) and c.get("file") in USER_FILES and isinstance(c.get("line"), int) and c["line"] > 0
+              and isinstance(c.get("expr"), str) and watch_problem(c["expr"]) is None]
+CONDITIONS = [{"file": c["file"], "line": c["line"], "expr": c["expr"].strip()} for c in CONDITIONS]
+condition_errors = [None] * len(CONDITIONS)
+
+
 state = {"signal": None, "exitCode": None, "exited": False, "timeUp": False}
 
 
@@ -283,6 +322,7 @@ def var(sym, frame):
 frames_tab, frame_ids = [], {}
 values_tab, value_ids = [], {}
 globals_tab, global_ids = [], {}
+watch_tab, watch_ids = [], {}
 steps = []
 size = [0]
 visited = []  # per user frame (outermost first): (function, set of lines already recorded there)
@@ -412,6 +452,56 @@ def user_frames():
     return out
 
 
+def watch_values(frame):
+    """The watch expressions evaluated in this frame: [[type, id in values], ...] in the order asked for."""
+    out = []
+    try:
+        frame.select()
+    except RuntimeError:
+        pass
+    for expr in WATCHES:
+        try:
+            val = gdb.parse_and_eval(expr)
+            out.append([type_name(val.type), intern(node(val), values_tab, value_ids)])
+        except (RuntimeError, ValueError, TypeError) as e:  # gdb.error is a RuntimeError
+            msg = str(e).strip().splitlines()[0] if str(e).strip() else "cannot be evaluated here"
+            out.append(["", intern({**leaf(clip(msg)), "x": True}, values_tab, value_ids)])
+    try:
+        gdb.newest_frame().select()  # `finish` and the stepping commands count from the selected frame
+    except RuntimeError:
+        pass
+    return out
+
+
+def holding_conditions(frame, file, line):
+    """The indexes of the conditional breakpoints at this file and line whose condition holds (one that cannot be evaluated
+    counts as holding, so the learner is stopped there and told why)."""
+    out = []
+    selected = False
+    for i, c in enumerate(CONDITIONS):
+        if c["file"] != file or c["line"] != line:
+            continue
+        if not selected:
+            selected = True
+            try:
+                frame.select()
+            except RuntimeError:
+                pass
+        try:
+            if bool(gdb.parse_and_eval(c["expr"])):
+                out.append(i)
+        except (RuntimeError, ValueError, TypeError) as e:
+            msg = str(e).strip().splitlines()[0] if str(e).strip() else "cannot be evaluated here"
+            condition_errors[i] = condition_errors[i] or clip(msg)
+            out.append(i)
+    if selected:
+        try:
+            gdb.newest_frame().select()
+        except RuntimeError:
+            pass
+    return out
+
+
 def record(anywhere=False):
     """Record the current stop if it is in the learner's code. Returns False when the newest frame is library code (unless
     anywhere: a crash inside the library is shown at the learner's line that called it)."""
@@ -443,6 +533,12 @@ def record(anywhere=False):
         "o": file_size(CFG["stdout"]),
         "e": file_size(CFG["stderr"]),
     }
+    if WATCHES:
+        step["w"] = intern(watch_values(frames[0][0]), watch_tab, watch_ids)
+    if CONDITIONS:
+        held = holding_conditions(frames[0][0], frames[0][1], frames[0][2])
+        if held:
+            step["c"] = held
     if anywhere and steps and steps[-1] == step:
         return True  # the crash or the time limit hit on the line just recorded
     steps.append(step)
@@ -491,7 +587,8 @@ def write_trace(reason, **extra):
             cmd("kill")
         except gdb.error:
             pass
-    trace = {"steps": steps, "frames": frames_tab, "globals": globals_tab, "values": values_tab, "end": end}
+    trace = {"steps": steps, "frames": frames_tab, "globals": globals_tab, "values": values_tab, "watches": WATCHES, "watchSets": watch_tab,
+             "conditions": CONDITIONS, "conditionErrors": condition_errors, "end": end}
     with open(CFG["out"], "w", encoding="utf-8") as f:
         json.dump(trace, f, separators=(",", ":"), ensure_ascii=False)
 

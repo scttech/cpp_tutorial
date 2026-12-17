@@ -1,8 +1,11 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import type { DebugValue } from "../runner/types";
 import { describeEnd, describeTestEnd, view, withoutProtocol } from "./trace";
 import type { Action, StepView, VarView } from "./trace";
 import type { DebugSession } from "./useDebugger";
+import { MAX_WATCHES, stepOfChange, watchViews } from "./watch";
+import type { WatchView } from "./watch";
 
 interface Props {
   session: DebugSession;
@@ -14,6 +17,11 @@ interface Props {
   onFrame: (frame: number) => void;
   /** Name the file with each line (a lesson with several files). */
   showFiles?: boolean;
+  /** The expressions watched: given with a new list (adding one records the run again, so it can take a moment). Without it
+   *  the panel has no watch section. */
+  onWatches?: (list: string[]) => void;
+  /** Why an expression typed in the watch box cannot be added, or undefined; the list it would make is passed on by onWatches. */
+  addWatch?: (expr: string) => { list: string[] } | { problem: string };
 }
 
 interface Control {
@@ -40,7 +48,7 @@ const CONTROLS: Control[] = [
   { action: "end", label: "To the end", icon: "⏭" + TEXT_FORM, forward: true },
 ];
 
-export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame, showFiles = false }: Readonly<Props>) {
+export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame, showFiles = false, onWatches, addWatch }: Readonly<Props>) {
   const { trace, test } = session;
   const last = trace.steps.length - 1;
   const ending = (steps: number) => (test ? describeTestEnd(trace.end, steps, test.result, session.stdout) : describeEnd(trace.end, steps));
@@ -114,6 +122,7 @@ export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame, sh
         <p className="muted small dbg-limit">Recorded: {trace.steps.length.toLocaleString()} steps. {end.text}</p>
       )}
       <div className="dbg-panes">
+        <div className="dbg-col">
         <section className="dbg-pane" aria-labelledby="dbg-stack-h">
           <h3 className="pg-h" id="dbg-stack-h">
             Call stack
@@ -130,6 +139,22 @@ export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame, sh
             {test && <li className="muted small">called from the test (its code is hidden)</li>}
           </ol>
         </section>
+        {onWatches && addWatch && (
+          <WatchPane
+            watches={watchViews(trace, index)}
+            names={trace.watches ?? []}
+            open={open}
+            toggle={toggle}
+            onWatches={onWatches}
+            addWatch={addWatch}
+            onGo={(n, dir) => {
+              const to = stepOfChange(trace, index, n, dir);
+              if (to !== null) onIndex(to);
+            }}
+            canGo={(n, dir) => stepOfChange(trace, index, n, dir) !== null}
+          />
+        )}
+        </div>
         <section className="dbg-pane dbg-vars" aria-labelledby="dbg-vars-h">
           <h3 className="pg-h" id="dbg-vars-h">
             Variables <span className="muted">in {selected.fn}</span>
@@ -145,6 +170,93 @@ export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame, sh
         <Output view={v} test={!!test} />
       </div>
     </div>
+  );
+}
+
+interface WatchPaneProps {
+  watches: WatchView[];
+  /** The expressions in the recording (what was asked for when it was made). */
+  names: string[];
+  open: ReadonlySet<string>;
+  toggle: (key: string) => void;
+  onWatches: (list: string[]) => void;
+  addWatch: (expr: string) => { list: string[] } | { problem: string };
+  onGo: (n: number, dir: 1 | -1) => void;
+  canGo: (n: number, dir: 1 | -1) => boolean;
+}
+
+function WatchPane({ watches, names, open, toggle, onWatches, addWatch, onGo, canGo }: Readonly<WatchPaneProps>) {
+  const [text, setText] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const r = addWatch(text);
+    if ("problem" in r) return setProblem(r.problem);
+    setProblem(null);
+    setText("");
+    onWatches(r.list);
+  };
+  return (
+    <section className="dbg-pane dbg-watch" aria-labelledby="dbg-watch-h">
+      <h3 className="pg-h" id="dbg-watch-h">
+        Watch <span className="muted">{names.length}/{MAX_WATCHES}</span>
+      </h3>
+      <form className="dbg-watch-form" onSubmit={submit}>
+        <input
+          className="dbg-watch-input"
+          type="text"
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setProblem(null);
+          }}
+          placeholder="n, v.size(), arr[i] * 2, *p"
+          aria-label="Add a watch expression"
+          aria-invalid={problem !== null}
+          aria-describedby={problem ? "dbg-watch-problem" : undefined}
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={200}
+        />
+        <button className="btn" type="submit" disabled={text.trim() === ""}>
+          Watch
+        </button>
+      </form>
+      {problem && (
+        <p className="small dbg-watch-problem" id="dbg-watch-problem" role="alert">
+          {problem}
+        </p>
+      )}
+      {names.length === 0 && !problem && <p className="muted small">A watched expression is evaluated at every step, so you can follow it forwards and backwards.</p>}
+      <ul className="dbg-tree">
+        {watches.map((w, n) => (
+          <Item
+            key={w.expr}
+            name={w.expr}
+            type={w.type || undefined}
+            value={w.value}
+            path={`watch/${w.expr}`}
+            open={open}
+            toggle={toggle}
+            mark={w.changed ? "changed" : null}
+            error={w.error}
+            actions={
+              <span className="dbg-watch-acts">
+                <button className="btn dbg-mini" type="button" onClick={() => onGo(n, -1)} disabled={!canGo(n, -1)} aria-label={`Go to where ${w.expr} last changed`} title="Where it last changed">
+                  ◂
+                </button>
+                <button className="btn dbg-mini" type="button" onClick={() => onGo(n, 1)} disabled={!canGo(n, 1)} aria-label={`Run until ${w.expr} changes`} title="Run until it changes">
+                  ▸
+                </button>
+                <button className="btn dbg-mini" type="button" onClick={() => onWatches(names.filter((_, k) => k !== n))} aria-label={`Stop watching ${w.expr}`} title="Stop watching">
+                  ✕
+                </button>
+              </span>
+            }
+          />
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -210,9 +322,13 @@ interface ItemProps {
   open: ReadonlySet<string>;
   toggle: (key: string) => void;
   mark?: "new" | "changed" | null;
+  /** The value is a debugger message, not a value (a watch that cannot be evaluated here). */
+  error?: boolean;
+  /** Buttons after the value (a watch's). */
+  actions?: ReactNode;
 }
 
-function Item({ name, type, value, path, open, toggle, mark }: Readonly<ItemProps>) {
+function Item({ name, type, value, path, open, toggle, mark, error = false, actions }: Readonly<ItemProps>) {
   const kids = value.c ?? [];
   const expanded = kids.length > 0 && open.has(path);
   const label = (
@@ -220,7 +336,7 @@ function Item({ name, type, value, path, open, toggle, mark }: Readonly<ItemProp
       <span className="name">{name}</span>
       {type && <span className="type"> {type}</span>}
       <span className="eq"> = </span>
-      <span className="val">{value.v}</span>
+      <span className={error ? "val muted" : "val"}>{value.v}</span>
       {mark && <span className={`dbg-mark ${mark}`}>{mark === "new" ? " new" : " changed"}</span>}
     </>
   );
@@ -236,6 +352,7 @@ function Item({ name, type, value, path, open, toggle, mark }: Readonly<ItemProp
       ) : (
         <span className="dbg-leaf">{label}</span>
       )}
+      {actions}
       {expanded && (
         <ul>
           {kids.map(([child, cv]) => (

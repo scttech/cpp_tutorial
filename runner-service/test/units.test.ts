@@ -117,6 +117,33 @@ describe("validation", () => {
   ])("rejects %j", (extra) => {
     expect(runBodySchema.safeParse({ ...ok, ...extra }).success).toBe(false);
   });
+  it("passes on the watch expressions, only in debug mode, and only ones that look without changing", () => {
+    const watched = (watches: string[], mode = "debug") => runBodySchema.safeParse({ ...ok, mode, watches });
+    const good = ["n", "v.size()", "arr[i] * 2", "*p", "p->next->value", "a <= b && c != d", "x == 3", "arr@3", "'a'", "(n << 2) >= 4"];
+    for (const w of good) expect(watched([w]).success, w).toBe(true);
+    const bad = ["", "  ", "x = 5", "i++", "--i", "x += 1", "x <<= 1", "x >>= 1", "$rip", "$_exitcode", "a; b", "`ls`", '"abc"', "x".repeat(201), "tab\there"];
+    for (const w of bad) expect(watched([w]).success, w).toBe(false);
+    expect(watched(Array.from({ length: 9 }, (_, i) => `v${i}`)).success).toBe(false);
+    expect(watched(["n"], "run").success).toBe(false);
+    expect(normalize(runBodySchema.parse({ ...ok, mode: "debug", watches: ["n", "v.size()"] }), config).watches).toEqual(["n", "v.size()"]);
+    expect(normalize(runBodySchema.parse({ ...ok, mode: "debug" }), config).watches).toBeUndefined();
+  });
+  it("passes on conditional breakpoints, only in debug mode, only with a condition that looks without changing", () => {
+    const cond = (conditions: unknown[], mode = "debug") => runBodySchema.safeParse({ ...ok, mode, conditions });
+    expect(cond([{ file: "main.cpp", line: 6, expr: "x == 2" }, { file: "src/a.hpp", line: 1, expr: "p != nullptr && p->n > 3" }]).success).toBe(true);
+    for (const bad of [
+      { file: "main.cpp", line: 6, expr: "x = 2" },
+      { file: "main.cpp", line: 6, expr: "" },
+      { file: "main.cpp", line: 0, expr: "x" },
+      { file: "../etc/passwd", line: 1, expr: "x" },
+      { file: "main.cpp; rm", line: 1, expr: "x" },
+      { file: "main.cpp", line: 1.5, expr: "x" },
+    ])
+      expect(cond([bad]).success, JSON.stringify(bad)).toBe(false);
+    expect(cond(Array.from({ length: 9 }, (_, i) => ({ file: "main.cpp", line: i + 1, expr: "x" }))).success).toBe(false);
+    expect(cond([{ file: "main.cpp", line: 6, expr: "x" }], "run").success).toBe(false);
+    expect(normalize(runBodySchema.parse({ ...ok, mode: "debug", conditions: [{ file: "main.cpp", line: 6, expr: "x == 2" }] }), config).conditions).toEqual([{ file: "main.cpp", line: 6, expr: "x == 2" }]);
+  });
   it("passes on the test to debug, only in debug mode", () => {
     expect(normalize(runBodySchema.parse({ ...ok, mode: "debug", debugTest: 'a "quoted" name; with $(stuff)' }), config).debugTest).toBe('a "quoted" name; with $(stuff)');
     expect(normalize(runBodySchema.parse({ ...ok, mode: "debug" }), config).debugTest).toBeUndefined();

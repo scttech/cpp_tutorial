@@ -77,7 +77,7 @@ export function downloadProgress(json: string, now = new Date()): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `zth-progress-${now.toISOString().slice(0, 10)}.json`;
+  a.download = `cpp-course-progress-${now.toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
   saveBackup(afterExport(loadBackup(), localDate(now)));

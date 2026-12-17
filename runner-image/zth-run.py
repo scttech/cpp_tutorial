@@ -7,6 +7,8 @@ job = {
   "libs": ["gtest", "gmock", "catch2", "doctest"],           # test frameworks to link
   "analyzers": [{"tool": "clang-tidy" | "cppcheck" | "clang-format", "files": [...], "checks": "...", "config": "file"}],
   "limits": {"wallMs": 5000, "maxOutputBytes": 65536, "compileMs": 30000},
+  "watches": ["expr", ...]                                    # debug mode only: expressions evaluated at every step
+  "conditions": [{"file", "line", "expr"}, ...]               # debug mode only: conditional breakpoints (checked where they are)
   "debugTest": "name"                                         # debug mode only: debug this one test of testFiles
 }
 Runs inside a throwaway, network-less container; the work dir is a tmpfs.
@@ -282,7 +284,7 @@ def read_capped(path, max_out):
     return raw[:max_out], len(raw) > max_out
 
 
-def debug(files, tests, flags, libs, stdin_data, test_name, lim, result):
+def debug(files, tests, flags, libs, stdin_data, test_name, lim, result, watches=(), conditions=()):
     """Record the program (what Run runs), or with test_name that one test of the hidden tests (built as Run Tests builds
     them, then run alone and in-process by the harness: ZTH_ONLY). Only the learner's files are recorded, never the tests."""
     user_sources = [n for n in files if is_source(n)]
@@ -303,7 +305,9 @@ def debug(files, tests, flags, libs, stdin_data, test_name, lim, result):
         f.write("" if test_name else stdin_data)
     config = {"program": "/work/a.out", "files": [n for n in files if NAME_OK.match(n)],
               "stdin": paths["stdin"], "stdout": paths["stdout"], "stderr": paths["stderr"], "out": paths["trace"],
-              "wallS": wall_s, "maxSteps": DEBUG_MAX_STEPS, "maxBytes": DEBUG_MAX_TRACE_BYTES}
+              "wallS": wall_s, "maxSteps": DEBUG_MAX_STEPS, "maxBytes": DEBUG_MAX_TRACE_BYTES,
+              "watches": [w for w in watches if isinstance(w, str)][:8],  # zth-trace.py refuses the ones that could change the run
+              "conditions": [c for c in conditions if isinstance(c, dict)][:8]}
     if test_name:
         with open(paths["only"], "w", encoding="utf-8") as f:
             f.write(test_name)  # in a file: the name can hold any character, the environment only its path
@@ -468,7 +472,7 @@ def main():
         if not user_sources and not test_sources:
             result["compileOutput"] = "no .cpp files to compile"
         elif mode == "debug":
-            debug(files, tests, job.get("flags") or DEFAULT_FLAGS, libs, job.get("stdin", ""), debug_test, lim, result)
+            debug(files, tests, job.get("flags") or DEFAULT_FLAGS, libs, job.get("stdin", ""), debug_test, lim, result, job.get("watches") or (), job.get("conditions") or ())
         elif grade_mode:
             extra = grade(files, tests, flags, libs, lim, result, sanitizer_env(True) if sanitized else None)
             if result["compiled"]:

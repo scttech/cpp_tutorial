@@ -85,6 +85,40 @@ describe("moving through a recording", () => {
     expect(move(two, 0, "continue", new Set([bpKey("main.cpp", 2)]))).toBe(2);
     expect(view(two, 1, out).file).toBe("lib.hpp");
   });
+  describe("conditions and hit counts", () => {
+    // a loop on line 4 of main, arrived at five times (steps 1, 3, 5, 7, 9; line 3 between), the condition `i == 2` holding on the third
+    const rec: DebugTrace = {
+      ...trace,
+      frames: [F("main", 3), F("main", 4)],
+      steps: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1].map((f, k) => ({ s: [f], d: 1, g: -1, o: 0, e: 0, ...(k === 5 ? { c: [0] } : {}) })),
+      conditions: [{ file: "main.cpp", line: 4, expr: "i == 2" }],
+    };
+    const rule = (r: { condition?: string; hits?: number }) => new Map([["main.cpp:4", r]]);
+    it("Continue stops only where the condition held", () => {
+      expect(move(rec, 0, "continue", rule({ condition: "i == 2" }))).toBe(5);
+      expect(move(rec, 5, "continue", rule({ condition: "i == 2" }))).toBe(9); // nowhere else: the end
+      expect(move(rec, 9, "backContinue", rule({ condition: "i == 2" }))).toBe(5);
+      expect(move(rec, 4, "backContinue", rule({ condition: "i == 2" }))).toBe(0);
+    });
+    it("a condition that was not recorded stops every time, rather than silently never", () => {
+      expect(move(rec, 0, "continue", rule({ condition: "i == 99" }))).toBe(1);
+    });
+    it("a hit count skips the first arrivals, counting from the start of the recording", () => {
+      expect(move(rec, 0, "continue", rule({ hits: 3 }))).toBe(5);
+      expect(move(rec, 5, "continue", rule({ hits: 3 }))).toBe(7);
+      expect(move(rec, 9, "backContinue", rule({ hits: 3 }))).toBe(7);
+      expect(move(rec, 5, "backContinue", rule({ hits: 3 }))).toBe(0);
+      expect(move(rec, 0, "continue", rule({ hits: 1 }))).toBe(1);
+    });
+    it("a hit count counts only the arrivals where the condition held", () => {
+      const twice: DebugTrace = { ...rec, steps: rec.steps.map((s, k) => ({ ...s, ...(k === 7 ? { c: [0] } : {}) })) };
+      expect(move(twice, 0, "continue", rule({ condition: "i == 2", hits: 2 }))).toBe(7);
+      expect(move(twice, 0, "continue", rule({ condition: "i == 2", hits: 3 }))).toBe(9);
+    });
+    it("plain breakpoints (a set of keys) still work beside rules", () => {
+      expect(move(rec, 0, "continue", new Set(["main.cpp:4"]))).toBe(1);
+    });
+  });
   it("copes with an empty recording", () => {
     expect(move({ ...trace, steps: [] }, 0, "over")).toBe(0);
   });

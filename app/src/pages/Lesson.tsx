@@ -3,7 +3,10 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CodeEditor, lessonFileOf, lessonModel } from "../components/CodeEditor";
 import { Breakpoints } from "../debugger/Breakpoints";
 import { DebugPanel } from "../debugger/DebugPanel";
+import { conditionProblems } from "../debugger/trace";
 import { useDebugger } from "../debugger/useDebugger";
+import type { Breakpoint } from "../debugger/useDebugger";
+import { useWatches } from "../debugger/useWatches";
 import { CompareView } from "../components/CompareView";
 import { FlagButton } from "../components/FlagButton";
 import { CodeBlock } from "../components/CopyButton";
@@ -118,6 +121,7 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
   const canDebug = runner.capabilities.has("debugger");
   const [debugging, setDebugging] = useState<string | null>(null); // what is being recorded: "" for the program, else a test's name
   const lastDebug = useRef<string | undefined>(undefined);
+  const watches = useWatches();
   const dbg = useDebugger({
     enabled: canDebug,
     fileOf: (model) => {
@@ -128,6 +132,11 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
     shownFile: active,
     showFile: setActive,
   });
+
+  /** A breakpoint's condition or hit count was edited: a new condition needs the run recorded again, at the same step. */
+  const editBreakpoint = (b: Breakpoint, edit: { condition?: string; hits?: number }) => {
+    if (dbg.editBreakpoint(b.file, b.line, edit) && session) void debug(lastDebug.current, { watches: watches.list, at: dbg.step });
+  };
 
   const declared = useMemo(() => TIER_ORDER.filter((t) => meta.tiers[t]), [meta.tiers]);
 
@@ -183,7 +192,7 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
   );
 
   /** Record a run (test undefined: what Run runs; else that one test of the lesson's tests) and open the debugger. */
-  const debug = async (test?: string) => {
+  const debug = async (test?: string, again?: { watches: string[]; at: number }) => {
     if (abortRef.current) return;
     const ctl = new AbortController();
     abortRef.current = ctl;
@@ -197,6 +206,8 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
       const res = await runner.run(
         {
           mode: "debug",
+          ...((again?.watches ?? watches.list).length > 0 ? { watches: again?.watches ?? watches.list } : {}),
+          ...(dbg.conditions().length > 0 ? { conditions: dbg.conditions() } : {}),
           userFiles: filesRef.current,
           testFiles: test === undefined ? {} : await lesson.loadTests(),
           flags: meta.flags ?? ["-std=c++20", "-Wall", "-Wextra"],
@@ -214,7 +225,7 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
         setKind("run");
         setError("It did not compile, so there is nothing to debug. See the Problems tab.");
       } else if (res.trace) {
-        dbg.start({ trace: res.trace, stdout: res.stdout, stderr: res.stderr, ...(test === undefined ? {} : { test: { name: test, result: res.tests.find((t) => t.name === test) } }) });
+        dbg.start({ trace: res.trace, stdout: res.stdout, stderr: res.stderr, ...(test === undefined ? {} : { test: { name: test, result: res.tests.find((t) => t.name === test) } }) }, again?.at);
       } else {
         setError("The debugger could not record this run. Press Run to see what the program does.");
       }
@@ -494,11 +505,26 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
               <h2 className="sr" id="dbg-h">
                 Debugger
               </h2>
-              <Breakpoints list={dbg.breakpoints} onClear={dbg.clearBreakpoints} files={Object.keys(files).length > 1} />
-              <DebugPanel session={session} index={dbg.step} frame={dbg.frame} onMove={dbg.act} onIndex={dbg.setStep} onFrame={dbg.setFrame} showFiles={Object.keys(files).length > 1} />
+              <Breakpoints list={dbg.breakpoints} onClear={dbg.clearBreakpoints} files={Object.keys(files).length > 1} onEdit={editBreakpoint} problems={conditionProblems(session.trace)} />
+              <DebugPanel
+                session={session}
+                index={dbg.step}
+                frame={dbg.frame}
+                onMove={dbg.act}
+                onIndex={dbg.setStep}
+                onFrame={dbg.setFrame}
+                showFiles={Object.keys(files).length > 1}
+                addWatch={watches.with}
+                onWatches={(list) => {
+                  watches.set(list);
+                  void debug(lastDebug.current, { watches: list, at: dbg.step });
+                }}
+              />
             </section>
           ) : (
-            <ResultsPanel
+            <>
+              {canDebug && <Breakpoints list={dbg.breakpoints} onClear={dbg.clearBreakpoints} files={Object.keys(files).length > 1} onEdit={editBreakpoint} />}
+              <ResultsPanel
               result={result}
               kind={kind}
               busy={busy}
@@ -509,6 +535,7 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
               onExplain={hasTutorKey ? explainError : undefined}
               onDebugTest={canDebug && meta.grader !== "variants" ? (name) => void debug(name) : undefined}
             />
+            </>
           )}
         </div>
       </section>

@@ -46,6 +46,8 @@ export async function buildServer(deps: { sandbox: Sandbox; config: Config; logg
           mode: job.mode,
           limits: job.limits,
           ...(job.debugTest !== undefined ? { debugTest: job.debugTest } : {}),
+          ...(job.watches !== undefined ? { watches: job.watches } : {}),
+          ...(job.conditions !== undefined ? { conditions: job.conditions } : {}),
         }),
       );
     } catch (e) {

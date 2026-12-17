@@ -147,7 +147,7 @@ try {
   await b.reload();
   await card.waitFor();
   const [dl2] = await Promise.all([b.waitForEvent("download"), b.locator(".backup-card").getByRole("button", { name: "Export now" }).click()]);
-  check(/^zth-progress-/.test(dl2.suggestedFilename()), "Export now downloads the progress file");
+  check(/^cpp-course-progress-/.test(dl2.suggestedFilename()), "Export now downloads the progress file");
   await b.locator(".backup-card").waitFor({ state: "detached" });
   check(JSON.parse(await b.evaluate(() => localStorage.getItem("zth.backup.v1"))).lastExport === today(), "the export is remembered, and the card goes away");
   await b.goto(`${APP}/#/settings`);
