@@ -5,6 +5,8 @@ import { Breakpoints } from "../debugger/Breakpoints";
 import { DebugPanel } from "../debugger/DebugPanel";
 import { conditionProblems } from "../debugger/trace";
 import { useDebugger } from "../debugger/useDebugger";
+import { useLiveDebugger } from "../debugger/useLiveDebugger";
+import type { Action } from "../debugger/trace";
 import type { Breakpoint } from "../debugger/useDebugger";
 import { useMemoryPref } from "../debugger/useMemoryPref";
 import { useWatches } from "../debugger/useWatches";
@@ -128,7 +130,9 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
   const memory = useMemoryPref();
   const [prints, setPrints] = useState<PrintEntry[]>([]);
   const printId = useRef(0);
+  const liveAct = useRef<(a: Action) => boolean>(() => false);
   const dbg = useDebugger({
+    intercept: (a) => liveAct.current(a),
     enabled: canDebug,
     fileOf: (model) => {
       const name = lessonFileOf(model);
@@ -138,6 +142,15 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
     shownFile: active,
     showFile: setActive,
   });
+
+  const live = useLiveDebugger(dbg, liveAct, watches.list);
+  /** Live debugging: what Run runs, kept running under gdb on the runner and stepped from the page. */
+  const goLive = () => {
+    setError(null);
+    setResult(null);
+    setComparing(false);
+    live.begin({ files: filesRef.current, flags: meta.flags ?? ["-std=c++20", "-Wall", "-Wextra"], ...(meta.libs ? { libs: meta.libs } : {}), input: stdin });
+  };
 
   /** Print an expression once, at this step: from the recording when it was watched, else by recording the run again with it. */
   const printExpr = (expr: string): string | undefined => {
@@ -153,7 +166,7 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
   };
   /** A breakpoint's condition or hit count was edited: a new condition needs the run recorded again, at the same step. */
   const editBreakpoint = (b: Breakpoint, edit: { condition?: string; hits?: number }) => {
-    if (dbg.editBreakpoint(b.file, b.line, edit) && session) void debug(lastDebug.current, { watches: watches.list, at: dbg.step });
+    if (dbg.editBreakpoint(b.file, b.line, edit) && session && !live.active) void debug(lastDebug.current, { watches: watches.list, at: dbg.step });
   };
 
   const declared = useMemo(() => TIER_ORDER.filter((t) => meta.tiers[t]), [meta.tiers]);
@@ -397,7 +410,11 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
           </Link>
           <h1>{meta.title}</h1>
           <span className="spacer" />
-          {session ? (
+          {live.active ? (
+            <button className="btn primary" type="button" onClick={live.end} title="End the live session and remove its container">
+              ■ Stop live debugging
+            </button>
+          ) : session ? (
             <>
               <button className="btn" type="button" onClick={() => void debug(lastDebug.current)} disabled={busy} title="Record it again (after changing the input, say)">
                 Debug again
@@ -425,6 +442,17 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
                   ⏯ Debug
                 </button>
               )}
+              {canDebug && live.available && (
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={goLive}
+                  disabled={busy}
+                  title="Run the program for real under gdb and step it yourself: type its input as it asks, add breakpoints while it is stopped, use gdb's console."
+                >
+                  ⚡ Live debug
+                </button>
+              )}
             </>
           )}
           {busy && (
@@ -432,7 +460,7 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
               Cancel
             </button>
           )}
-          <button className="btn" onClick={reset} disabled={busy || !!session}>
+          <button className="btn" onClick={reset} disabled={busy || !!session || live.active}>
             Reset
           </button>
           <FlagButton
@@ -524,14 +552,14 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
             jumpTo={jump}
             onEditorMount={dbg.attach}
             glyphMargin={canDebug}
-            locked={session ? "Stop debugging to edit the code." : undefined}
+            locked={session || live.active ? "Stop debugging to edit the code." : undefined}
           />
         </div>
         <details className="stdin" hidden={comparing}>
           <summary>
             Program input (stdin) for <b>Run</b>
           </summary>
-          <textarea value={stdin} onChange={(e) => setStdin(e.target.value)} rows={3} aria-label="Standard input" readOnly={!!session} />
+          <textarea value={stdin} onChange={(e) => setStdin(e.target.value)} rows={3} aria-label="Standard input" readOnly={!!session || live.active} />
         </details>
           </div>
           {session ? (
@@ -549,24 +577,40 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
                 onFrame={dbg.setFrame}
                 showFiles={Object.keys(files).length > 1}
                 addWatch={watches.with}
-                prints={prints}
-                onPrint={printExpr}
-                onClearPrints={() => setPrints([])}
-                memory={{
-                  on: memory.on,
-                  onToggle: (on) => {
-                    memory.set(on);
-                    if (on) void debug(lastDebug.current, { at: dbg.step, memory: true });
-                  },
-                }}
+                {...(live.ui
+                  ? { live: live.ui }
+                  : {
+                      prints,
+                      onPrint: printExpr,
+                      onClearPrints: () => setPrints([]),
+                      memory: {
+                        on: memory.on,
+                        onToggle: (on: boolean) => {
+                          memory.set(on);
+                          if (on) void debug(lastDebug.current, { at: dbg.step, memory: true });
+                        },
+                      },
+                    })}
                 onWatches={(list) => {
                   watches.set(list);
-                  void debug(lastDebug.current, { watches: list, at: dbg.step });
+                  if (live.ui) live.ui.onWatches(list);
+                  else void debug(lastDebug.current, { watches: list, at: dbg.step });
                 }}
               />
             </section>
           ) : (
             <>
+              {live.active && live.ui && !live.compileOutput && (
+                <p className="muted" role="status">
+                  {live.ui.status}
+                </p>
+              )}
+              {live.compileOutput !== null && (
+                <div className="banner error" role="alert">
+                  It did not compile, so there is nothing to debug.
+                  <pre className="console err">{live.compileOutput}</pre>
+                </div>
+              )}
               {canDebug && <Breakpoints list={dbg.breakpoints} onClear={dbg.clearBreakpoints} files={Object.keys(files).length > 1} onEdit={editBreakpoint} />}
               <ResultsPanel
               result={result}

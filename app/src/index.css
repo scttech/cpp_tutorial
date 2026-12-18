@@ -583,3 +583,18 @@ kbd { border: 1px solid var(--field-edge); border-radius: 4px; padding: 0 5px; f
 .dbg-test { margin: 0; font-weight: 600; }
 .dbg-test q { font-weight: 400; }
 .t-debug { margin-left: 10px; font-size: 0.85rem; }
+
+/* live debugging: a program kept running under gdb, stepped from the page */
+.dbg-live { display: flex; flex-direction: column; gap: 6px; }
+.dbg-live .dbg-btn[data-action="step"] { margin-left: 0; }
+.dbg-live-badge { margin-left: 8px; padding: 1px 7px; border-radius: 10px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; color: var(--bg); background: var(--bad); }
+.dbg-live[data-phase="paused"] .dbg-live-badge { background: var(--gold); }
+.dbg-live[data-phase="ended"] .dbg-live-badge { background: var(--muted); }
+.dbg-live-status { margin: 0; font-size: 0.9rem; }
+.dbg-line-form { margin: 0; }
+.dbg-line-form .dbg-watch-form { margin: 0; }
+.dbg-note { margin: 0; white-space: pre-wrap; }
+.dbg-console-box { min-width: 0; }
+.dbg-console-log { list-style: none; margin: 6px 0 0; padding: 0; max-height: 14em; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.dbg-console-ask { font-size: 0.85rem; color: var(--muted); }
+.dbg-console-reply { margin: 2px 0 0; white-space: pre-wrap; }

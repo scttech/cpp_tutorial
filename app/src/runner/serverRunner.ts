@@ -8,9 +8,27 @@ export class ServerRunner implements Runner {
   readonly capabilities: ReadonlySet<Capability> = new Set<Capability>(["exceptions", "threads", "sanitizers", "testing-tools", "debugger"]);
 
   private readonly baseUrl: string;
+  private live: Promise<boolean> | null = null;
 
   constructor(baseUrl: string) {
     this.baseUrl = baseUrl;
+  }
+
+  /** The runner's WebSocket address for live debugging (http becomes ws, https becomes wss). */
+  get liveUrl(): string {
+    return `${this.baseUrl.replace(/^http/, "ws").replace(/\/$/, "")}/live`;
+  }
+
+  /** Whether the service offers live debugging (an older service, or one with it turned off, does not). Asked once. */
+  liveAvailable(): Promise<boolean> {
+    this.live ??= fetch(`${this.baseUrl}/capabilities`, { signal: AbortSignal.timeout(3000) })
+      .then((r) => (r.ok ? (r.json() as Promise<{ live?: unknown }>) : { live: false }))
+      .then((c) => c.live === true)
+      .catch(() => {
+        this.live = null; // the service may just not be up yet: ask again next time
+        return false;
+      });
+    return this.live;
   }
 
   async run(req: RunRequest, signal?: AbortSignal): Promise<RunResult> {

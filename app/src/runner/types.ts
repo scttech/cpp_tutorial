@@ -194,6 +194,10 @@ export interface Runner {
   run(req: RunRequest, signal?: AbortSignal): Promise<RunResult>;
   /** Resolves true if the runner is reachable and ready. */
   health(): Promise<boolean>;
+  /** Live debugging (a program kept running under gdb, stepped from the browser): the WebSocket address, and whether this runner
+   *  offers it (asked of the service, so a runner without it, or with it turned off, hides the button). Docker runner only. */
+  readonly liveUrl?: string;
+  liveAvailable?(): Promise<boolean>;
   /** Fetch whatever the runner needs ahead of the first Run (the in-browser compiler is ~90 MB). */
   warmUp?(onProgress?: (p: WarmUpProgress) => void): Promise<void>;
 }

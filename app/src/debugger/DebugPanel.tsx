@@ -4,6 +4,8 @@ import type { DebugValue } from "../runner/types";
 import { describeEnd, describeTestEnd, view, withoutProtocol } from "./trace";
 import type { Action, StepView, VarView } from "./trace";
 import type { DebugSession } from "./useDebugger";
+import { GdbConsole, LiveBar } from "./LiveBar";
+import type { LiveUi } from "./useLiveDebugger";
 import { memoryAt } from "./memory";
 import { MemoryView } from "./MemoryView";
 import { MAX_WATCHES, stepOfChange, watchViews } from "./watch";
@@ -31,6 +33,8 @@ interface Props {
   prints?: PrintEntry[];
   onPrint?: (expr: string) => string | undefined;
   onClearPrints?: () => void;
+  /** A live session: its controls replace the recording's, and the panel shows the latest stop (there is no stepping back). */
+  live?: LiveUi;
 }
 
 interface Control {
@@ -57,7 +61,7 @@ const CONTROLS: Control[] = [
   { action: "end", label: "To the end", icon: "⏭" + TEXT_FORM, forward: true },
 ];
 
-export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame, showFiles = false, onWatches, addWatch, memory, prints, onPrint, onClearPrints }: Readonly<Props>) {
+export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame, showFiles = false, onWatches, addWatch, memory, prints, onPrint, onClearPrints, live }: Readonly<Props>) {
   const { trace, test } = session;
   const last = trace.steps.length - 1;
   const ending = (steps: number) => (test ? describeTestEnd(trace.end, steps, test.result, session.stdout) : describeEnd(trace.end, steps));
@@ -93,42 +97,48 @@ export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame, sh
   return (
     <div className="dbg">
       {test && <TestTitle name={test.name} />}
-      <div className="dbg-bar" role="toolbar" aria-label="Debugger">
-        {CONTROLS.map((c) => {
-          const disabled = c.forward ? index >= last : index <= 0;
-          return (
-            <button
-              key={c.action}
-              className="btn dbg-btn"
-              type="button"
-              onClick={() => onMove(c.action)}
-              disabled={disabled}
-              aria-label={c.label}
-              title={c.keys ? `${c.label} (${c.keys})` : c.label}
-              data-action={c.action}
-            >
-              <span aria-hidden="true">{c.icon}</span>
-            </button>
-          );
-        })}
-        <label className="dbg-slider">
-          <span className="sr">Step</span>
-          <input type="range" min={0} max={last} value={index} onChange={(e) => onIndex(Number(e.target.value))} aria-valuetext={`Step ${index + 1} of ${last + 1}, line ${v.line}`} />
-        </label>
-        <span className="dbg-count" aria-hidden="true">
-          Step {index + 1} of {last + 1}
-        </span>
-      </div>
-      <p className="sr" role="status">
-        Step {index + 1} of {last + 1}: {showFiles ? `${v.file} ` : ""}line {v.line} in {v.stack[0]!.fn}.
-      </p>
-      {index === last && (
-        <p className={`banner ${end.problem ? "error" : ""} dbg-end`} data-end={trace.end.reason}>
-          {end.text}
-        </p>
-      )}
-      {index !== last && limited && (
-        <p className="muted small dbg-limit">Recorded: {trace.steps.length.toLocaleString()} steps. {end.text}</p>
+      {live ? (
+        <LiveBar live={live} />
+      ) : (
+        <>
+          <div className="dbg-bar" role="toolbar" aria-label="Debugger">
+            {CONTROLS.map((c) => {
+              const disabled = c.forward ? index >= last : index <= 0;
+              return (
+                <button
+                  key={c.action}
+                  className="btn dbg-btn"
+                  type="button"
+                  onClick={() => onMove(c.action)}
+                  disabled={disabled}
+                  aria-label={c.label}
+                  title={c.keys ? `${c.label} (${c.keys})` : c.label}
+                  data-action={c.action}
+                >
+                  <span aria-hidden="true">{c.icon}</span>
+                </button>
+              );
+            })}
+            <label className="dbg-slider">
+              <span className="sr">Step</span>
+              <input type="range" min={0} max={last} value={index} onChange={(e) => onIndex(Number(e.target.value))} aria-valuetext={`Step ${index + 1} of ${last + 1}, line ${v.line}`} />
+            </label>
+            <span className="dbg-count" aria-hidden="true">
+              Step {index + 1} of {last + 1}
+            </span>
+          </div>
+          <p className="sr" role="status">
+            Step {index + 1} of {last + 1}: {showFiles ? `${v.file} ` : ""}line {v.line} in {v.stack[0]!.fn}.
+          </p>
+          {index === last && (
+            <p className={`banner ${end.problem ? "error" : ""} dbg-end`} data-end={trace.end.reason}>
+              {end.text}
+            </p>
+          )}
+          {!live && index !== last && limited && (
+            <p className="muted small dbg-limit">Recorded: {trace.steps.length.toLocaleString()} steps. {end.text}</p>
+          )}
+        </>
       )}
       {memory && (
         <label className="dbg-memory-toggle">
@@ -166,6 +176,7 @@ export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame, sh
               if (to !== null) onIndex(to);
             }}
             canGo={(n, dir) => stepOfChange(trace, index, n, dir) !== null}
+            live={live !== undefined}
           />
         )}
         {onPrint && prints && <PrintPane prints={prints} open={open} toggle={toggle} onPrint={onPrint} onClear={onClearPrints} onWatch={onWatches && addWatch ? (expr) => { const r = addWatch(expr); if ("list" in r) onWatches(r.list); } : undefined} />}
@@ -184,6 +195,7 @@ export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame, sh
         </section>
         <Output view={v} test={!!test} />
       </div>
+      {live?.phase === "paused" && <GdbConsole live={live} />}
       {memory?.on &&
         (trace.memory ? <MemoryView model={memoryAt(trace, index, sel)} /> : <p className="muted small">Recording the run again with addresses and bytes…</p>)}
     </div>
@@ -200,9 +212,11 @@ interface WatchPaneProps {
   addWatch: (expr: string) => { list: string[] } | { problem: string };
   onGo: (n: number, dir: 1 | -1) => void;
   canGo: (n: number, dir: 1 | -1) => boolean;
+  /** A live session has no steps to go back or forward to: only removing a watch. */
+  live?: boolean;
 }
 
-function WatchPane({ watches, names, open, toggle, onWatches, addWatch, onGo, canGo }: Readonly<WatchPaneProps>) {
+function WatchPane({ watches, names, open, toggle, onWatches, addWatch, onGo, canGo, live = false }: Readonly<WatchPaneProps>) {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const submit = (e: React.FormEvent) => {
@@ -244,7 +258,7 @@ function WatchPane({ watches, names, open, toggle, onWatches, addWatch, onGo, ca
           {problem}
         </p>
       )}
-      {names.length === 0 && !problem && <p className="muted small">A watched expression is evaluated at every step, so you can follow it forwards and backwards.</p>}
+      {names.length === 0 && !problem && <p className="muted small">{live ? "A watched expression is evaluated every time the program stops." : "A watched expression is evaluated at every step, so you can follow it forwards and backwards."}</p>}
       <ul className="dbg-tree">
         {watches.map((w, n) => (
           <Item
@@ -259,12 +273,12 @@ function WatchPane({ watches, names, open, toggle, onWatches, addWatch, onGo, ca
             error={w.error}
             actions={
               <span className="dbg-watch-acts">
-                <button className="btn dbg-mini" type="button" onClick={() => onGo(n, -1)} disabled={!canGo(n, -1)} aria-label={`Go to where ${w.expr} last changed`} title="Where it last changed">
+                {!live && <button className="btn dbg-mini" type="button" onClick={() => onGo(n, -1)} disabled={!canGo(n, -1)} aria-label={`Go to where ${w.expr} last changed`} title="Where it last changed">
                   ◂
-                </button>
-                <button className="btn dbg-mini" type="button" onClick={() => onGo(n, 1)} disabled={!canGo(n, 1)} aria-label={`Run until ${w.expr} changes`} title="Run until it changes">
+                </button>}
+                {!live && <button className="btn dbg-mini" type="button" onClick={() => onGo(n, 1)} disabled={!canGo(n, 1)} aria-label={`Run until ${w.expr} changes`} title="Run until it changes">
                   ▸
-                </button>
+                </button>}
                 <button className="btn dbg-mini" type="button" onClick={() => onWatches(names.filter((_, k) => k !== n))} aria-label={`Stop watching ${w.expr}`} title="Stop watching">
                   ✕
                 </button>

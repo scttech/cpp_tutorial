@@ -83,6 +83,8 @@ interface Options {
   shownFile: string;
   /** Show this file in the editor (a lesson switches tabs; the Playground has only one file). */
   showFile?(file: string): void;
+  /** Takes an action (a key, a button) before the recording does; returns true when it dealt with it (live debugging does). */
+  intercept?(action: Action): boolean;
 }
 
 type Editor = Monaco.editor.IStandaloneCodeEditor;
@@ -207,6 +209,7 @@ export function useDebugger(opts: Options) {
     setFrame(0);
   };
   const act = (action: Action) => {
+    if (o.current.intercept?.(action)) return;
     if (!session) return;
     setStepRaw(move(session.trace, step, action, rulesOf(breakpoints)));
     setFrame(0);

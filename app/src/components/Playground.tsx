@@ -14,6 +14,8 @@ import type { Checks, Standard } from "../state/playground";
 import { DebugPanel } from "../debugger/DebugPanel";
 import { conditionProblems } from "../debugger/trace";
 import { useDebugger } from "../debugger/useDebugger";
+import { useLiveDebugger } from "../debugger/useLiveDebugger";
+import type { Action } from "../debugger/trace";
 import type { Breakpoint } from "../debugger/useDebugger";
 import { useMemoryPref } from "../debugger/useMemoryPref";
 import { useWatches } from "../debugger/useWatches";
@@ -46,14 +48,17 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
   const sanitizers = runner.capabilities.has("sanitizers");
   const canDebug = runner.capabilities.has("debugger");
   const [busyMode, setBusyMode] = useState<"run" | "debug">("run");
+  const liveAct = useRef<(a: Action) => boolean>(() => false);
   const dbg = useDebugger({
     enabled: canDebug,
     fileOf: (model) => (model.uri.path.endsWith(MODEL_PATH) ? "main.cpp" : null),
     modelOf: (monaco) => monaco.editor.getModel(monaco.Uri.parse(MODEL_PATH)),
     shownFile: "main.cpp",
+    intercept: (a) => liveAct.current(a),
   });
   const session = dbg.session;
   const watches = useWatches();
+  const live = useLiveDebugger(dbg, liveAct, watches.list);
   const memory = useMemoryPref();
   const [prints, setPrints] = useState<PrintEntry[]>([]);
   const printId = useRef(0);
@@ -120,7 +125,15 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
   };
   /** A breakpoint's condition or hit count was edited: a new condition needs the run recorded again, at the same step. */
   const editBreakpoint = (b: Breakpoint, edit: { condition?: string; hits?: number }) => {
-    if (dbg.editBreakpoint(b.file, b.line, edit) && session) void run("debug", { watches: watches.list, at: dbg.step });
+    if (dbg.editBreakpoint(b.file, b.line, edit) && session && !live.active) void run("debug", { watches: watches.list, at: dbg.step });
+  };
+
+  /** Live debugging: the program runs under gdb on the runner, and these buttons (and F8, F10, F11) move it. */
+  const goLive = () => {
+    const cur = getPlayground();
+    setResult(null);
+    setError(null);
+    live.begin({ files: { "main.cpp": cur.code }, flags: playgroundFlags(cur, sanitizers, runner.id === "server"), input: cur.stdin });
   };
 
   const onMount: OnMount = (editor, monaco) => {
@@ -167,12 +180,12 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
   const why = result?.report ? explainReport(result.report) : null;
 
   return (
-    <div className={`pg pg-${mode}${session ? " debugging" : ""}`} onKeyDown={dbg.onKeyDown}>
+    <div className={`pg pg-${mode}${session || live.active ? " debugging" : ""}`} onKeyDown={dbg.onKeyDown}>
       <div className="pg-bar">
         <h2 className="pg-title">Playground</h2>
         <label className="pg-opt">
           <span className="sr">C++ standard</span>
-          <select value={s.std} onChange={(e) => updatePlayground({ std: e.target.value as Standard })} aria-label="C++ standard" disabled={!!session}>
+          <select value={s.std} onChange={(e) => updatePlayground({ std: e.target.value as Standard })} aria-label="C++ standard" disabled={!!session || live.active}>
             <option value="c++17">C++17</option>
             <option value="c++20">C++20</option>
             <option value="c++23">C++23</option>
@@ -192,7 +205,12 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
             Cancel
           </button>
         )}
-        {!busy && session && (
+        {live.active && (
+          <button className="btn primary" type="button" onClick={live.end} title="End the live session and remove its container">
+            ■ Stop live debugging
+          </button>
+        )}
+        {!busy && session && !live.active && (
           <>
             <button className="btn" type="button" onClick={() => void run("debug")} title="Record the run again (after changing the input, say)">
               Debug again
@@ -202,7 +220,7 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
             </button>
           </>
         )}
-        {!busy && !session && (
+        {!busy && !session && !live.active && (
           <>
             <button className="btn primary" type="button" onClick={() => void run()} title="Ctrl+Enter">
               ▶ Run
@@ -210,6 +228,11 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
             {canDebug && (
               <button className="btn" type="button" onClick={() => void run("debug")} title="Record the run line by line and step through it. Click left of a line number (or press F9) for a breakpoint.">
                 ⏯ Debug
+              </button>
+            )}
+            {canDebug && live.available && (
+              <button className="btn" type="button" onClick={goLive} title="Run the program for real under gdb and step it yourself: type its input as it asks, add breakpoints while it is stopped, use gdb's console.">
+                ⚡ Live debug
               </button>
             )}
           </>
@@ -244,7 +267,7 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
           onChange={(v) => v !== undefined && v !== s.code && updatePlayground({ code: v })}
           onMount={onMount}
           options={{
-            readOnly: !!session,
+            readOnly: !!session || live.active,
             readOnlyMessage: { value: "Stop debugging to edit the program." },
             glyphMargin: canDebug,
             minimap: { enabled: false },
@@ -260,7 +283,7 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
       </div>
       <details className="stdin pg-stdin">
         <summary>Program input (stdin){s.stdin ? " ·  has input" : ""}</summary>
-        <textarea value={s.stdin} onChange={(e) => updatePlayground({ stdin: e.target.value })} rows={3} aria-label="Program input (stdin)" readOnly={!!session} />
+        <textarea value={s.stdin} onChange={(e) => updatePlayground({ stdin: e.target.value })} rows={3} aria-label="Program input (stdin)" readOnly={!!session || live.active} />
       </details>
       <section className="pg-out" aria-label="Output" tabIndex={0}>
         {busy && (
@@ -273,11 +296,22 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
             {error}
           </p>
         )}
-        {!busy && !error && !result && (
+        {!busy && !error && !result && !live.active && (
           <p className="muted">
             Press Run (Ctrl+Enter). The output appears here.
             {canDebug && " Or press Debug to step through the program line by line, forwards and backwards, watching its variables. Click left of a line number for a breakpoint."}
           </p>
+        )}
+        {live.active && !session && !live.compileOutput && live.ui && (
+          <p className="muted" role="status">
+            {live.ui.status}
+          </p>
+        )}
+        {live.compileOutput !== null && (
+          <div className="banner error" role="alert">
+            It did not compile, so there is nothing to debug.
+            <pre className="console err">{live.compileOutput}</pre>
+          </div>
         )}
         {canDebug && !session && (
           <Breakpoints list={dbg.breakpoints} onClear={dbg.clearBreakpoints} onEdit={editBreakpoint} />
@@ -293,19 +327,24 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
               onIndex={dbg.setStep}
               onFrame={dbg.setFrame}
               addWatch={watches.with}
-              prints={prints}
-              onPrint={printExpr}
-              onClearPrints={() => setPrints([])}
-              memory={{
-                on: memory.on,
-                onToggle: (on) => {
-                  memory.set(on);
-                  if (on) void run("debug", { at: dbg.step, memory: true });
-                },
-              }}
+              {...(live.ui
+                ? { live: live.ui }
+                : {
+                    prints,
+                    onPrint: printExpr,
+                    onClearPrints: () => setPrints([]),
+                    memory: {
+                      on: memory.on,
+                      onToggle: (on: boolean) => {
+                        memory.set(on);
+                        if (on) void run("debug", { at: dbg.step, memory: true });
+                      },
+                    },
+                  })}
               onWatches={(list) => {
                 watches.set(list);
-                void run("debug", { watches: list, at: dbg.step });
+                if (live.ui) live.ui.onWatches(list);
+                else void run("debug", { watches: list, at: dbg.step });
               }}
             />
           </>

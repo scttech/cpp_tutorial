@@ -64,7 +64,7 @@ curl localhost:8080/healthz
 curl localhost:8080/capabilities            # {"live":true}: this runner can also keep a program running under gdb (live debugging)
 ```
 
-Live debugging (a WebSocket at `/live`, Docker only) keeps one sandbox container per session, with the same limits as a normal run. Settings, all optional:
+Live debugging (a **⚡ Live debug** button next to Debug in the Playground and on lesson pages, shown only when the runner offers it; a WebSocket at `/live`, Docker only) keeps one sandbox container per session, with the same limits as a normal run. Settings, all optional:
 `LIVE_ENABLED=0` turns it off, `LIVE_MAX_SESSIONS` (3) and `LIVE_MAX_PER_CLIENT` (1) cap sessions, `LIVE_IDLE_MS` (120000) ends a session with no command for that long, `LIVE_TOTAL_MS` (600000) is the longest a session may last, `LIVE_MEMORY_MB` (256) and `LIVE_MAX_OUTPUT_BYTES` (262144) limit the container. Only the site's own origins (`CORS_ORIGIN`) may connect.
 
 ## Build the static (in-browser) version locally
