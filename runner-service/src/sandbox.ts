@@ -17,6 +17,38 @@ class Capped {
   }
 }
 
+/** How every sandbox container is created: no network, read-only root, dropped capabilities, and limits on memory, CPU and processes.
+ * Shared by the one-shot jobs here and the live debugging sessions (live.ts), so both are hardened the same way. */
+export function sandboxContainerSpec(cfg: Config, memoryMb: number, labels: Record<string, string>): Docker.ContainerCreateOptions {
+  const memory = memoryMb * 1024 * 1024;
+  return {
+    Image: cfg.sandboxImage,
+    OpenStdin: true,
+    StdinOnce: true,
+    AttachStdin: true,
+    AttachStdout: true,
+    AttachStderr: true,
+    NetworkDisabled: true,
+    Labels: labels,
+    HostConfig: {
+      NetworkMode: "none",
+      ReadonlyRootfs: true,
+      Tmpfs: {
+        "/work": "rw,exec,nosuid,size=64m,uid=10001,gid=10001,mode=0700",
+        "/tmp": "rw,noexec,nosuid,size=64m,uid=10001,gid=10001,mode=1777",
+      },
+      CapDrop: ["ALL"],
+      SecurityOpt: ["no-new-privileges"],
+      PidsLimit: 128,
+      Memory: memory,
+      MemorySwap: memory, // no swap
+      NanoCpus: 1_000_000_000,
+      Ulimits: [{ Name: "nofile", Soft: 256, Hard: 256 }],
+      ...(cfg.sandboxRuntime ? { Runtime: cfg.sandboxRuntime } : {}),
+    },
+  };
+}
+
 /** Runs each job in a brand-new hardened container that is always removed afterwards. */
 export class DockerSandbox implements Sandbox {
   constructor(
@@ -25,33 +57,7 @@ export class DockerSandbox implements Sandbox {
   ) {}
 
   async execute(job: SandboxJob): Promise<SandboxOutput> {
-    const memory = job.limits.memoryMb * 1024 * 1024;
-    const container = await this.docker.createContainer({
-      Image: this.cfg.sandboxImage,
-      OpenStdin: true,
-      StdinOnce: true,
-      AttachStdin: true,
-      AttachStdout: true,
-      AttachStderr: true,
-      NetworkDisabled: true,
-      Labels: { "zth.sandbox": "1" },
-      HostConfig: {
-        NetworkMode: "none",
-        ReadonlyRootfs: true,
-        Tmpfs: {
-          "/work": "rw,exec,nosuid,size=64m,uid=10001,gid=10001,mode=0700",
-          "/tmp": "rw,noexec,nosuid,size=64m,uid=10001,gid=10001,mode=1777",
-        },
-        CapDrop: ["ALL"],
-        SecurityOpt: ["no-new-privileges"],
-        PidsLimit: 128,
-        Memory: memory,
-        MemorySwap: memory, // no swap
-        NanoCpus: 1_000_000_000,
-        Ulimits: [{ Name: "nofile", Soft: 256, Hard: 256 }],
-        ...(this.cfg.sandboxRuntime ? { Runtime: this.cfg.sandboxRuntime } : {}),
-      },
-    });
+    const container = await this.docker.createContainer(sandboxContainerSpec(this.cfg, job.limits.memoryMb, { "zth.sandbox": "1" }));
 
     // Outer deadline: compile + run + slack. Python enforces the precise limits inside.
     // Debug: the tracer stops the program at wallMs and then still has to write the recording.

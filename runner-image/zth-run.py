@@ -11,7 +11,10 @@ job = {
   "conditions": [{"file", "line", "expr"}, ...]               # debug mode only: conditional breakpoints (checked where they are)
   "memory": true                                              # debug mode only: record addresses, sizes and bytes (the memory view)
   "debugTest": "name"                                         # debug mode only: debug this one test of testFiles
+  "breakpoints": [{"id", "file", "line", "condition"?}], "input": "text", "totalS": n    # live mode only (see live())
 }
+Mode "live" does not return one result: it compiles, then runs the program under gdb for as long as the session lasts and talks
+in lines ("@@LIVE <json>", see zth-live.py): stdin carries the browser's commands, stdout the events.
 Runs inside a throwaway, network-less container; the work dir is a tmpfs.
 Debug mode also returns "trace": the run recorded line by line (see zth-trace.py), for the debugger (Playground and lessons).
 With "debugTest" it records that one test of the hidden tests instead of the learner's main().
@@ -341,6 +344,68 @@ def debug(files, tests, flags, libs, stdin_data, test_name, lim, result, watches
     result["trace"] = trace
 
 
+# ---- live mode: the program runs under gdb and is stepped by commands from the browser (zth-live.py) -----------------------------
+
+LIVE = "/opt/zth/zth-live.py"
+
+
+def live_event(obj):
+    sys.stdout.write("@@LIVE " + json.dumps(obj, separators=(",", ":"), ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def live(job, files, flags, libs):
+    """Compile as the debugger does, then hand the program to zth-live.py. The runner service sends nothing more until it has seen
+    the "compiled" event (this process has read only the job line from stdin). `totalS` is the longest the session may last: the
+    runner service ends it sooner, this is only for the case that it is gone."""
+    lim = job.get("limits", {})
+    user_sources = [n for n in files if is_source(n)]
+    t0 = time.monotonic()
+    ok, output, _ = build(debug_flags(flags), user_sources, [], int(lim.get("compileMs", 30000)) / 1000, libs)
+    live_event({"e": "compiled", "ok": ok, "output": output[:65536], "compileMs": int((time.monotonic() - t0) * 1000)})
+    if not ok:
+        return
+    os.makedirs(DEBUG_DIR, exist_ok=True)
+    paths = {k: f"{DEBUG_DIR}/{k}" for k in ("stdout", "stderr", "config", "gdb-err", "stdin")}
+    for k in ("stdout", "stderr"):
+        open(paths[k], "wb").close()
+    config = {"program": "/work/a.out", "files": [n for n in files if NAME_OK.match(n)],
+              "stdin": paths["stdin"], "stdout": paths["stdout"], "stderr": paths["stderr"], "out": paths["config"] + ".trace",
+              "wallS": 0, "maxSteps": 0, "maxBytes": 0, "fifo": paths["stdin"],
+              "watches": [w for w in (job.get("watches") or ()) if isinstance(w, str)][:8], "conditions": [],
+              "memory": job.get("memory") is True,
+              "maxOutputBytes": int(lim.get("maxOutputBytes", 65536)),
+              "breakpoints": [b for b in (job.get("breakpoints") or ()) if isinstance(b, dict)][:64],
+              "input": job.get("input") if isinstance(job.get("input"), str) else ""}
+    events, commands = os.dup(1), os.dup(0)
+    config["events"], config["commands"] = events, commands
+    with open(paths["config"], "w", encoding="utf-8") as f:
+        json.dump(config, f)
+    err = open(paths["gdb-err"], "wb")
+    total = max(10, int(job.get("totalS", 600)))
+    p = subprocess.Popen(["gdb", "-batch", "-nx", "-x", LIVE], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err,
+                         pass_fds=(events, commands), cwd=WORK, env={**os.environ, "ZTH_TRACE_CONFIG": paths["config"]},
+                         preexec_fn=lambda: (os.setsid(), resource.setrlimit(resource.RLIMIT_CORE, (0, 0)),
+                                             resource.setrlimit(resource.RLIMIT_FSIZE, (16 * 1024 * 1024,) * 2)))
+    try:
+        p.wait(timeout=total)
+    except subprocess.TimeoutExpired:
+        live_event({"e": "limit", "what": "time"})
+    finally:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        p.wait()
+    detail = ""
+    if p.returncode not in (0, None):
+        try:
+            detail = open(paths["gdb-err"], "rb").read()[-300:].decode("utf-8", "replace")
+        except OSError:
+            pass
+    live_event({"e": "ended", "gdbExit": p.returncode, **({"detail": detail} if detail else {})})
+
+
 # ---- grade mode: the learner's tests are graded against the correct code and against hidden buggy copies -----------------
 
 def grade(files, tests, flags, libs, lim, result, env):
@@ -472,6 +537,9 @@ def main():
         test_sources = [n for n in tests if is_source(n)] if (test_mode or debug_test) else []
         if not user_sources and not test_sources:
             result["compileOutput"] = "no .cpp files to compile"
+        elif mode == "live":
+            live(job, files, job.get("flags") or DEFAULT_FLAGS, libs)
+            return
         elif mode == "debug":
             debug(files, tests, job.get("flags") or DEFAULT_FLAGS, libs, job.get("stdin", ""), debug_test, lim, result, job.get("watches") or (), job.get("conditions") or (), job.get("memory") is True)
         elif grade_mode:

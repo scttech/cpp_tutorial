@@ -730,7 +730,8 @@ def user_path(full):
     return name if name in USER_FILES else None
 
 
-def setup():
+def setup(breaks=True):
+    """breaks=False (zth-live.py): no breakpoint at every function; the learner chooses where the program stops."""
     for c in ("set pagination off", "set confirm off", "set width 0", "set print pretty off", "set startup-with-shell on",
               "set print object on", "set print static-members off",
               "set environment LD_PRELOAD /usr/libexec/coreutils/libstdbuf.so",  # unbuffered stdio: output appears at the line that wrote it
@@ -740,15 +741,16 @@ def setup():
         cmd(f"set environment {k} {v}")  # names and values come from zth-run.py, not from the job
     cmd(f"file {CFG['program']}")
     cmd(r"skip -rfu ^(std|__gnu_cxx|__cxxabiv1|__gnu_debug|__pstl|testing|Catch|doctest|zth)::")
-    for name, line in function_lines():
+    if breaks:
+        for name, line in function_lines():
+            try:
+                cmd(f"break {name}:{line}")  # names are checked by zth-run.py (no spaces or quotes)
+            except gdb.error:
+                pass
         try:
-            cmd(f"break {name}:{line}")  # names are checked by zth-run.py (no spaces or quotes)
+            cmd("break main")
         except gdb.error:
             pass
-    try:
-        cmd("break main")
-    except gdb.error:
-        pass
     gdb.events.stop.connect(on_stop)
     gdb.events.exited.connect(on_exit)
 
@@ -783,4 +785,5 @@ def main():
     write_trace(reason, **extra)
 
 
-main()
+if __name__ == "__main__":  # zth-live.py imports this file for its value formatting and does not record a run
+    main()

@@ -5,14 +5,14 @@ import { MAX_WATCHES, watchProblem } from "./watch.js";
 
 const MODES = ["run", "test", "grade", "debug"] as const;
 
-const FILE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_\-./]*$/;
-const MAX_FILES = 40;
+export const FILE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_\-./]*$/;
+export const MAX_FILES = 40;
 /** Hidden test material can be bulky: a grader may carry one altered copy of the code per mutation. */
 const MAX_TEST_FILES = 64;
 const MAX_FILE_BYTES = 128 * 1024;
 
 /** Only these compiler flags may be passed through. Anything else is rejected. */
-const FLAG_ALLOWLIST: RegExp[] = [
+export const FLAG_ALLOWLIST: RegExp[] = [
   /^-std=c\+\+(17|20|23|2a|2b)$/,
   /^-W(all|extra|pedantic|error|shadow|conversion|sign-conversion|no-[a-z\-]+|error=[a-z\-]+)$/,
   /^-O[0-3sz]?$/,
@@ -24,7 +24,7 @@ const FLAG_ALLOWLIST: RegExp[] = [
   /^-D[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_.\-]*)?$/,
 ];
 
-const fileMap = (maxFiles: number) =>
+export const fileMap = (maxFiles: number) =>
   z
     .record(z.string(), z.string().max(MAX_FILE_BYTES))
     .refine((m) => Object.keys(m).length <= maxFiles, "too many files")

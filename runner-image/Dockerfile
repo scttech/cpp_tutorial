@@ -16,7 +16,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin sandbox
 
-COPY zth-run.py zth-trace.py /opt/zth/
+COPY zth-run.py zth-trace.py zth-live.py /opt/zth/
 COPY include/ /opt/zth/include/
 
 USER 10001:10001
