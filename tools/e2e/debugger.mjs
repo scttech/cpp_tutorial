@@ -187,9 +187,9 @@ try {
   check(/\(when x == 3\)/.test((await pg.locator(".dbg-bps").textContent()) ?? ""), `the list shows the condition (${(await pg.locator(".dbg-bps").textContent())?.trim()})`);
   check((await settle(".pg .monaco-editor .dbg-bp.cond", 1)) === 1, "a conditional breakpoint looks different in the margin");
   await press("start");
-  await page.keyboard.press("F8");
+  await press("continue");
   check(/line 10 in main/.test(await at()) && /^x int = 3/.test(await varText("x")), `Continue stops at line 10 only when x == 3 (${await at()}; ${await varText("x")})`);
-  await page.keyboard.press("F8");
+  await press("continue");
   check(/line 12 in main/.test(await at()), "...and then carries on to the next breakpoint");
   await pg.getByRole("button", { name: "Edit the breakpoint at line 10" }).click();
   await condBox.fill("");
@@ -197,10 +197,42 @@ try {
   await pg.getByRole("button", { name: "Save" }).click();
   check(/from the 2nd time/.test((await pg.locator(".dbg-bps").textContent()) ?? "") && (await pg.locator(".dbg").count()) === 1, "a hit count needs no new recording");
   await press("start");
-  await page.keyboard.press("F8");
+  await press("continue");
   check(/line 10 in main/.test(await at()) && /^x int = 2/.test(await varText("x")), `with a hit count of 2, Continue skips the first arrival (${await varText("x")})`);
   await pg.locator(".monaco-editor .line-numbers", { hasText: /^10$/ }).click();
   check((await settle(".pg .monaco-editor .dbg-bp", 1)) === 1, "clicking the line number removes the conditional breakpoint");
+
+  // ---- print an expression once, at this step
+  const printBox = pg.getByLabel("Print an expression");
+  const printRows = pg.locator(".dbg-print .dbg-tree > li");
+  const printText = async (n) => ((await printRows.nth(n).textContent()) ?? "").replace(/\s+/g, " ").trim();
+  const waitPrints = async (want) => {
+    for (let i = 0; i < 600 && (await printRows.count()) !== want; i++) await page.waitForTimeout(100);
+    await pg.locator(".dbg").waitFor({ timeout: 60000 });
+  };
+  const watchesBefore = await watchRows.count();
+  await printBox.fill("x = 5");
+  await printBox.press("Enter");
+  check(/only looks at the program/.test((await pg.locator("#dbg-print-problem").textContent()) ?? ""), "an expression that would change the program cannot be printed");
+  await printBox.fill("x * 10");
+  await printBox.press("Enter");
+  await waitPrints(1);
+  check(/^x \* 10 .*= 20 step \d+, main\.cpp:10/.test(await printText(0)), `printing records the run again and answers at the step it was asked at (${await printText(0)})`);
+  check((await watchRows.count()) === watchesBefore, "...without adding a watch");
+  await press("over");
+  await printBox.fill("x * 10");
+  await printBox.press("Enter");
+  await waitPrints(2);
+  check((await printRows.count()) === 2 && /step \d+/.test(await printText(0)), `printing it again answers from the recording, and both answers stay listed (${await printText(0)} / ${await printText(1)})`);
+  await pg.getByRole("button", { name: "Watch x * 10" }).first().click();
+  for (let i = 0; i < 600 && (await watchRows.count()) !== watchesBefore + 1; i++) await page.waitForTimeout(100);
+  await pg.locator(".dbg").waitFor({ timeout: 60000 });
+  check((await watchRows.count()) === watchesBefore + 1, "an answer can be turned into a watch");
+  await pg.getByRole("button", { name: "Clear", exact: true }).click();
+  check((await printRows.count()) === 0, "Clear empties the list of answers");
+  await pg.getByRole("button", { name: "Stop watching x * 10" }).click();
+  for (let i = 0; i < 600 && (await watchRows.count()) !== watchesBefore; i++) await page.waitForTimeout(100);
+  await pg.locator(".dbg").waitFor({ timeout: 60000 });
 
   // ---- the editor is read-only while debugging; stopping gives it back
   check(await page.evaluate(() => document.querySelector(".pg .monaco-editor textarea")?.getAttribute("readonly") !== null), "the program cannot be edited while debugging");
@@ -213,6 +245,54 @@ try {
   check(/line 12 in main/.test(await at()), `Debug opens at the first breakpoint (${await at()})`);
   await pg.locator(".dbg-bps").getByRole("button", { name: "Clear all" }).click();
   check((await settle(".pg .monaco-editor .dbg-bp", 0)) === 0, "Clear all removes the breakpoints");
+  await pg.getByRole("button", { name: "■ Stop debugging" }).click();
+
+  // ---- the memory view: where the values live, their bytes, and arrows from pointers
+  await setCode(page, PROGRAM);
+  await debug();
+  check((await pg.locator(".mem").count()) === 0, "the memory view is off until it is asked for");
+  await pg.getByLabel(/Memory view/).check();
+  await page.waitForTimeout(400);
+  await pg.locator(".mem").waitFor({ timeout: 60000 }); // the run is recorded again, with addresses and bytes
+  await press("end");
+  const memRow = (name) => pg.locator(".mem-row").filter({ has: page.locator(`.name:text-is("${name}")`) }).first();
+  const memText = async (name) => `${((await memRow(name).textContent()) ?? "").replace(/\s+/g, " ").trim()} | ${(await memRow(name).locator(".mem-bytes").getAttribute("aria-label")) ?? ""}`;
+  check(/4 bytes.*bytes 0e 00 00 00/.test(await memText("total")), `a variable shows its size and its bytes, lowest byte first: 14 is 0e 00 00 00 (${await memText("total")})`);
+  check((await pg.locator(".mem-group.heap .mem-row").count()) >= 3 && /bytes 01 00 00 00/.test(await memText("v[0]")), `a vector's elements are in the heap group (${await memText("v[0]")})`);
+  check((await pg.locator(".mem-group.stack .mem-title").first().textContent())?.includes("main"), "the stack group is named for the call");
+  await pg.getByLabel(/Memory view/).uncheck();
+  check((await pg.locator(".mem").count()) === 0, "switching it off hides it");
+  await pg.getByLabel(/Memory view/).check();
+  await pg.locator(".mem").waitFor();
+
+  // pointers: arrows to the heap and to another variable
+  await pg.getByRole("button", { name: "■ Stop debugging" }).click();
+  await setCode(page, `int main() {
+    int n = 258;
+    int* p = new int(7);
+    int* q = &n;
+    *p = 8;
+    int* z = nullptr;
+    int total = n + *p + *q;
+    delete p;
+    return total & 0xff;
+}
+`);
+  await debug();
+  for (let i = 0; i < 12 && !/line 8 in main/.test(await at()); i++) await press("over");
+  check(/line 8 in main/.test(await at()), `at the delete (${await at()})`);
+  await pg.locator(".mem").waitFor();
+  check((await pg.locator(".mem-arrows path[marker-end]").count()) === 2, `two arrows: p to the heap, q to n (${await pg.locator(".mem-arrows path[marker-end]").count()})`);
+  check(/points to \*p/.test((await pg.getByRole("button", { name: /^p points to/ }).getAttribute("aria-label")) ?? ""), "each pointer says in words where it points");
+  check(/points to nothing/.test((await pg.getByRole("button", { name: /^z points to/ }).getAttribute("aria-label")) ?? ""), "a null pointer points to nothing");
+  check(/points to n/.test((await pg.getByRole("button", { name: /^q points to/ }).getAttribute("aria-label")) ?? ""), "a pointer to a local points to that variable");
+  check(/bytes 08 00 00 00/.test(await memText("*p")) && (await pg.locator(".mem-row.changed").count()) >= 1, "the heap int holds 8, and what just changed is marked");
+  await pg.getByRole("button", { name: /^p points to/ }).focus();
+  check((await pg.locator(".mem-row.hot").count()) === 2, "focusing a pointer highlights it and what it points to");
+  await shot(page, "debugger-memory");
+  const axe = (await new AxeBuilder({ page }).include(".pg-out").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+  check(axe.length === 0, `the memory view has no serious accessibility problems${axe.length ? ": " + axe.map((v) => v.id).join(", ") : ""}`);
+  await pg.getByLabel(/Memory view/).uncheck();
   await pg.getByRole("button", { name: "■ Stop debugging" }).click();
 
   // ---- a crash ends the recording at the line that crashed

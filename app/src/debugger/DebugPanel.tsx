@@ -4,8 +4,10 @@ import type { DebugValue } from "../runner/types";
 import { describeEnd, describeTestEnd, view, withoutProtocol } from "./trace";
 import type { Action, StepView, VarView } from "./trace";
 import type { DebugSession } from "./useDebugger";
+import { memoryAt } from "./memory";
+import { MemoryView } from "./MemoryView";
 import { MAX_WATCHES, stepOfChange, watchViews } from "./watch";
-import type { WatchView } from "./watch";
+import type { PrintEntry, WatchView } from "./watch";
 
 interface Props {
   session: DebugSession;
@@ -22,6 +24,13 @@ interface Props {
   onWatches?: (list: string[]) => void;
   /** Why an expression typed in the watch box cannot be added, or undefined; the list it would make is passed on by onWatches. */
   addWatch?: (expr: string) => { list: string[] } | { problem: string };
+  /** The memory view's switch: switching it on records the run again with addresses and bytes. Without it, no memory view. */
+  memory?: { on: boolean; onToggle: (on: boolean) => void };
+  /** The print box: expressions evaluated once, at the step they were asked for. onPrint returns why an expression cannot be
+   *  printed, or undefined (the answer arrives in `prints`, after the run is recorded again if it was not watched). */
+  prints?: PrintEntry[];
+  onPrint?: (expr: string) => string | undefined;
+  onClearPrints?: () => void;
 }
 
 interface Control {
@@ -48,7 +57,7 @@ const CONTROLS: Control[] = [
   { action: "end", label: "To the end", icon: "⏭" + TEXT_FORM, forward: true },
 ];
 
-export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame, showFiles = false, onWatches, addWatch }: Readonly<Props>) {
+export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame, showFiles = false, onWatches, addWatch, memory, prints, onPrint, onClearPrints }: Readonly<Props>) {
   const { trace, test } = session;
   const last = trace.steps.length - 1;
   const ending = (steps: number) => (test ? describeTestEnd(trace.end, steps, test.result, session.stdout) : describeEnd(trace.end, steps));
@@ -121,6 +130,11 @@ export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame, sh
       {index !== last && limited && (
         <p className="muted small dbg-limit">Recorded: {trace.steps.length.toLocaleString()} steps. {end.text}</p>
       )}
+      {memory && (
+        <label className="dbg-memory-toggle">
+          <input type="checkbox" checked={memory.on} onChange={(e) => memory.onToggle(e.target.checked)} /> Memory view <span className="muted small">(addresses, bytes and pointers)</span>
+        </label>
+      )}
       <div className="dbg-panes">
         <div className="dbg-col">
         <section className="dbg-pane" aria-labelledby="dbg-stack-h">
@@ -141,8 +155,8 @@ export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame, sh
         </section>
         {onWatches && addWatch && (
           <WatchPane
-            watches={watchViews(trace, index)}
-            names={trace.watches ?? []}
+            watches={watchViews(trace, index).slice(0, (trace.watches ?? []).length - (session.hiddenWatches ?? 0))}
+            names={(trace.watches ?? []).slice(0, (trace.watches ?? []).length - (session.hiddenWatches ?? 0))}
             open={open}
             toggle={toggle}
             onWatches={onWatches}
@@ -154,6 +168,7 @@ export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame, sh
             canGo={(n, dir) => stepOfChange(trace, index, n, dir) !== null}
           />
         )}
+        {onPrint && prints && <PrintPane prints={prints} open={open} toggle={toggle} onPrint={onPrint} onClear={onClearPrints} onWatch={onWatches && addWatch ? (expr) => { const r = addWatch(expr); if ("list" in r) onWatches(r.list); } : undefined} />}
         </div>
         <section className="dbg-pane dbg-vars" aria-labelledby="dbg-vars-h">
           <h3 className="pg-h" id="dbg-vars-h">
@@ -169,6 +184,8 @@ export function DebugPanel({ session, index, frame, onMove, onIndex, onFrame, sh
         </section>
         <Output view={v} test={!!test} />
       </div>
+      {memory?.on &&
+        (trace.memory ? <MemoryView model={memoryAt(trace, index, sel)} /> : <p className="muted small">Recording the run again with addresses and bytes…</p>)}
     </div>
   );
 }
@@ -251,6 +268,96 @@ function WatchPane({ watches, names, open, toggle, onWatches, addWatch, onGo, ca
                 <button className="btn dbg-mini" type="button" onClick={() => onWatches(names.filter((_, k) => k !== n))} aria-label={`Stop watching ${w.expr}`} title="Stop watching">
                   ✕
                 </button>
+              </span>
+            }
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+interface PrintPaneProps {
+  prints: PrintEntry[];
+  open: ReadonlySet<string>;
+  toggle: (key: string) => void;
+  onPrint: (expr: string) => string | undefined;
+  onClear?: () => void;
+  onWatch?: (expr: string) => void;
+}
+
+/** Print an expression once, at the step the debugger is at. What it printed stays below, with the step it was asked at. */
+function PrintPane({ prints, open, toggle, onPrint, onClear, onWatch }: Readonly<PrintPaneProps>) {
+  const [text, setText] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const p = onPrint(text);
+    if (p) return setProblem(p);
+    setProblem(null);
+    setText("");
+  };
+  return (
+    <section className="dbg-pane dbg-print" aria-labelledby="dbg-print-h">
+      <h3 className="pg-h" id="dbg-print-h">
+        Print
+        {prints.length > 0 && onClear && (
+          <>
+            {" "}
+            <button className="link small" type="button" onClick={onClear}>
+              Clear
+            </button>
+          </>
+        )}
+      </h3>
+      <form className="dbg-watch-form" onSubmit={submit}>
+        <input
+          className="dbg-watch-input"
+          type="text"
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setProblem(null);
+          }}
+          placeholder="n * 2, v[1], *p"
+          aria-label="Print an expression"
+          aria-invalid={problem !== null}
+          aria-describedby={problem ? "dbg-print-problem" : undefined}
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={200}
+        />
+        <button className="btn" type="submit" disabled={text.trim() === ""}>
+          Print
+        </button>
+      </form>
+      {problem && (
+        <p className="small dbg-watch-problem" id="dbg-print-problem" role="alert">
+          {problem}
+        </p>
+      )}
+      {prints.length === 0 && !problem && <p className="muted small">Evaluates an expression once, here, at this step. To follow one as you step, watch it.</p>}
+      <ul className="dbg-tree">
+        {prints.map((p) => (
+          <Item
+            key={p.id}
+            name={p.expr}
+            type={p.type || undefined}
+            value={p.value}
+            path={`print/${p.id}`}
+            open={open}
+            toggle={toggle}
+            error={p.error}
+            actions={
+              <span className="dbg-print-at muted small">
+                {" "}
+                step {p.step}, {p.place}
+                {onWatch && !p.error && (
+                  <button className="link small" type="button" onClick={() => onWatch(p.expr)} aria-label={`Watch ${p.expr}`}>
+                    {" "}
+                    Watch
+                  </button>
+                )}
               </span>
             }
           />

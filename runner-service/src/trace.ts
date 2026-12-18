@@ -20,6 +20,10 @@ const value: z.ZodType<DebugValue> = z.lazy(() =>
     c: z.array(z.tuple([text, value])).max(MAX_CHILDREN).optional(),
     more: z.number().int().positive().optional(),
     x: z.boolean().optional(),
+    a: z.string().regex(/^0x[0-9a-f]{1,16}$/).optional(),
+    z: z.number().int().nonnegative().max(2 ** 40).optional(),
+    r: z.enum(["stack", "heap", "global", "lib"]).optional(),
+    b: z.string().regex(/^([0-9a-f]{2}){1,64}$/).optional(),
   }),
 );
 
@@ -48,6 +52,7 @@ const schema = z.object({
   watchSets: z.array(z.array(z.tuple([text, id])).max(MAX_WATCHES)).max(MAX_TABLE).optional(),
   conditions: z.array(z.object({ file: text, line: z.number().int().positive(), expr: text })).max(MAX_WATCHES).optional(),
   conditionErrors: z.array(text.nullable()).max(MAX_WATCHES).optional(),
+  memory: z.boolean().optional(),
   end: z.object({
     reason: z.enum(["exited", "signal", "steps", "size", "time", "error"]),
     exitCode: z.number().int().optional(),

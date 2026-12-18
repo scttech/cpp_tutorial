@@ -53,6 +53,7 @@ export const runBodySchema = z.object({
     .default([]),
   stdin: z.string().max(64 * 1024).optional(),
   debugTest: z.string().min(1).max(500).optional(),
+  memory: z.boolean().optional(),
   conditions: z
     .array(
       z.object({
@@ -83,6 +84,7 @@ export const runBodySchema = z.object({
 })
   .refine((b) => b.debugTest === undefined || b.mode === "debug", { message: "debugTest needs mode debug", path: ["debugTest"] })
   .refine((b) => b.watches === undefined || b.mode === "debug", { message: "watches needs mode debug", path: ["watches"] })
+  .refine((b) => b.memory === undefined || b.mode === "debug", { message: "memory needs mode debug", path: ["memory"] })
   .refine((b) => b.conditions === undefined || b.mode === "debug", { message: "conditions needs mode debug", path: ["conditions"] });
 
 export type RunBody = z.infer<typeof runBodySchema>;
@@ -101,6 +103,7 @@ export function normalize(body: RunBody, cfg: Config): RunRequest & { mode: (typ
     ...(body.debugTest !== undefined ? { debugTest: body.debugTest } : {}),
     ...(body.watches !== undefined ? { watches: body.watches } : {}),
     ...(body.conditions !== undefined ? { conditions: body.conditions } : {}),
+    ...(body.memory ? { memory: true } : {}),
     limits: {
       wallMs: Math.min(body.limits.wallMs ?? 5000, c.wallMs),
       memoryMb: Math.min(body.limits.memoryMb ?? 256, c.memoryMb),

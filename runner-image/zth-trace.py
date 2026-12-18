@@ -2,7 +2,8 @@
     gdb -batch -nx -x /opt/zth/zth-trace.py      with ZTH_TRACE_CONFIG=<path of a JSON config>
 config = {"program": "/work/a.out", "files": ["main.cpp", ...], "stdin": path, "stdout": path, "stderr": path,
           "out": path of the trace, "wallS": seconds, "maxSteps": n, "maxBytes": n, "env"?: {name: value},
-          "watches"?: [expression, ...], "conditions"?: [{"file": "main.cpp", "line": n, "expr": expression}, ...]}
+          "watches"?: [expression, ...], "conditions"?: [{"file": "main.cpp", "line": n, "expr": expression}, ...],
+          "memory"?: true}
 
 Only the files listed are the learner's code: anything else (a lesson's hidden tests in /work, the standard library, a test
 framework) is run through, not recorded. "env" is set in the program's environment (ZTH_ONLY: debug one test).
@@ -26,7 +27,8 @@ trace = {
   "conditionErrors": [message or null, ...],      # per condition: why it could not be evaluated (the breakpoint then stops every time)
   "end": {"reason": "exited" | "signal" | "steps" | "size" | "time" | "error", "exitCode"?: n, "signal"?: "SIGSEGV", "message"?: str}
 }
-var = [name, type, id in values]; node = {"v": text, "c"?: [[name, node], ...], "more"?: number of children not shown, "x"?: true (an error message)}
+var = [name, type, id in values]; node = {"v": text, "c"?: [[name, node], ...], "more"?: number of children not shown, "x"?: true (an error message),
+        and with "memory": "a": address "0x...", "z": size in bytes, "r": "stack" | "heap" | "global" | "lib", "b": the bytes as hex (up to 64)}
 """
 import gdb  # gdb.error (and gdb.MemoryError, a gdb.error) are RuntimeErrors
 import json
@@ -44,6 +46,9 @@ MAX_DEPTH = 3       # levels of nesting shown under a variable
 MAX_TEXT = 300      # characters of one value's text
 MAX_FRAMES = 64     # user frames recorded per step (deep recursion shows the newest ones)
 MAX_WATCHES = 8
+MEMORY = bool(CFG.get("memory"))  # also record where each value lives (address, size, region) and its bytes, for the memory view
+MEM_DEPTH = 2       # levels of a value that get an address
+MEM_BYTES = 64      # the bytes of a value are recorded up to this size
 VAR_FRAMES = 16     # of those, the newest whose variables are recorded
 
 started = time.monotonic()
@@ -254,6 +259,79 @@ def plain_kids(v, t, code):
     return []
 
 
+regions = []        # (low, high, kind) of the program's memory, from /proc/<pid>/maps
+regions_at = [-1]   # the step at which it was read: once per step is enough
+
+
+def read_regions():
+    pid = state.get("pid")
+    out = []
+    if not pid:
+        return out
+    program = os.path.realpath(CFG["program"])
+    try:
+        with open(f"/proc/{pid}/maps", encoding="utf-8") as f:
+            for ln in f:
+                parts = ln.split(None, 5)
+                if len(parts) < 5:
+                    continue
+                lo, hi = (int(x, 16) for x in parts[0].split("-"))
+                path = parts[5].strip() if len(parts) > 5 else ""
+                if path == "[stack]":
+                    kind = "stack"
+                elif path in ("[heap]", ""):
+                    kind = "heap"  # the brk heap, and the anonymous mappings malloc uses for big blocks
+                elif path == program:
+                    kind = "global"
+                elif path.startswith("["):
+                    continue
+                else:
+                    kind = "lib"
+                out.append((lo, hi, kind))
+    except (OSError, ValueError):
+        pass
+    return out
+
+
+def region_of(addr):
+    """stack, heap, global (the program's own data) or lib, for an address; None when it is nowhere known."""
+    global regions
+    for attempt in (0, 1):
+        for lo, hi, kind in regions:
+            if lo <= addr < hi:
+                return kind
+        if attempt == 0:
+            if regions_at[0] == len(steps):
+                return None  # the maps were read at this very step
+            regions = read_regions()
+            regions_at[0] = len(steps)
+    return None
+
+
+def annotate(out, v, depth):
+    """Where the value lives: its address, size, region and bytes (only with the memory view on, and for the top levels)."""
+    if not MEMORY or depth > MEM_DEPTH:
+        return
+    try:
+        addr = v.address
+        if addr is None:
+            return
+        a = int(addr)
+        n = int(v.type.sizeof)
+    except (RuntimeError, ValueError, OverflowError, TypeError):
+        return
+    out["a"] = hex(a)
+    out["z"] = n
+    kind = region_of(a)
+    if kind:
+        out["r"] = kind
+    if 0 < n <= MEM_BYTES:
+        try:
+            out["b"] = bytes(gdb.selected_inferior().read_memory(a, n)).hex()
+        except (RuntimeError, gdb.MemoryError, ValueError):
+            pass
+
+
 def node(v, depth=0):
     """A value with its children (container elements, struct fields, the target of a pointer), to MAX_DEPTH levels."""
     if not isinstance(v, gdb.Value):
@@ -279,6 +357,7 @@ def node(v, depth=0):
     # The text: the printer's own summary ("std::vector of length 3"), else gdb's (a short preview for aggregates).
     aggregate = code in (gdb.TYPE_CODE_STRUCT, gdb.TYPE_CODE_UNION, gdb.TYPE_CODE_ARRAY)
     out = {"v": clip(summary) if isinstance(summary, str) else fmt(v, 8 if aggregate and vis is None else MAX_CHILDREN)}
+    annotate(out, v, depth)
     if out["v"].startswith("<error reading variable") and "iterator" in str(t):
         out["v"] = "(points at nothing that can be read: end(), or an iterator that is no longer valid)"
     if depth >= MAX_DEPTH:
@@ -588,7 +667,7 @@ def write_trace(reason, **extra):
         except gdb.error:
             pass
     trace = {"steps": steps, "frames": frames_tab, "globals": globals_tab, "values": values_tab, "watches": WATCHES, "watchSets": watch_tab,
-             "conditions": CONDITIONS, "conditionErrors": condition_errors, "end": end}
+             "conditions": CONDITIONS, "conditionErrors": condition_errors, "memory": MEMORY, "end": end}
     with open(CFG["out"], "w", encoding="utf-8") as f:
         json.dump(trace, f, separators=(",", ":"), ensure_ascii=False)
 

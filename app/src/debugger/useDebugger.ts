@@ -15,6 +15,8 @@ export interface DebugSession {
   stderr: string;
   /** Set when one test was recorded (not the program's main): its name and the result it gave. */
   test?: { name: string; result?: TestResult };
+  /** How many of the trace's last watches were added only to print one expression: they are not shown as watches. */
+  hiddenWatches?: number;
 }
 
 export interface Breakpoint {

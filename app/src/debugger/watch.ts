@@ -67,3 +67,25 @@ export function stepOfChange(t: DebugTrace, i: number, n: number, dir: 1 | -1): 
   const found = runs[at]!.start < i ? runs[at]!.start : (runs[at - 1]?.start ?? 0);
   return found > 0 ? found : null;
 }
+
+/** One expression the learner asked to print at one step: what it was then. It stays in the list as the learner steps on. */
+export interface PrintEntry {
+  id: number;
+  expr: string;
+  type: string;
+  value: WatchView["value"];
+  error: boolean;
+  /** 1-based, as the debugger counts steps. */
+  step: number;
+  /** "main.cpp:7": where the program was. */
+  place: string;
+}
+
+/** The value of an expression at step i, read from the recording, when the recording has it (it was watched when it was made). */
+export function printFromTrace(t: DebugTrace, i: number, expr: string, id: number): PrintEntry | null {
+  const view = watchViews(t, i).find((w) => w.expr === expr);
+  const step = t.steps[i];
+  if (!view || !step) return null;
+  const f = t.frames[step.s[0]!];
+  return { id, expr, type: view.type, value: view.value, error: view.error, step: i + 1, place: f ? `${f.file}:${f.line}` : "" };
+}

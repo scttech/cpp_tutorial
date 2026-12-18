@@ -15,7 +15,10 @@ import { DebugPanel } from "../debugger/DebugPanel";
 import { conditionProblems } from "../debugger/trace";
 import { useDebugger } from "../debugger/useDebugger";
 import type { Breakpoint } from "../debugger/useDebugger";
+import { useMemoryPref } from "../debugger/useMemoryPref";
 import { useWatches } from "../debugger/useWatches";
+import { MAX_WATCHES, printFromTrace, watchProblem } from "../debugger/watch";
+import type { PrintEntry } from "../debugger/watch";
 import { MONACO_THEME } from "./CodeEditor";
 import { CopyButton } from "./CopyButton";
 import { Breakpoints } from "../debugger/Breakpoints";
@@ -51,9 +54,12 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
   });
   const session = dbg.session;
   const watches = useWatches();
+  const memory = useMemoryPref();
+  const [prints, setPrints] = useState<PrintEntry[]>([]);
+  const printId = useRef(0);
 
   /** `again`: record the same run with these watches, and open it at this step. */
-  const run = async (mode: "run" | "debug" = "run", again?: { watches: string[]; at: number }) => {
+  const run = async (mode: "run" | "debug" = "run", again?: { watches?: string[]; at: number; memory?: boolean; print?: string }) => {
     if (abortRef.current) return;
     const ctl = new AbortController();
     abortRef.current = ctl;
@@ -61,6 +67,10 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
     setBusyMode(mode);
     setError(null);
     dbg.stop();
+    if (!again) setPrints([]);
+    // an expression to print once is recorded as one more watch, which the panel does not list
+    const base = again?.watches ?? watches.list;
+    const toWatch = again?.print && !base.includes(again.print) ? [...base, again.print] : base;
     try {
       const cur = getPlayground(); // the latest code, not the one captured by this render
       const res = await runner.run(
@@ -70,8 +80,9 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
           testFiles: {},
           flags: playgroundFlags(cur, sanitizers, runner.id === "server"),
           stdin: cur.stdin,
-          ...(mode === "debug" && (again?.watches ?? watches.list).length > 0 ? { watches: again?.watches ?? watches.list } : {}),
+          ...(mode === "debug" && toWatch.length > 0 ? { watches: toWatch } : {}),
           ...(mode === "debug" && dbg.conditions().length > 0 ? { conditions: dbg.conditions() } : {}),
+          ...(mode === "debug" && (again?.memory ?? memory.on) ? { memory: true } : {}),
           // the debugger (gdb) needs memory of its own besides the program's
           limits: mode === "debug" ? { wallMs: 10_000, memoryMb: 512 } : { wallMs: 10_000 },
         },
@@ -79,7 +90,11 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
       );
       setResult({ ...res, diagnostics: withFriendly(res.diagnostics) });
       if (mode === "debug" && res.compiled) {
-        if (res.trace) dbg.start({ trace: res.trace, stdout: res.stdout, stderr: res.stderr }, again?.at);
+        if (res.trace) {
+          dbg.start({ trace: res.trace, stdout: res.stdout, stderr: res.stderr, ...(toWatch.length > base.length ? { hiddenWatches: toWatch.length - base.length } : {}) }, again?.at);
+          const printed = again?.print ? printFromTrace(res.trace, Math.min(again.at, res.trace.steps.length - 1), again.print, ++printId.current) : null;
+          if (printed) setPrints((p) => [printed, ...p].slice(0, 20));
+        }
         else setError("The debugger could not record this run. Press Run to see what the program does.");
       }
     } catch (e) {
@@ -91,6 +106,18 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
     }
   };
   runRef.current = () => void run();
+  /** Print an expression once, at this step: from the recording when it was watched, else by recording the run again with it. */
+  const printExpr = (expr: string): string | undefined => {
+    const e = expr.trim();
+    const problem = watchProblem(e);
+    if (problem) return problem;
+    if (!session) return "Start debugging first.";
+    const now = printFromTrace(session.trace, dbg.step, e, ++printId.current);
+    if (now) return void setPrints((p) => [now, ...p].slice(0, 20));
+    if (watches.list.length >= MAX_WATCHES) return `Stop watching something first: the debugger evaluates at most ${MAX_WATCHES} expressions at every step.`;
+    void run("debug", { at: dbg.step, print: e });
+    return undefined;
+  };
   /** A breakpoint's condition or hit count was edited: a new condition needs the run recorded again, at the same step. */
   const editBreakpoint = (b: Breakpoint, edit: { condition?: string; hits?: number }) => {
     if (dbg.editBreakpoint(b.file, b.line, edit) && session) void run("debug", { watches: watches.list, at: dbg.step });
@@ -266,6 +293,16 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
               onIndex={dbg.setStep}
               onFrame={dbg.setFrame}
               addWatch={watches.with}
+              prints={prints}
+              onPrint={printExpr}
+              onClearPrints={() => setPrints([])}
+              memory={{
+                on: memory.on,
+                onToggle: (on) => {
+                  memory.set(on);
+                  if (on) void run("debug", { at: dbg.step, memory: true });
+                },
+              }}
               onWatches={(list) => {
                 watches.set(list);
                 void run("debug", { watches: list, at: dbg.step });

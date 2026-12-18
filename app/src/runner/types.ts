@@ -40,6 +40,8 @@ export interface RunRequest {
   watches?: string[];
   /** Mode "debug": conditional breakpoints; each is checked when the program arrives at its file and line. */
   conditions?: BreakCondition[];
+  /** Mode "debug": also record where every value lives (address, size, region) and its bytes, for the memory view. */
+  memory?: boolean;
 }
 
 export interface BreakCondition {
@@ -124,6 +126,12 @@ export interface DebugValue {
   more?: number;
   /** A watch expression that could not be evaluated: v is the debugger's message. */
   x?: boolean;
+  /** With the memory view on: where the value lives. a: its address ("0x7ffe..."), z: its size in bytes, r: the region of memory,
+   *  b: its bytes in memory order, as hex (up to 64 bytes). */
+  a?: string;
+  z?: number;
+  r?: "stack" | "heap" | "global" | "lib";
+  b?: string;
 }
 
 /** A variable: its name, its type as written, and its value (an index into DebugTrace.values). */
@@ -166,6 +174,8 @@ export interface DebugTrace {
   /** The conditional breakpoints as asked for, and for each why its condition could not be evaluated (null: it could). */
   conditions?: BreakCondition[];
   conditionErrors?: (string | null)[];
+  /** The recording has addresses, sizes, regions and bytes (see DebugValue). */
+  memory?: boolean;
   /** Why the recording ends: the program exited or crashed, or a limit (steps, size, time) was reached. */
   end: DebugEnd;
 }

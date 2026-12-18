@@ -144,6 +144,13 @@ describe("validation", () => {
     expect(cond([{ file: "main.cpp", line: 6, expr: "x" }], "run").success).toBe(false);
     expect(normalize(runBodySchema.parse({ ...ok, mode: "debug", conditions: [{ file: "main.cpp", line: 6, expr: "x == 2" }] }), config).conditions).toEqual([{ file: "main.cpp", line: 6, expr: "x == 2" }]);
   });
+  it("passes on the memory flag, only in debug mode", () => {
+    expect(normalize(runBodySchema.parse({ ...ok, mode: "debug", memory: true }), config).memory).toBe(true);
+    expect(normalize(runBodySchema.parse({ ...ok, mode: "debug" }), config).memory).toBeUndefined();
+    expect(normalize(runBodySchema.parse({ ...ok, mode: "debug", memory: false }), config).memory).toBeUndefined();
+    expect(runBodySchema.safeParse({ ...ok, mode: "run", memory: true }).success).toBe(false);
+    expect(runBodySchema.safeParse({ ...ok, mode: "debug", memory: "yes" }).success).toBe(false);
+  });
   it("passes on the test to debug, only in debug mode", () => {
     expect(normalize(runBodySchema.parse({ ...ok, mode: "debug", debugTest: 'a "quoted" name; with $(stuff)' }), config).debugTest).toBe('a "quoted" name; with $(stuff)');
     expect(normalize(runBodySchema.parse({ ...ok, mode: "debug" }), config).debugTest).toBeUndefined();

@@ -9,7 +9,7 @@ import { buildServer } from "../../src/server.js";
 let app: Awaited<ReturnType<typeof buildServer>>;
 const docker = new Docker();
 
-async function run(source: string, opts: { flags?: string[]; wallMs?: number; stdin?: string; extra?: Record<string, string>; mode?: string; watches?: string[]; conditions?: { file: string; line: number; expr: string }[] } = {}) {
+async function run(source: string, opts: { flags?: string[]; wallMs?: number; stdin?: string; extra?: Record<string, string>; mode?: string; watches?: string[]; conditions?: { file: string; line: number; expr: string }[]; memory?: boolean } = {}) {
   const res = await app.inject({
     method: "POST",
     url: "/run",
@@ -20,6 +20,7 @@ async function run(source: string, opts: { flags?: string[]; wallMs?: number; st
       stdin: opts.stdin,
       watches: opts.watches,
       conditions: opts.conditions,
+      memory: opts.memory,
       limits: { wallMs: opts.wallMs ?? 3000, memoryMb: 128 },
     },
   });
@@ -177,8 +178,8 @@ describe("debug mode (the debugger)", () => {
     values: { v: string; c?: [string, { v: string }][] }[];
     end: { reason: string; exitCode?: number; signal?: string };
   };
-  const debug = (source: string, opts: { stdin?: string; wallMs?: number; watches?: string[]; conditions?: { file: string; line: number; expr: string }[] } = {}) =>
-    run(source, { mode: "debug", flags: ["-std=c++20", "-Wall", "-pthread", "-fsanitize=address,undefined"], wallMs: opts.wallMs ?? 10_000, stdin: opts.stdin, watches: opts.watches, conditions: opts.conditions });
+  const debug = (source: string, opts: { stdin?: string; wallMs?: number; watches?: string[]; conditions?: { file: string; line: number; expr: string }[]; memory?: boolean } = {}) =>
+    run(source, { mode: "debug", flags: ["-std=c++20", "-Wall", "-pthread", "-fsanitize=address,undefined"], wallMs: opts.wallMs ?? 10_000, stdin: opts.stdin, watches: opts.watches, conditions: opts.conditions, memory: opts.memory });
   /** "line: name=value, ..." for the newest frame of each step. */
   const lines = (t: Trace) =>
     t.steps.map((s) => {
@@ -328,6 +329,52 @@ describe("debug mode (the debugger)", () => {
     expect(at(4).every((s) => s.c === undefined)).toBe(true);
     expect(r.exitCode).toBe(6);
   }, 90_000);
+
+  it("records where values live when the memory view asks: address, size, region and bytes, pointers followed into the heap", async () => {
+    const src = [
+      "#include <vector>",
+      "int g = 5;", //                       2
+      "int main() {", //                     3
+      "    int n = 258;", //                 4
+      "    int* p = new int(7);", //         5
+      "    int* q = &n;", //                 6
+      "    std::vector<int> v{1, 2, 3};", // 7
+      "    *p = 8;", //                      8
+      "    delete p;", //                    9
+      "    return n + g + *q;", //           10
+      "}",
+    ].join("\n");
+    type Node = { v: string; c?: [string, Node][]; a?: string; z?: number; r?: string; b?: string };
+    const r = await debug(src, { memory: true });
+    const t = r.trace as Omit<Trace, "values"> & { values: Node[]; memory?: boolean };
+    expect(t.memory).toBe(true);
+    const step = t.steps.find((s) => t.frames[s.s[0]!]!.line === 9)!;
+    const vars = Object.fromEntries(t.frames[step.s[0]!]!.vars!.map(([n, , v]) => [n, t.values[v]!]));
+    // an int on the stack: 258 = 0x102, little-endian
+    expect(vars.n).toMatchObject({ z: 4, r: "stack", b: "02010000" });
+    expect(vars.n!.a).toMatch(/^0x7ff/);
+    // a pointer: its own bytes are the address it holds, and the int it points to is on the heap
+    expect(vars.p).toMatchObject({ z: 8, r: "stack" });
+    const target = vars.p!.c![0]![1];
+    expect(target).toMatchObject({ z: 4, r: "heap", b: "08000000" });
+    expect(vars.p!.b).toBe(Buffer.from(BigInt(target.a!).toString(16).padStart(16, "0"), "hex").reverse().toString("hex"));
+    // a pointer to a local points into the stack, at that variable
+    expect(vars.q!.c![0]![1].a).toBe(vars.n!.a);
+    expect(vars.q!.c![0]![1].r).toBe("stack");
+    // a vector lives on the stack, its elements on the heap
+    expect(vars.v).toMatchObject({ z: 24, r: "stack" });
+    expect(vars.v!.c![0]![1]).toMatchObject({ z: 4, r: "heap", b: "01000000" });
+    // a global is the program's own memory
+    const g = t.globals[t.steps.find((s) => s.g >= 0)!.g]!.map(([n, , v]) => [n, t.values[v]!] as const).find(([n]) => n === "g")![1];
+    expect(g).toMatchObject({ z: 4, r: "global", b: "05000000" });
+    expect(r.exitCode).toBe(9); // 258 + 5 + 258, modulo 256
+  }, 90_000);
+
+  it("records no addresses unless the memory view asks", async () => {
+    const r = await debug("int main() {\n    int n = 1;\n    return n;\n}\n");
+    expect(JSON.stringify(r.trace.values)).not.toContain('"a":');
+    expect(r.trace.memory).toBe(false);
+  }, 60_000);
 
   it("refuses a watch that would change the program, before anything runs", async () => {
     for (const w of ["n = 99", "n++", "$rip", "n; n"]) {

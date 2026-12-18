@@ -6,7 +6,10 @@ import { DebugPanel } from "../debugger/DebugPanel";
 import { conditionProblems } from "../debugger/trace";
 import { useDebugger } from "../debugger/useDebugger";
 import type { Breakpoint } from "../debugger/useDebugger";
+import { useMemoryPref } from "../debugger/useMemoryPref";
 import { useWatches } from "../debugger/useWatches";
+import { MAX_WATCHES, printFromTrace, watchProblem } from "../debugger/watch";
+import type { PrintEntry } from "../debugger/watch";
 import { CompareView } from "../components/CompareView";
 import { FlagButton } from "../components/FlagButton";
 import { CodeBlock } from "../components/CopyButton";
@@ -122,6 +125,9 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
   const [debugging, setDebugging] = useState<string | null>(null); // what is being recorded: "" for the program, else a test's name
   const lastDebug = useRef<string | undefined>(undefined);
   const watches = useWatches();
+  const memory = useMemoryPref();
+  const [prints, setPrints] = useState<PrintEntry[]>([]);
+  const printId = useRef(0);
   const dbg = useDebugger({
     enabled: canDebug,
     fileOf: (model) => {
@@ -133,6 +139,18 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
     showFile: setActive,
   });
 
+  /** Print an expression once, at this step: from the recording when it was watched, else by recording the run again with it. */
+  const printExpr = (expr: string): string | undefined => {
+    const e = expr.trim();
+    const problem = watchProblem(e);
+    if (problem) return problem;
+    if (!session) return "Start debugging first.";
+    const now = printFromTrace(session.trace, dbg.step, e, ++printId.current);
+    if (now) return void setPrints((p) => [now, ...p].slice(0, 20));
+    if (watches.list.length >= MAX_WATCHES) return `Stop watching something first: the debugger evaluates at most ${MAX_WATCHES} expressions at every step.`;
+    void debug(lastDebug.current, { at: dbg.step, print: e });
+    return undefined;
+  };
   /** A breakpoint's condition or hit count was edited: a new condition needs the run recorded again, at the same step. */
   const editBreakpoint = (b: Breakpoint, edit: { condition?: string; hits?: number }) => {
     if (dbg.editBreakpoint(b.file, b.line, edit) && session) void debug(lastDebug.current, { watches: watches.list, at: dbg.step });
@@ -192,7 +210,7 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
   );
 
   /** Record a run (test undefined: what Run runs; else that one test of the lesson's tests) and open the debugger. */
-  const debug = async (test?: string, again?: { watches: string[]; at: number }) => {
+  const debug = async (test?: string, again?: { watches?: string[]; at: number; memory?: boolean; print?: string }) => {
     if (abortRef.current) return;
     const ctl = new AbortController();
     abortRef.current = ctl;
@@ -202,12 +220,17 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
     setError(null);
     setComparing(false);
     dbg.stop();
+    if (!again) setPrints([]);
+    // an expression to print once is recorded as one more watch, which the panel does not list
+    const base = again?.watches ?? watches.list;
+    const toWatch = again?.print && !base.includes(again.print) ? [...base, again.print] : base;
     try {
       const res = await runner.run(
         {
           mode: "debug",
-          ...((again?.watches ?? watches.list).length > 0 ? { watches: again?.watches ?? watches.list } : {}),
+          ...(toWatch.length > 0 ? { watches: toWatch } : {}),
           ...(dbg.conditions().length > 0 ? { conditions: dbg.conditions() } : {}),
+          ...((again?.memory ?? memory.on) ? { memory: true } : {}),
           userFiles: filesRef.current,
           testFiles: test === undefined ? {} : await lesson.loadTests(),
           flags: meta.flags ?? ["-std=c++20", "-Wall", "-Wextra"],
@@ -225,7 +248,18 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
         setKind("run");
         setError("It did not compile, so there is nothing to debug. See the Problems tab.");
       } else if (res.trace) {
-        dbg.start({ trace: res.trace, stdout: res.stdout, stderr: res.stderr, ...(test === undefined ? {} : { test: { name: test, result: res.tests.find((t) => t.name === test) } }) }, again?.at);
+        dbg.start(
+          {
+            trace: res.trace,
+            stdout: res.stdout,
+            stderr: res.stderr,
+            ...(test === undefined ? {} : { test: { name: test, result: res.tests.find((t) => t.name === test) } }),
+            ...(toWatch.length > base.length ? { hiddenWatches: toWatch.length - base.length } : {}),
+          },
+          again?.at,
+        );
+        const printed = again?.print ? printFromTrace(res.trace, Math.min(again.at, res.trace.steps.length - 1), again.print, ++printId.current) : null;
+        if (printed) setPrints((p) => [printed, ...p].slice(0, 20));
       } else {
         setError("The debugger could not record this run. Press Run to see what the program does.");
       }
@@ -515,6 +549,16 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
                 onFrame={dbg.setFrame}
                 showFiles={Object.keys(files).length > 1}
                 addWatch={watches.with}
+                prints={prints}
+                onPrint={printExpr}
+                onClearPrints={() => setPrints([])}
+                memory={{
+                  on: memory.on,
+                  onToggle: (on) => {
+                    memory.set(on);
+                    if (on) void debug(lastDebug.current, { at: dbg.step, memory: true });
+                  },
+                }}
                 onWatches={(list) => {
                   watches.set(list);
                   void debug(lastDebug.current, { watches: list, at: dbg.step });

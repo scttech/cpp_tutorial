@@ -82,6 +82,24 @@ try {
   for (let i = 0; i < 900 && (await right.locator(".dbg-watch .dbg-tree > li").count()) !== 0; i++) await page.waitForTimeout(100);
   await waitDebugger();
 
+  // ---- the memory view on a lesson page: recorded again with addresses, at the same step
+  const stepForMemory = await at();
+  await right.getByLabel(/Memory view/).check();
+  await page.waitForTimeout(400);
+  await waitDebugger();
+  await right.locator(".mem-row").first().waitFor({ timeout: 30000 });
+  check((await right.locator(".mem-row").count()) > 0 && (await at()) === stepForMemory, `the memory view shows the variables of the calls, at the same step (${await right.locator(".mem-row").count()} rows)`);
+  await right.getByLabel(/Memory view/).uncheck();
+  check((await right.locator(".mem").count()) === 0, "and switches off again");
+
+  // ---- the print box on a lesson page: one answer at this step, no watch added
+  const pbox = right.getByLabel("Print an expression");
+  await pbox.fill("6 * 7");
+  await pbox.press("Enter");
+  await right.locator(".dbg-print .dbg-tree > li").first().waitFor({ timeout: 90000 });
+  await waitDebugger();
+  check(/= 42/.test((await right.locator(".dbg-print .dbg-tree > li").first().textContent()) ?? "") && (await right.locator(".dbg-watch .dbg-tree > li").count()) === 0, "printing an expression on a lesson page answers without adding a watch");
+
   // ---- breakpoints belong to a file, stay when switching tabs, and Debug opens at the first one
   await right.getByRole("button", { name: "■ Stop debugging" }).click();
   check((await page.locator(".results [role=tablist]").count()) === 1, "Stop debugging brings the results back");

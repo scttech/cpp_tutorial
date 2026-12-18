@@ -535,6 +535,30 @@ kbd { border: 1px solid var(--field-edge); border-radius: 4px; padding: 0 5px; f
 .dbg-watch-problem { color: var(--bad); margin: 0 0 6px; }
 .dbg-tree li:has(> .dbg-watch-acts) { position: relative; padding-right: 76px; }
 .dbg-watch-acts { position: absolute; top: 0; right: 0; display: inline-flex; gap: 2px; }
+.dbg-memory-toggle { display: inline-flex; gap: 6px; align-items: center; margin: 0 0 8px; }
+.mem { position: relative; margin-top: 10px; padding-right: 52px; }
+.mem-note { margin: 0 0 8px; }
+.mem-arrows { position: absolute; top: 0; left: 0; pointer-events: none; color: var(--blue); overflow: visible; }
+.mem-arrows path { fill: none; stroke: currentColor; stroke-width: 1.5; opacity: 0.55; }
+.mem-arrows path.hot { opacity: 1; stroke-width: 2.5; color: var(--gold); }
+.mem-group { margin: 0 0 10px; }
+.mem-title { margin: 0 0 4px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.mem-group.heap .mem-title::after { content: " (allocated with new or by a container)"; text-transform: none; letter-spacing: 0; }
+.mem-cells { list-style: none; margin: 0; padding: 0; font-family: ui-monospace, Consolas, monospace; font-size: 0.82rem; }
+.mem-row { display: grid; grid-template-columns: 5.5em minmax(8em, 1.4fr) minmax(8em, 1.6fr) minmax(5em, 1fr); gap: 8px; align-items: baseline; padding: 3px 6px; border: 1px solid var(--edge); border-radius: 4px; margin: 0 0 3px; background: var(--panel); }
+.mem-group.stack .mem-row { border-left: 3px solid var(--blue); }
+.mem-group.heap .mem-row { border-left: 3px solid var(--warn); }
+.mem-group.globals .mem-row { border-left: 3px solid var(--ok); }
+.mem-row.changed { background: var(--tint-gold); }
+.mem-row.hot { outline: 2px solid var(--gold); }
+.mem-addr { color: var(--muted); }
+.mem-name .name { color: var(--blue); }
+.mem-name .type { color: var(--muted); font-size: 0.78rem; }
+.mem-byte { display: inline-block; margin-right: 3px; padding: 0 3px; border: 1px solid var(--edge); border-radius: 3px; background: var(--code-bg); }
+.mem-val { overflow-wrap: anywhere; }
+.mem-ptr { font: inherit; color: var(--blue); }
+@media (max-width: 700px) { .mem-row { grid-template-columns: 1fr 1fr; } }
+.dbg-print-at { display: block; padding-left: 14px; font-family: system-ui, sans-serif; }
 .dbg-mini { padding: 0 6px; min-width: 22px; line-height: 1.4; font-size: 0.75rem; }
 .dbg-stack { list-style: none; margin: 0; padding: 0; }
 .dbg-frame { display: block; width: 100%; text-align: left; background: none; border: 1px solid transparent; border-radius: 4px; color: var(--fg); font: inherit; padding: 3px 6px; cursor: pointer; }

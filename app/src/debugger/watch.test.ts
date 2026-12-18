@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DebugTrace } from "../runner/types";
-import { stepOfChange, watchProblem, watchViews } from "./watch";
+import { printFromTrace, stepOfChange, watchProblem, watchViews } from "./watch";
 
 // "n" and "v.size()" watched over 6 steps: n is 0 0 1 1 3 6, the size is always 3, and at step 0 n is not in scope yet.
 const trace: DebugTrace = {
@@ -71,5 +71,17 @@ describe("stepOfChange", () => {
   it("never moves for a value that never changes", () => {
     expect(stepOfChange(trace, 2, 1, 1)).toBeNull();
     expect(stepOfChange(trace, 2, 1, -1)).toBeNull();
+  });
+});
+
+describe("printFromTrace", () => {
+  it("reads an expression's value at a step from the recording, with where the program was", () => {
+    const t: DebugTrace = { ...trace, frames: [{ fn: "main", file: "main.cpp", line: 7, vars: [] }] };
+    expect(printFromTrace(t, 5, "n", 3)).toMatchObject({ id: 3, expr: "n", type: "int", step: 6, place: "main.cpp:7", error: false, value: { v: "6" } });
+    expect(printFromTrace(t, 0, "n", 1)).toMatchObject({ error: true, type: "" });
+  });
+  it("is null for an expression the recording did not evaluate, or a step that is not there", () => {
+    expect(printFromTrace(trace, 2, "m", 1)).toBeNull();
+    expect(printFromTrace(trace, 99, "n", 1)).toBeNull();
   });
 });
