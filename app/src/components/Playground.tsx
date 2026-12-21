@@ -1,7 +1,7 @@
 import Editor from "@monaco-editor/react";
 import type { OnMount } from "@monaco-editor/react";
 import type * as Monaco from "monaco-editor";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import "../monaco";
 import { withFriendly } from "../diagnostics/friendly";
@@ -24,6 +24,9 @@ import type { PrintEntry } from "../debugger/watch";
 import { MONACO_THEME } from "./CodeEditor";
 import { CopyButton } from "./CopyButton";
 import { Breakpoints } from "../debugger/Breakpoints";
+import { setSafetyMarkers } from "../safety/markers";
+import { SafetyPanel } from "../safety/SafetyPanel";
+import { useSafety } from "../safety/useSafety";
 
 const SEVERITY = { error: 8, warning: 4, note: 2 } as const;
 const MODEL_PATH = "playground/main.cpp";
@@ -60,6 +63,8 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
   const watches = useWatches();
   const live = useLiveDebugger(dbg, liveAct, watches.list);
   const memory = useMemoryPref();
+  const safetyFiles = useMemo(() => ({ "main.cpp": s.code }), [s.code]);
+  const safety = useSafety(safetyFiles, useMemo(() => [`-std=${s.std}`], [s.std]));
   const [prints, setPrints] = useState<PrintEntry[]>([]);
   const printId = useRef(0);
 
@@ -162,6 +167,21 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
     monaco.editor.setModelMarkers(model, OWNER, markers);
   }, [result]);
 
+  // safety findings as squiggles, under their own owner
+  useEffect(() => {
+    const monaco = monacoRef.current;
+    const model = editorRef.current?.getModel();
+    if (monaco && model) setSafetyMarkers(monaco, model, "main.cpp", safety.pref.on ? safety.findings : []);
+  }, [safety.findings, safety.pref.on]);
+
+  const jumpTo = (line: number, column: number) => {
+    const ed = editorRef.current;
+    if (!ed) return;
+    ed.revealLineInCenter(line);
+    ed.setPosition({ lineNumber: line, column: Math.max(1, column) });
+    ed.focus();
+  };
+
   const jump = (d: CompileDiagnostic) => {
     const ed = editorRef.current;
     if (!ed || d.line <= 0) return;
@@ -237,6 +257,9 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
             )}
           </>
         )}
+        <button className={`btn${safety.pref.on ? " on" : ""}`} type="button" aria-pressed={safety.pref.on} onClick={() => safety.setOn(!safety.pref.on)} title="Check the program against safety and security rules (CWE, CERT, MISRA, AUTOSAR)">
+          🛡 Safety
+        </button>
         <CopyButton text={() => s.code} label="Copy the program" />
         <button className="btn" type="button" onClick={reset}>
           Reset
@@ -281,6 +304,11 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
           }}
         />
       </div>
+      {safety.pref.on && (
+        <div className="pg-safety">
+          <SafetyPanel s={safety} onJump={(_file, line, column) => jumpTo(line, column)} />
+        </div>
+      )}
       <details className="stdin pg-stdin">
         <summary>Program input (stdin){s.stdin ? " ·  has input" : ""}</summary>
         <textarea value={s.stdin} onChange={(e) => updatePlayground({ stdin: e.target.value })} rows={3} aria-label="Program input (stdin)" readOnly={!!session || live.active} />

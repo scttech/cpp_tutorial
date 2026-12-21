@@ -15,6 +15,7 @@ RUN cd app && npm ci --no-audit --no-fund
 COPY wasm-runner wasm-runner
 COPY content content
 COPY runner-image/include runner-image/include
+COPY code-safety code-safety
 COPY app app
 
 # Where the browser finds the code runner (the runner service publishes this port on the host).

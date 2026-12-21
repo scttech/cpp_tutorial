@@ -25,6 +25,8 @@ import type { TutorRequest } from "../components/TutorPanel";
 import { useTutorSettings } from "../tutor/settings";
 import { Markdown } from "../components/Markdown";
 import { ResultsPanel } from "../components/ResultsPanel";
+import { SafetyPanel } from "../safety/SafetyPanel";
+import { useSafety } from "../safety/useSafety";
 import { getLesson } from "../content/loader";
 import { withFriendly } from "../diagnostics/friendly";
 import type { Lesson } from "../content/types";
@@ -124,6 +126,8 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
   // The debugger (Docker runner): Debug records what Run runs; "Debug this test" records one test of Run Tests. Neither is
   // graded or counted as a run.
   const canDebug = runner.capabilities.has("debugger");
+  const safetyFlags = useMemo(() => (meta.flags ?? ["-std=c++20"]).filter((f) => f.startsWith("-std=")), [meta.flags]);
+  const safety = useSafety(files, safetyFlags, meta.files.editable);
   const [debugging, setDebugging] = useState<string | null>(null); // what is being recorded: "" for the program, else a test's name
   const lastDebug = useRef<string | undefined>(undefined);
   const watches = useWatches();
@@ -442,6 +446,9 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
                   ⏯ Debug
                 </button>
               )}
+              <button className={`btn${safety.pref.on ? " on" : ""}`} type="button" aria-pressed={safety.pref.on} onClick={() => safety.setOn(!safety.pref.on)} title="Check the code against safety and security rules (CWE, CERT, MISRA, AUTOSAR)">
+                🛡 Safety
+              </button>
               {canDebug && live.available && (
                 <button
                   className="btn"
@@ -552,6 +559,7 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
             jumpTo={jump}
             onEditorMount={dbg.attach}
             glyphMargin={canDebug}
+            safety={safety.pref.on ? safety.findings : undefined}
             locked={session || live.active ? "Stop debugging to edit the code." : undefined}
           />
         </div>
@@ -612,6 +620,7 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
                 </div>
               )}
               {canDebug && <Breakpoints list={dbg.breakpoints} onClear={dbg.clearBreakpoints} files={Object.keys(files).length > 1} onEdit={editBreakpoint} />}
+              {safety.pref.on && <SafetyPanel s={safety} onJump={(file, line, column) => setJump({ file, line, column, nonce: Date.now() })} />}
               <ResultsPanel
               result={result}
               kind={kind}

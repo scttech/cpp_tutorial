@@ -3,7 +3,7 @@ import type { Config } from "./config.js";
 import type { RunRequest } from "./types.js";
 import { MAX_WATCHES, watchProblem } from "./watch.js";
 
-const MODES = ["run", "test", "grade", "debug"] as const;
+const MODES = ["run", "test", "grade", "debug", "analyze"] as const;
 
 export const FILE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_\-./]*$/;
 export const MAX_FILES = 40;
@@ -51,6 +51,12 @@ export const runBodySchema = z.object({
     )
     .max(4)
     .default([]),
+  analysis: z
+    .object({
+      tidy: z.array(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9\-.]*$/).max(120)).max(400),
+      cppcheck: z.boolean(),
+    })
+    .optional(),
   stdin: z.string().max(64 * 1024).optional(),
   debugTest: z.string().min(1).max(500).optional(),
   memory: z.boolean().optional(),
@@ -82,6 +88,8 @@ export const runBodySchema = z.object({
     })
     .default({}),
 })
+  .refine((b) => b.mode !== "analyze" || b.analysis !== undefined, { message: "mode analyze needs analysis", path: ["analysis"] })
+  .refine((b) => b.analysis === undefined || b.mode === "analyze", { message: "analysis needs mode analyze", path: ["analysis"] })
   .refine((b) => b.debugTest === undefined || b.mode === "debug", { message: "debugTest needs mode debug", path: ["debugTest"] })
   .refine((b) => b.watches === undefined || b.mode === "debug", { message: "watches needs mode debug", path: ["watches"] })
   .refine((b) => b.memory === undefined || b.mode === "debug", { message: "memory needs mode debug", path: ["memory"] })
@@ -104,6 +112,7 @@ export function normalize(body: RunBody, cfg: Config): RunRequest & { mode: (typ
     ...(body.watches !== undefined ? { watches: body.watches } : {}),
     ...(body.conditions !== undefined ? { conditions: body.conditions } : {}),
     ...(body.memory ? { memory: true } : {}),
+    ...(body.analysis !== undefined ? { analysis: body.analysis } : {}),
     limits: {
       wallMs: Math.min(body.limits.wallMs ?? 5000, c.wallMs),
       memoryMb: Math.min(body.limits.memoryMb ?? 256, c.memoryMb),

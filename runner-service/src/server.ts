@@ -8,6 +8,7 @@ import { LiveManager, liveConfig, type LiveBackend } from "./live.js";
 import { MAX_MESSAGE_BYTES } from "./liveProtocol.js";
 import { parseRuntimeReport } from "./runtimeReport.js";
 import { parseTrace } from "./trace.js";
+import { parseAnalysis } from "./analysis.js";
 import { JobQueue, QueueFullError } from "./queue.js";
 import type { RunResult, Sandbox } from "./types.js";
 import { normalize, runBodySchema } from "./validate.js";
@@ -87,6 +88,7 @@ export async function buildServer(deps: { sandbox: Sandbox; config: Config; logg
           ...(job.watches !== undefined ? { watches: job.watches } : {}),
           ...(job.conditions !== undefined ? { conditions: job.conditions } : {}),
           ...(job.memory ? { memory: true } : {}),
+          ...(job.analysis !== undefined ? { analysis: job.analysis } : {}),
         }),
       );
     } catch (e) {
@@ -110,6 +112,11 @@ export async function buildServer(deps: { sandbox: Sandbox; config: Config; logg
       timedOut: raw.timedOut,
       timings: { compileMs: raw.compileMs, runMs: raw.runMs },
     };
+    if (job.mode === "analyze") {
+      const analysis = parseAnalysis(raw.analysis);
+      if (analysis) result.analysis = analysis;
+      else req.log.error("analysis failed validation");
+    }
     if (job.mode === "debug" && raw.trace !== undefined) {
       const trace = parseTrace(raw.trace);
       if (trace) result.trace = trace;

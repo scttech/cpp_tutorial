@@ -3,7 +3,7 @@
 
 job = {
   "files": {"main.cpp": "..."}, "testFiles": {...}, "flags": [...],
-  "stdin": "", "mode": "run" | "test" | "grade" | "debug",
+  "stdin": "", "mode": "run" | "test" | "grade" | "debug" | "analyze",
   "libs": ["gtest", "gmock", "catch2", "doctest"],           # test frameworks to link
   "analyzers": [{"tool": "clang-tidy" | "cppcheck" | "clang-format", "files": [...], "checks": "...", "config": "file"}],
   "limits": {"wallMs": 5000, "maxOutputBytes": 65536, "compileMs": 30000},
@@ -11,6 +11,7 @@ job = {
   "conditions": [{"file", "line", "expr"}, ...]               # debug mode only: conditional breakpoints (checked where they are)
   "memory": true                                              # debug mode only: record addresses, sizes and bytes (the memory view)
   "debugTest": "name"                                         # debug mode only: debug this one test of testFiles
+  "analysis": {"tidy": ["check-name", ...], "cppcheck": true}  # analyze mode only: nothing is run; findings come back in result["analysis"]
   "breakpoints": [{"id", "file", "line", "condition"?}], "input": "text", "totalS": n    # live mode only (see live())
 }
 Mode "live" does not return one result: it compiles, then runs the program under gdb for as long as the session lasts and talks
@@ -406,6 +407,82 @@ def live(job, files, flags, libs):
     live_event({"e": "ended", "gdbExit": p.returncode, **({"detail": detail} if detail else {})})
 
 
+# ---- analyze mode: static analysis for the Safety panel (clang-tidy + cppcheck, structured findings) --------------------------
+# The service sends the clang-tidy checks to run (the catalog that decides which lives in code-safety/, not in this image).
+# Nothing is compiled or run: the findings come back as data, with the tool's own check id (and cppcheck's CWE number).
+
+TIDY_LINE = re.compile(r"^(?:/work/)?([^\s:][^:\n]*):(\d+):(\d+): (warning|error): (.*?)(?: \[([A-Za-z0-9_.,\-]+)\])?$")
+TIDY_CHECK_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9\-.]*$")
+ANALYZE_MAX_FINDINGS = 300
+
+
+def parse_tidy(text, known):
+    out = []
+    for line in text.splitlines():
+        m = TIDY_LINE.match(line)
+        if not m:
+            continue
+        file, ln, col, sev, msg, check = m.groups()
+        if file not in known or not check:
+            continue
+        out.append({"tool": "clang-tidy", "check": check.split(",")[0], "file": file, "line": int(ln), "column": int(col),
+                    "severity": "error" if sev == "error" else "warning", "message": msg})
+    return out
+
+
+def parse_cppcheck(text, known):
+    out = []
+    for line in text.splitlines():
+        parts = line.split("\t", 6)
+        if len(parts) != 7 or not parts[1].isdigit():
+            continue
+        file, ln, col, sev, cid, cwe, msg = parts
+        file = file[len("/work/"):] if file.startswith("/work/") else file
+        if file not in known:
+            continue
+        item = {"tool": "cppcheck", "check": cid, "file": file, "line": int(ln), "column": int(col) if col.isdigit() else 0,
+                "severity": "error" if sev == "error" else "warning", "message": msg}
+        if cwe.isdigit() and cwe != "0":
+            item["cwe"] = int(cwe)
+        out.append(item)
+    return out
+
+
+def analyze(job, files, flags, lim, result):
+    spec = job.get("analysis") or {}
+    tidy = [c for c in spec.get("tidy", []) if isinstance(c, str) and TIDY_CHECK_OK.match(c)][:400]
+    if len(tidy) != len(spec.get("tidy", [])):
+        raise ValueError("unsafe clang-tidy check name")
+    names = [n for n in files if NAME_OK.match(n)]
+    sources = [n for n in names if is_source(n)]
+    std = [f for f in flags if f.startswith(("-std=", "-D"))]
+    deadline = time.monotonic() + int(lim.get("compileMs", 30000)) / 1000
+    found, tools = [], {}
+    if tidy and sources:
+        cmd = ["clang-tidy", "-quiet", "--warnings-as-errors=", "--checks=-*," + ",".join(tidy),
+               "--header-filter=/work/(" + "|".join(re.escape(n) for n in names) + ")$",
+               *sources, "--", *std, "-isystem/opt/zth/include", "-I" + WORK]
+        r = run_capped(cmd, "", max(deadline - time.monotonic(), 1), 1048576)
+        tools["clang-tidy"] = "timeout" if r["timedOut"] else "ok"
+        found += parse_tidy(r["stdout"] + "\n" + r["stderr"], set(names))
+    if spec.get("cppcheck") and sources:
+        cmd = ["cppcheck", "--quiet", "--enable=warning,style,performance,portability", "--inline-suppr", "--suppress=missingIncludeSystem",
+               "--suppress=unmatchedSuppression", "--template={file}\t{line}\t{column}\t{severity}\t{id}\t{cwe}\t{message}",
+               *["-" + f for f in flags if f.startswith("-std=")], *names]
+        r = run_capped(cmd, "", max(deadline - time.monotonic(), 1), 1048576)
+        tools["cppcheck"] = "timeout" if r["timedOut"] else "ok"
+        found += parse_cppcheck(r["stderr"] + "\n" + r["stdout"], set(names))
+    seen, unique = set(), []
+    for f in found:
+        key = (f["tool"], f["check"], f["file"], f["line"], f["column"])
+        if key not in seen:
+            seen.add(key)
+            unique.append(f)
+    unique.sort(key=lambda f: (f["file"], f["line"], f["column"]))
+    result["analysis"] = {"findings": unique[:ANALYZE_MAX_FINDINGS], "total": len(unique), "tools": tools}
+    result["compiled"] = True
+
+
 # ---- grade mode: the learner's tests are graded against the correct code and against hidden buggy copies -----------------
 
 def grade(files, tests, flags, libs, lim, result, env):
@@ -537,6 +614,8 @@ def main():
         test_sources = [n for n in tests if is_source(n)] if (test_mode or debug_test) else []
         if not user_sources and not test_sources:
             result["compileOutput"] = "no .cpp files to compile"
+        elif mode == "analyze":
+            analyze(job, files, job.get("flags") or DEFAULT_FLAGS, lim, result)
         elif mode == "live":
             live(job, files, job.get("flags") or DEFAULT_FLAGS, libs)
             return

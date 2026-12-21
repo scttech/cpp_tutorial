@@ -3,8 +3,9 @@
 // Keep in sync with runner-service/src/types.ts.
 
 /** "testing-tools": the test frameworks (GoogleTest, Catch2) and analyzers (clang-tidy, cppcheck, clang-format) in the Docker image.
- *  "debugger": mode "debug", the step-through debugger of the Playground and the lessons (gdb in the Docker image). */
-export type Capability = "exceptions" | "threads" | "sanitizers" | "testing-tools" | "debugger";
+ *  "debugger": mode "debug", the step-through debugger of the Playground and the lessons (gdb in the Docker image).
+ *  "analysis": mode "analyze", the static analysis behind the Safety panel (clang-tidy and cppcheck in the Docker image). */
+export type Capability = "exceptions" | "threads" | "sanitizers" | "testing-tools" | "debugger" | "analysis";
 export type Tier = "works" | "robust" | "fast" | "clean";
 
 export interface RunLimits {
@@ -26,7 +27,7 @@ export interface AnalyzerSpec {
 export interface RunRequest {
   /** "grade": the learner's own tests are run against the correct code and hidden buggy variants (Docker runner only).
    *  "debug": the run is recorded line by line for the debugger (Docker runner only; built with -g -O0, no sanitizers). */
-  mode: "run" | "test" | "grade" | "debug";
+  mode: "run" | "test" | "grade" | "debug" | "analyze";
   userFiles: Record<string, string>;
   testFiles: Record<string, string>;
   flags: string[];
@@ -34,6 +35,8 @@ export interface RunRequest {
   analyzers?: AnalyzerSpec[];
   stdin?: string;
   limits: Partial<RunLimits>;
+  /** Mode "analyze": the checks to run (see code-safety's engineRequest). Nothing is compiled or run. */
+  analysis?: { tidy: string[]; cppcheck: boolean };
   /** Mode "debug": record this one test of testFiles (by its name, as the results list it) instead of main(). */
   debugTest?: string;
   /** Mode "debug": expressions the debugger evaluates at every step (at most 8; see debugger/watch.ts for what is allowed). */
@@ -99,6 +102,17 @@ export interface RuntimeReport {
   previousAccess?: string;
 }
 
+export interface EngineFinding {
+  tool: "clang-tidy" | "cppcheck";
+  check: string;
+  file: string;
+  line: number;
+  column: number;
+  severity: "error" | "warning";
+  message: string;
+  cwe?: number;
+}
+
 export interface RunResult {
   compiled: boolean;
   diagnostics: CompileDiagnostic[];
@@ -113,6 +127,8 @@ export interface RunResult {
   report?: RuntimeReport;
   /** Mode "debug": the run recorded line by line. */
   trace?: DebugTrace;
+  /** Mode "analyze": what clang-tidy and cppcheck reported. */
+  analysis?: { findings: EngineFinding[]; total: number; tools: Record<string, "ok" | "timeout"> };
   timings: { compileMs: number; runMs: number };
 }
 

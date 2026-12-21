@@ -50,6 +50,7 @@ still completes it. All of Module 4 needs the sanitizers, so the static build sh
 | `app/` | Vite + React + TypeScript front end |
 | `runner-service/` | Node/Fastify API: validates requests, runs each job in a fresh sandbox container |
 | `runner-image/` | The sandbox image (Clang, GCC, GoogleTest/GoogleMock, Catch2, doctest, clang-tidy, clang-format, cppcheck, and the in-container job runner) |
+| `code-safety/` | Static-analysis module (pure TypeScript and data, no dependency on the app): maps findings onto CWE, CERT, MISRA, AUTOSAR and DO-178C. Its own README says what it does and does not claim |
 | `wasm-runner/` | In-browser runner (Clang/LLD as WebAssembly via browsercc + WASI); also runs in Node for the compatibility check |
 | `spike/` | M0 feasibility spike (superseded by `wasm-runner/`) |
 | `docker-compose.yml` | The site (`web`, nginx), the runner service and the Docker socket proxy |
@@ -66,6 +67,8 @@ curl localhost:8080/capabilities            # {"live":true}: this runner can als
 
 Live debugging (a **⚡ Live debug** button next to Debug in the Playground and on lesson pages, shown only when the runner offers it; a WebSocket at `/live`, Docker only) keeps one sandbox container per session, with the same limits as a normal run. Settings, all optional:
 `LIVE_ENABLED=0` turns it off, `LIVE_MAX_SESSIONS` (3) and `LIVE_MAX_PER_CLIENT` (1) cap sessions, `LIVE_IDLE_MS` (120000) ends a session with no command for that long, `LIVE_TOTAL_MS` (600000) is the longest a session may last, `LIVE_MEMORY_MB` (256) and `LIVE_MAX_OUTPUT_BYTES` (262144) limit the container. Only the site's own origins (`CORS_ORIGIN`) may connect.
+
+Static analysis (the **🛡 Safety** button in the Playground and on lesson pages) sends mode `analyze` to the runner: clang-tidy and cppcheck run over the code in a throwaway container, nothing is compiled or run, and the structured findings come back. The quick pattern checks run in the browser as you type and need no runner. See [code-safety/README.md](code-safety/README.md) for the standards, the catalog and, importantly, the limits.
 
 ## Build the static (in-browser) version locally
 
@@ -104,6 +107,7 @@ Set `VITE_RUNNER_URL` to point the app at a runner on a different host.
 ## Verify everything
 
 ```bash
+cd code-safety && npm install && npm test             # the safety catalog, pattern matcher, finding merge and report
 cd app && npm test                                   # 119 unit tests: badge engine, streaks, run recording, import validation, friendly-rule matching
 cd tools/validate-content && npm install && npm run validate   # the harness itself (allocation tracking, sanitizers), every lesson (starter fails, solution passes, mutants fail), every friendly rule vs real Clang, every sanitizer rule vs real sanitizer output
 cd tools/e2e && npm install && npx playwright install chromium && npm test   # drives the real UI in a browser (16 scripts built on tools/e2e/lib.mjs; wasm.mjs separately, see above)

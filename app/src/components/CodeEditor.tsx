@@ -11,6 +11,8 @@ import { SearchPanel } from "./SearchPanel";
 import type { SearchMatch } from "./searchFiles";
 import { languageOf, wantsTree } from "./fileTreeModel";
 import type { CompileDiagnostic } from "../runner/types";
+import { SAFETY_OWNER, setSafetyMarkers } from "../safety/markers";
+import type { Finding } from "../../../code-safety/src/index.ts";
 
 interface Props {
   files: Record<string, string>;
@@ -28,6 +30,8 @@ interface Props {
   locked?: string;
   /** Show the glyph margin (breakpoints). */
   glyphMargin?: boolean;
+  /** Safety findings to draw as squiggles (the Safety panel). */
+  safety?: readonly Finding[];
 }
 
 /** The model of a lesson file, as the editor names it (created when the editor has not shown the file yet). */
@@ -110,6 +114,16 @@ export function CodeEditor(p: Props) {
       monaco.editor.setModelMarkers(model, "clang", markers);
     }
   }, [p.diagnostics, p.files, p.active]);
+
+  // Safety findings -> squiggles under their own owner.
+  useEffect(() => {
+    const monaco = monacoRef.current;
+    if (!monaco) return;
+    for (const model of monaco.editor.getModels()) {
+      if (p.safety) setSafetyMarkers(monaco, model, lessonFileOf(model), p.safety);
+      else monaco.editor.setModelMarkers(model, SAFETY_OWNER, []);
+    }
+  }, [p.safety, p.files, p.active, ready]);
 
   useEffect(() => {
     if (p.jumpTo && p.jumpTo.file === p.active && editorRef.current) {

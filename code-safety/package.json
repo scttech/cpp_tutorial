@@ -1,0 +1,16 @@
+{
+  "name": "code-safety",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Static-analysis findings mapped onto safety and security standards (CWE, CERT, MISRA, AUTOSAR, DO-178C). Pure TypeScript and data: no dependency on the course app, so it can become its own tool.",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  }
+}

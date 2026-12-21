@@ -36,6 +36,37 @@ export interface RunRequest {
   conditions?: BreakCondition[];
   /** Mode "debug": also record where every value lives (address, size, region) and its bytes, for the memory view. */
   memory?: boolean;
+  /** Mode "analyze": the checks to run. */
+  analysis?: AnalysisSpec;
+}
+
+/** Mode "analyze": which checks to run. Nothing is compiled or run; the findings come back in RunResult.analysis. */
+export interface AnalysisSpec {
+  /** clang-tidy check names (exact names, no wildcards). */
+  tidy: string[];
+  cppcheck: boolean;
+}
+
+/** One finding as an engine reported it, before the code-safety module maps it onto a rule. */
+export interface EngineFinding {
+  tool: "clang-tidy" | "cppcheck";
+  /** The tool's own check or error id. */
+  check: string;
+  file: string;
+  line: number;
+  column: number;
+  severity: "error" | "warning";
+  message: string;
+  /** cppcheck states a CWE number for most of its findings. */
+  cwe?: number;
+}
+
+export interface AnalysisResult {
+  findings: EngineFinding[];
+  /** How many there were before the list was capped. */
+  total: number;
+  /** How each tool fared: it finished, or it ran out of time. */
+  tools: Record<string, "ok" | "timeout">;
 }
 
 export interface BreakCondition {
@@ -110,6 +141,8 @@ export interface RunResult {
   /** Mode "debug": the run recorded line by line, for the debugger. stdout is then left as the program wrote it (the
    *  recording's offsets point into it), protocol lines included; tests holds the debugged test's result. */
   trace?: DebugTrace;
+  /** Mode "analyze": what the static analysis tools found. */
+  analysis?: AnalysisResult;
   timings: { compileMs: number; runMs: number };
 }
 
@@ -185,6 +218,8 @@ export interface SandboxOutput {
   runMs: number;
   /** Mode "debug" only: unchecked until parseTrace. */
   trace?: unknown;
+  /** Mode "analyze" only: unchecked until parseAnalysis. */
+  analysis?: unknown;
   internalError?: string;
 }
 
@@ -198,7 +233,7 @@ export interface SandboxJob {
   testFiles: Record<string, string>;
   flags: string[];
   stdin: string;
-  mode: "run" | "test" | "grade" | "debug";
+  mode: "run" | "test" | "grade" | "debug" | "analyze";
   libs: Lib[];
   analyzers: AnalyzerSpec[];
   limits: RunLimits;
@@ -206,4 +241,6 @@ export interface SandboxJob {
   watches?: string[];
   conditions?: BreakCondition[];
   memory?: boolean;
+  /** Mode "analyze": the checks to run. */
+  analysis?: AnalysisSpec;
 }

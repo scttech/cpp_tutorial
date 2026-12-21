@@ -459,6 +459,37 @@ kbd { border: 1px solid var(--field-edge); border-radius: 4px; padding: 0 5px; f
 .pg-stdin { flex: none; }
 .pg-out { flex: 2 1 0; min-height: 120px; overflow: auto; padding: 8px 12px 12px; border-top: 1px solid var(--edge); }
 .pg-h { font-size: 0.85rem; color: var(--muted); margin: 8px 0 4px; }
+
+/* ---- Safety panel (static analysis: code-safety/) ---- */
+.btn.on { background: var(--primary-bg); border-color: var(--primary-edge); color: var(--on-primary); }
+.pg-safety { flex: 2 1 0; min-height: 120px; overflow: auto; border-top: 1px solid var(--edge); background: var(--panel); }
+.pg-safety + .stdin + .pg-out, .pg.debugging .pg-safety { flex: 1 1 0; }
+.sf { padding: 6px 12px 10px; }
+.sf-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sf-title { font-size: 0.95rem; margin: 0 8px 0 0; }
+.sf-auto { display: inline-flex; gap: 4px; align-items: center; font-size: 0.85rem; }
+.sf-std { margin: 6px 0; font-size: 0.85rem; }
+.sf-std > summary { cursor: pointer; }
+.sf-stdlist { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0; }
+.sf-cov { margin: 4px 0 0; padding-left: 18px; }
+.sf-sev { font-size: 0.85rem; margin: 10px 0 4px; }
+.sf-sev.high { color: var(--bad); }
+.sf-sev.medium { color: var(--warn); }
+.sf-sev.low { color: var(--muted); }
+.sf-list { list-style: none; margin: 0; padding: 0; }
+.sf-item { border: 1px solid var(--edge); border-radius: 6px; padding: 4px 8px; margin: 4px 0; background: var(--panel2); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.sf-go { all: unset; cursor: pointer; display: flex; gap: 8px; align-items: baseline; flex: 1 1 260px; min-width: 0; }
+.sf-go:focus-visible, .sf-more:focus-visible, .sf-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sf-go .loc { flex: none; color: var(--muted); }
+.sf-msg { color: var(--muted); }
+.sf-chips { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.sf-chip { font-size: 0.75rem; border: 1px solid var(--field-edge); border-radius: 10px; padding: 0 6px; text-decoration: none; color: var(--fg); white-space: nowrap; }
+.sf-chip:hover { background: var(--panel); }
+.sf-chip.top { border-color: var(--gold); }
+.sf-chip.related { border-style: dashed; }
+.sf-more { background: none; border: none; color: var(--blue); cursor: pointer; font: inherit; font-size: 0.8rem; padding: 0; text-decoration: underline; }
+.sf-why { flex-basis: 100%; font-size: 0.9rem; }
+.sf-why p { margin: 4px 0; }
 .worked { margin: 8px 0; border: 1px solid var(--edge); border-radius: 8px; padding: 4px 12px; background: var(--panel); }
 .worked > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .worked[open] > summary { margin-bottom: 4px; }
