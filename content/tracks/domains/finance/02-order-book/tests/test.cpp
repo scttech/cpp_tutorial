@@ -343,11 +343,20 @@ ZTH_TEST_TIMEOUT("fast", "cancel does not search: 20000 cancels cost at most 6 i
     ZTH_EXPECT_TRUE(stats::id_compares <= 20000ULL * 6);
     ZTH_EXPECT_TRUE(stats::price_compares <= 20000ULL * 40);
 }
-ZTH_TEST_TIMEOUT("fast", "orders are moved into the book: at most one copy per order in total (20000 orders)", 10) {
+ZTH_TEST_TIMEOUT("fast", "orders are moved into the book, never copied: 20000 resting orders make no copy at all", 10) {
     OrderBook book;
     stats::reset();
     fill_book(book, 20000, 100);
-    ZTH_EXPECT_TRUE(stats::order_copies <= 20000ULL);
+    ZTH_EXPECT_EQ(stats::order_copies, 0ULL);
+}
+ZTH_TEST_TIMEOUT("fast", "matching copies no order: 5000 small orders against a book of 20000 make no copy at all", 10) {
+    OrderBook book;
+    fill_book(book, 20000, 100);   // about 100 resting orders per price level
+    stats::reset();
+    for (unsigned long long id = 100001; id < 100001 + 5000; ++id) {
+        book.submit(O(id, id % 2 ? Side::Buy : Side::Sell, id % 2 ? 10000 + 100 : 10000 - 100, 1));
+    }
+    ZTH_EXPECT_EQ(stats::order_copies, 0ULL);
 }
 ZTH_TEST_TIMEOUT("fast", "a deep book: 100000 resting orders, then 400000 mixed operations, in time", 10) {
     OrderBook book;

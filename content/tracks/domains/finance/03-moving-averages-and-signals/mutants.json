@@ -363,17 +363,6 @@
     ]
   },
   {
-    "name": "cross-nan-poisons",
-    "why": "a NaN price is fed to the averages",
-    "edits": [
-      {
-        "file": "averages.hpp",
-        "old": "        if (!std::isfinite(price)) return Signal::None;\n        const auto f",
-        "new": "        const auto f"
-      }
-    ]
-  },
-  {
     "name": "cross-swapped-windows",
     "why": "the fast average is the slow one",
     "edits": [

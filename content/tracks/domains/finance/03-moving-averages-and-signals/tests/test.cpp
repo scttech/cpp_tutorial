@@ -134,6 +134,16 @@ ZTH_TEST_TIMEOUT("robust", "the running sum does not drift: 200000 big prices mi
     for (int i = 0; i < 10; ++i) last = sma.push(0.1);
     ZTH_EXPECT_NEAR(*last, 0.1, 1e-9);
 }
+ZTH_TEST_TIMEOUT("robust", "the running sum does not drift when a huge price arrives while the sum is small: 100000 rounds of nine small prices and one huge one", 10) {
+    Sma sma(10);   // each huge price replaces the previous huge price, so it is added to a sum that holds only small ones
+    for (int i = 0; i < 100000; ++i) {
+        for (int j = 0; j < 9; ++j) sma.push(0.1);
+        sma.push(1e12);
+    }
+    std::optional<double> last;
+    for (int i = 0; i < 10; ++i) last = sma.push(0.1);
+    ZTH_EXPECT_NEAR(got(last), 0.1, 1e-9);
+}
 ZTH_TEST_TIMEOUT("robust", "random walk, 300000 prices: the O(1) average stays within 1e-9 of the sum recomputed from scratch", 15) {
     ::zth::Lcg rng(31337);
     Sma sma(50);
