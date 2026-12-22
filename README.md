@@ -113,9 +113,14 @@ cd tools/validate-content && npm install && npm run validate   # the harness its
 cd tools/e2e && npm install && npx playwright install chromium && npm test   # drives the real UI in a browser (16 scripts built on tools/e2e/lib.mjs; wasm.mjs separately, see above)
 cd wasm-runner && npm install && npm test            # the in-browser (WASM) runner on small programs; no Docker needed
 cd tools/validate-content && npm run compat          # which lessons run in the browser? (incremental; writes content/wasm-compat.json)
+cd runner-service && npx tsc --noEmit && npm run build && npm test   # the runner's type check, the exact build the Dockerfile runs, and its unit tests
+cd runner-service && npm run test:integration        # the sandbox, limits, debugger and analysis engines for real (needs Docker and the zth-sandbox image)
+cd tools/validate-content && npm run safety          # every lesson's solution through the static analysis; fails on a finding not in content/safety-baseline.json
 ```
 
-The validator and e2e need the runner (`docker compose up -d runner`); e2e also needs the site on http://localhost:5173 (the dev server or the `web` container). Set `SHOTS=<dir>` to save screenshots.
+The validator, the safety check and e2e need the runner (`docker compose up -d runner`); e2e also needs the site on http://localhost:5173 (the dev server or the `web` container). Set `SHOTS=<dir>` to save screenshots.
+
+`npm run safety` is a ratchet: the course's own model answers may contain hazards on purpose (a lesson on raw pointers uses raw `new`), and those are recorded in the baseline. A new finding fails the run; decide whether to fix the solution or accept it with `npm run safety:update` and review the baseline diff. CI runs the runner checks in the `verify` job, and the image build, integration tests and safety check in the `docker` job ([.github/workflows/pages.yml](.github/workflows/pages.yml)).
 
 ## Security model
 

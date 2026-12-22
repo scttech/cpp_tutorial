@@ -1,0 +1,385 @@
+{
+  "note": "Findings the course's own reference solutions are known to have, per lesson and hazard topic (all standards enabled). Written by `npm run safety:update` in tools/validate-content; CI fails on anything not listed here.",
+  "lessons": {
+    "core.classes.capstone-library": {
+      "shadowing": 1,
+      "unused": 1
+    },
+    "core.classes.namespaces": {
+      "invariant-condition": 1
+    },
+    "core.codebase.add-a-feature": {
+      "bounded-copy-pitfall": 2,
+      "c-array": 4,
+      "c-style-cast": 1,
+      "dynamic-alloc-c": 2,
+      "function-macro": 6,
+      "unchecked-return": 6,
+      "unused": 6,
+      "varargs": 6
+    },
+    "core.concurrency.atomics": {
+      "dynamic-alloc-c": 2,
+      "raw-new-delete": 2,
+      "special-members": 1
+    },
+    "core.concurrency.capstone-job-scheduler": {
+      "special-members": 2
+    },
+    "core.concurrency.futures": {
+      "special-members": 1
+    },
+    "core.concurrency.threads": {
+      "special-members": 1
+    },
+    "core.data-and-memory.arrays": {
+      "buffer-overflow": 4,
+      "c-array": 2
+    },
+    "core.data-and-memory.capstone-inventory": {
+      "c-array": 2
+    },
+    "core.data-and-memory.find-the-bug": {
+      "c-array": 1,
+      "dynamic-alloc-c": 1,
+      "raw-new-delete": 1,
+      "unused": 2
+    },
+    "core.data-and-memory.pointers": {
+      "c-array": 2,
+      "dynamic-alloc-c": 6,
+      "raw-new-delete": 6
+    },
+    "core.data-and-memory.structs": {
+      "unused": 3
+    },
+    "core.foundations.capstone-unit-converter": {
+      "c-array": 1
+    },
+    "core.foundations.headers-and-build-model": {
+      "unused": 1
+    },
+    "core.generics.capstone-ring-buffer": {
+      "buffer-overflow": 10
+    },
+    "core.generics.capstone-static-vector": {
+      "c-array": 6,
+      "reinterpret-cast": 4,
+      "uninit-member": 5
+    },
+    "core.generics.class-templates": {
+      "buffer-overflow": 2
+    },
+    "core.generics.reading-errors": {
+      "c-array": 1,
+      "uninit-member": 1,
+      "unused": 2
+    },
+    "core.generics.type-traits": {
+      "c-array": 2
+    },
+    "core.generics.variadic": {
+      "raw-new-delete": 1,
+      "varargs": 2
+    },
+    "core.heroes.allocator": {
+      "c-array": 1,
+      "unused": 2
+    },
+    "core.heroes.expression-compiler": {
+      "buffer-overflow": 1,
+      "c-array": 1,
+      "invariant-condition": 1,
+      "recursion": 7,
+      "shadowing": 1
+    },
+    "core.heroes.json": {
+      "assignment-in-condition": 1,
+      "c-array": 2,
+      "recursion": 4,
+      "shadowing": 1,
+      "unchecked-return": 3,
+      "varargs": 3
+    },
+    "core.heroes.mini-database": {
+      "c-array": 2
+    },
+    "core.heroes.regex": {
+      "invariant-condition": 2,
+      "recursion": 5
+    },
+    "core.inherit.alternatives": {
+      "special-members": 3
+    },
+    "core.inherit.basics": {
+      "slicing": 1,
+      "special-members": 3
+    },
+    "core.inherit.capstone-plugin-pipeline": {
+      "special-members": 2,
+      "uninitialized": 1,
+      "unused": 3
+    },
+    "core.inherit.composition": {
+      "special-members": 3
+    },
+    "core.inherit.interfaces": {
+      "special-members": 3
+    },
+    "core.inherit.reading-bugs": {
+      "special-members": 2
+    },
+    "core.inherit.test-out": {
+      "special-members": 1
+    },
+    "core.inherit.virtual": {
+      "special-members": 4
+    },
+    "core.ownership.capstone-vector": {
+      "c-array": 18,
+      "dynamic-alloc-c": 1,
+      "raw-new-delete": 9
+    },
+    "core.ownership.find-the-bug": {
+      "unused": 1
+    },
+    "core.ownership.raii": {
+      "empty-catch": 1,
+      "raw-new-delete": 2,
+      "special-members": 2
+    },
+    "core.ownership.rule-of-five": {
+      "c-array": 1,
+      "dynamic-alloc-c": 2,
+      "raw-new-delete": 6
+    },
+    "core.ownership.rule-of-three": {
+      "c-array": 5,
+      "dynamic-alloc-c": 2,
+      "raw-new-delete": 8,
+      "special-members": 1
+    },
+    "core.ownership.shared-ptr": {
+      "recursion": 2,
+      "shadowing": 1
+    },
+    "core.ownership.test-out": {
+      "c-array": 10,
+      "raw-new-delete": 6
+    },
+    "core.ownership.unique-ptr": {
+      "recursion": 4
+    },
+    "core.performance.allocators": {
+      "c-array": 1,
+      "reinterpret-cast": 3,
+      "special-members": 1
+    },
+    "core.performance.capstone-optimize-the-pipeline": {
+      "buffer-overflow": 3,
+      "c-array": 1
+    },
+    "core.performance.constexpr": {
+      "buffer-overflow": 5,
+      "c-array": 1
+    },
+    "core.performance.layout": {
+      "buffer-overflow": 1,
+      "c-array": 1,
+      "unused": 5
+    },
+    "core.performance.test-out": {
+      "narrowing-conversion": 1
+    },
+    "core.stdlib.capstone-log-analyzer": {
+      "buffer-overflow": 1
+    },
+    "core.stdlib.test-out": {
+      "buffer-overflow": 1
+    },
+    "core.stdlib.text": {
+      "c-array": 2
+    },
+    "core.stdlib.vocabulary": {
+      "float-equality": 2,
+      "recursion": 18
+    },
+    "core.testing.why-test": {
+      "function-macro": 4
+    },
+    "domain.bits.branchless": {
+      "integer-overflow": 1
+    },
+    "domain.bits.counting": {
+      "buffer-overflow": 2
+    },
+    "domain.bits.finding": {
+      "buffer-overflow": 3
+    },
+    "domain.bits.swar": {
+      "c-array": 1,
+      "integer-overflow": 1
+    },
+    "domain.data.csv": {
+      "unused": 3
+    },
+    "domain.data.interpolation-and-roots": {
+      "float-equality": 9,
+      "unused": 2
+    },
+    "domain.data.matrix": {
+      "c-array": 2
+    },
+    "domain.data.sparse-matrices": {
+      "float-equality": 3,
+      "uninitialized": 2
+    },
+    "domain.data.stable-statistics": {
+      "float-equality": 1
+    },
+    "domain.embedded.crc": {
+      "buffer-overflow": 4,
+      "c-array": 1
+    },
+    "domain.embedded.registers": {
+      "varargs": 1
+    },
+    "domain.embedded.state-machine": {
+      "c-array": 2
+    },
+    "domain.embedded.static-vector": {
+      "c-array": 2,
+      "reinterpret-cast": 2,
+      "uninit-member": 4
+    },
+    "domain.finance.event-queue": {
+      "buffer-overflow": 2
+    },
+    "domain.finance.fix-parser": {
+      "invariant-condition": 1
+    },
+    "domain.finance.money": {
+      "shadowing": 2,
+      "unused": 1
+    },
+    "domain.games.astar": {
+      "buffer-overflow": 1,
+      "c-array": 1,
+      "narrowing-conversion": 1
+    },
+    "domain.games.ecs": {
+      "special-members": 1
+    },
+    "domain.games.inventory": {
+      "shadowing": 2,
+      "use-after-move": 1
+    },
+    "domain.games.object-pool": {
+      "buffer-overflow": 11,
+      "c-array": 4,
+      "reinterpret-cast": 2,
+      "special-members": 1,
+      "uninit-member": 1
+    },
+    "domain.graphics.kalman-filter": {
+      "buffer-overflow": 2,
+      "unused": 3
+    },
+    "domain.graphics.pure-pursuit": {
+      "buffer-overflow": 3,
+      "c-array": 1,
+      "float-equality": 1
+    },
+    "domain.graphics.quaternions": {
+      "buffer-overflow": 1,
+      "narrowing-conversion": 1
+    },
+    "domain.graphics.rasterization": {
+      "buffer-overflow": 4,
+      "c-array": 2
+    },
+    "domain.graphics.ray-intersection": {
+      "buffer-overflow": 5,
+      "c-array": 2,
+      "float-equality": 1,
+      "uninitialized": 3
+    },
+    "domain.graphics.vectors-and-matrices": {
+      "buffer-overflow": 3,
+      "c-array": 1,
+      "float-equality": 3
+    },
+    "domain.interview.grid-bfs": {
+      "buffer-overflow": 4,
+      "c-array": 2,
+      "narrowing-conversion": 8
+    },
+    "domain.interview.sliding-window": {
+      "buffer-overflow": 2,
+      "c-array": 1
+    },
+    "domain.interview.top-k": {
+      "narrowing-conversion": 1
+    },
+    "domain.networking.base64": {
+      "buffer-overflow": 2,
+      "c-array": 14
+    },
+    "domain.networking.binary-codec": {
+      "integer-overflow": 1,
+      "reinterpret-cast": 1
+    },
+    "domain.networking.dns": {
+      "buffer-overflow": 2,
+      "c-array": 2,
+      "reinterpret-cast": 1
+    },
+    "domain.networking.http-parser": {
+      "invariant-condition": 7,
+      "shadowing": 2,
+      "uninitialized": 1,
+      "unused": 2
+    },
+    "domain.networking.urls": {
+      "buffer-overflow": 4,
+      "invariant-condition": 1
+    },
+    "domain.systems.bloom-filter": {
+      "shadowing": 2
+    },
+    "domain.systems.ring-logger": {
+      "buffer-overflow": 3,
+      "c-array": 7,
+      "shadowing": 1
+    },
+    "domain.systems.timer-wheel": {
+      "shadowing": 1
+    },
+    "domain.systems.tracking-resource": {
+      "unused": 1
+    },
+    "domain.tooling.build-graph": {
+      "narrowing-conversion": 1,
+      "unused": 4
+    },
+    "domain.tooling.config-parser": {
+      "c-array": 5,
+      "recursion": 2,
+      "unused": 1
+    },
+    "domain.tooling.glob-matcher": {
+      "buffer-overflow": 6,
+      "invariant-condition": 1,
+      "recursion": 2,
+      "unused": 2
+    },
+    "domain.tooling.myers-diff": {
+      "invariant-condition": 1,
+      "uninitialized": 3
+    },
+    "domain.tooling.structured-logger": {
+      "c-array": 6,
+      "invariant-condition": 1
+    }
+  }
+}

@@ -29,12 +29,14 @@ jobs:
             app/package-lock.json
             wasm-runner/package-lock.json
             code-safety/package-lock.json
+            runner-service/package-lock.json
             tools/validate-content/package-lock.json
 
       - name: Install
         run: |
           npm ci --prefix app
           npm ci --prefix code-safety
+          npm ci --prefix runner-service
           npm ci --prefix wasm-runner
           npm ci --prefix tools/validate-content
 
@@ -48,6 +50,16 @@ jobs:
         working-directory: code-safety
         run: |
           npx tsc --noEmit
+          npm test
+
+      # The Docker runner's own code. `npm run build` is exactly what runner-service/Dockerfile runs, and it uses a
+      # different tsconfig from the type check (tsconfig.build.json), so both must be checked: a setting that is fine for
+      # one can break the other, and that only showed up as a failed `docker compose build`.
+      - name: Runner service typecheck, build and unit tests
+        working-directory: runner-service
+        run: |
+          npx tsc --noEmit
+          npm run build
           npm test
 
       - name: WASM runner self-test
@@ -81,6 +93,61 @@ jobs:
       - name: Interview prep content
         run: node interview-check.mjs
         working-directory: tools/validate-content
+
+  # Everything that needs a real Docker daemon: the images build, the runner works against the sandbox, and the course's own
+  # model answers are still clean under the static analysis. Slower than `verify`, so it runs beside it and does not hold
+  # up the Pages preview (which is the browser-only build and needs none of this).
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            runner-service/package-lock.json
+            tools/validate-content/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci --prefix runner-service
+          npm ci --prefix tools/validate-content
+
+      # The same command the README gives for rebuilding: the sandbox image, the runner service and the site. A build
+      # error in any Dockerfile, or a file the build needs but the build context lacks, fails here and not on a user's machine.
+      - name: Build every image
+        run: docker compose --profile build-only build
+
+      # The sandbox is exercised for real: compile and run, limits, the debugger, the analysis engines (the integration
+      # test also checks that every clang-tidy and cppcheck check the safety catalog names exists in the image).
+      - name: Runner integration tests
+        working-directory: runner-service
+        run: npm run test:integration
+
+      - name: Start the runner
+        run: |
+          docker compose up -d runner
+          for i in $(seq 1 30); do
+            curl -fs http://127.0.0.1:8080/healthz && exit 0
+            sleep 2
+          done
+          docker compose logs runner
+          exit 1
+
+      # Each lesson's reference solution goes through the static analysis (all standards). New findings fail the run;
+      # accepted ones are listed in content/safety-baseline.json. If this fails: look at the finding, then fix the solution
+      # or accept it with `npm run safety:update` in tools/validate-content and commit the baseline.
+      - name: Lesson solutions against the safety baseline
+        working-directory: tools/validate-content
+        run: npm run safety --silent
+        env:
+          RUNNER_URL: http://127.0.0.1:8080
+
+      - name: Stop the runner
+        if: always()
+        run: docker compose down
 
   deploy:
     needs: verify

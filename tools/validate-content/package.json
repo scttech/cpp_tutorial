@@ -12,7 +12,9 @@
     "interview": "node interview-check.mjs",
     "gotchas:demos": "node gotchas-check.mjs --strict --run --wasm",
     "compat": "node compat-wasm.mjs",
-    "compat:check": "node compat-wasm.mjs --check"
+    "compat:check": "node compat-wasm.mjs --check",
+    "safety": "node safety-check.mjs",
+    "safety:update": "node safety-check.mjs --update"
   },
   "dependencies": {
     "yaml": "^2.9.1"
