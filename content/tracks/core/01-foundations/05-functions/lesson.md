@@ -33,7 +33,8 @@ Rules of thumb for parameters:
 
 ## Overloading
 
-Several functions may share a name if their parameter types differ. The compiler picks the best match:
+Several functions may share a name if their **signatures** differ. A function's signature is its name plus its
+parameter types, so `kind_of(int)` and `kind_of(double)` are two different functions. The compiler picks the best match:
 
 ```cpp
 std::string kind_of(int)    { return "int"; }
@@ -45,7 +46,12 @@ kind_of('a');    // "int"    (char is *promoted* to int: that is a better match 
 kind_of(3.0f);   // "double" (float is promoted to double)
 ```
 
-Return type alone cannot distinguish overloads.
+Return type alone cannot distinguish overloads, because the return type is **not** part of the signature: the compiler
+chooses the function from the call's arguments, before it considers what the result will be used for.
+
+If you know Java or C#, this is the "method signature". C++ calls a function inside a class a *member function* rather
+than a method (you will write some in module 3), but the idea is the same: name plus parameter types. For a member
+function the signature also includes `const`, so `size() const` and `size()` can be overloaded.
 
 ## Default arguments
 

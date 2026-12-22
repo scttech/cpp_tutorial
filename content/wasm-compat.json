@@ -731,13 +731,13 @@
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "a8c224e8095422bd"
+      "hash": "39d2fe280edf6724"
     },
     "domain.finance.order-book": {
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "69c2c138241269f3"
+      "hash": "d78fc0a33d663c60"
     },
     "domain.finance.risk-metrics": {
       "wasm": true,

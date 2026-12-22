@@ -1,11 +1,19 @@
 #define ZTH_TRACK_ALLOCATIONS
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "averages.hpp"
 #include "zth_test.hpp"
+
+// ZTH_EXPECT_EQ keeps a reference to what it is given. `*f()` and `f()->x` on a function that returns an optional by value
+// point into a temporary that is gone by the next line, so hand the macro a value instead (and value() throws if it is empty).
+template <class T>
+T got(const std::optional<T>& o) {
+    return o.value();
+}
 
 using namespace ma;
 
@@ -39,18 +47,18 @@ ZTH_TEST("works", "Sma: nothing until the window is full, then the average of th
     ZTH_EXPECT_FALSE(sma.push(20).has_value());
     ZTH_EXPECT_FALSE(sma.ready());
     ZTH_EXPECT_EQ(sma.count(), std::size_t{2});
-    ZTH_EXPECT_EQ(*sma.push(30), 20.0);
+    ZTH_EXPECT_EQ(got(sma.push(30)), 20.0);
     ZTH_EXPECT_TRUE(sma.ready());
-    ZTH_EXPECT_EQ(*sma.push(40), 30.0);   // 20 30 40
-    ZTH_EXPECT_EQ(*sma.push(70), 140.0 / 3);   // 30 40 70
-    ZTH_EXPECT_EQ(*sma.value(), 140.0 / 3);
+    ZTH_EXPECT_EQ(got(sma.push(40)), 30.0);   // 20 30 40
+    ZTH_EXPECT_EQ(got(sma.push(70)), 140.0 / 3);   // 30 40 70
+    ZTH_EXPECT_EQ(got(sma.value()), 140.0 / 3);
     ZTH_EXPECT_EQ(sma.count(), std::size_t{3});
 }
 ZTH_TEST("works", "Sma with window 1 is the price itself; window 0 counts as 1") {
     Sma one(1), zero(0);
     for (double p : {5.0, -2.5, 9.0}) {
-        ZTH_EXPECT_EQ(*one.push(p), p);
-        ZTH_EXPECT_EQ(*zero.push(p), p);
+        ZTH_EXPECT_EQ(got(one.push(p)), p);
+        ZTH_EXPECT_EQ(got(zero.push(p)), p);
     }
 }
 ZTH_TEST("works", "Sma over a long ramp agrees with the sum recomputed from scratch") {
@@ -71,7 +79,7 @@ ZTH_TEST("works", "Ema: the first price seeds it, then alpha = 2 / (period + 1)"
     ZTH_EXPECT_TRUE(ema.ready());
     ZTH_EXPECT_EQ(ema.push(20), 15.0);
     ZTH_EXPECT_EQ(ema.push(30), 22.5);
-    ZTH_EXPECT_EQ(*ema.value(), 22.5);
+    ZTH_EXPECT_EQ(got(ema.value()), 22.5);
     Ema nine(9);  // alpha 0.2
     nine.push(100);
     ZTH_EXPECT_NEAR(nine.push(110), 102.0, 1e-12);
@@ -107,7 +115,7 @@ ZTH_TEST("works", "reset() forgets everything") {
     ZTH_EXPECT_FALSE(sma.ready());
     ZTH_EXPECT_EQ(sma.count(), std::size_t{0});
     ZTH_EXPECT_FALSE(sma.push(100).has_value());
-    ZTH_EXPECT_EQ(*sma.push(200), 150.0);
+    ZTH_EXPECT_EQ(got(sma.push(200)), 150.0);
     Ema ema(5);
     ema.push(5);
     ema.reset();
@@ -149,10 +157,10 @@ ZTH_TEST("robust", "NaN and infinity are ignored: nothing changes") {
     ZTH_EXPECT_FALSE(sma.push(kNaN).has_value());
     ZTH_EXPECT_FALSE(sma.push(kInf).has_value());
     ZTH_EXPECT_EQ(sma.count(), std::size_t{2});
-    ZTH_EXPECT_EQ(*sma.push(6), 3.0);
-    ZTH_EXPECT_EQ(*sma.push(-kInf), 3.0);   // returns the current value
-    ZTH_EXPECT_EQ(*sma.push(kNaN), 3.0);
-    ZTH_EXPECT_EQ(*sma.push(9), (2.0 + 6 + 9) / 3);
+    ZTH_EXPECT_EQ(got(sma.push(6)), 3.0);
+    ZTH_EXPECT_EQ(got(sma.push(-kInf)), 3.0);   // returns the current value
+    ZTH_EXPECT_EQ(got(sma.push(kNaN)), 3.0);
+    ZTH_EXPECT_EQ(got(sma.push(9)), (2.0 + 6 + 9) / 3);
     Ema ema(3);
     ZTH_EXPECT_EQ(ema.push(kNaN), 0.0);
     ZTH_EXPECT_FALSE(ema.ready());
@@ -166,8 +174,8 @@ ZTH_TEST("robust", "NaN and infinity are ignored: nothing changes") {
 ZTH_TEST("robust", "Sma with a huge window, and a window longer than the data") {
     Sma big(1000000);
     for (int i = 0; i < 999999; ++i) ZTH_EXPECT_FALSE(big.push(1.0).has_value());
-    ZTH_EXPECT_EQ(*big.push(1.0), 1.0);
-    ZTH_EXPECT_EQ(*big.push(3.0), 1.000002);
+    ZTH_EXPECT_EQ(got(big.push(1.0)), 1.0);
+    ZTH_EXPECT_EQ(got(big.push(3.0)), 1.000002);
 }
 ZTH_TEST("robust", "Ema converges to a constant price and stays between its inputs") {
     Ema ema(10);

@@ -2,11 +2,19 @@
 #include <algorithm>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "order_book.hpp"
 #include "zth_test.hpp"
+
+// ZTH_EXPECT_EQ keeps a reference to what it is given. `*f()` and `f()->x` on a function that returns an optional by value
+// point into a temporary that is gone by the next line, so hand the macro a value instead (and value() throws if it is empty).
+template <class T>
+T got(const std::optional<T>& o) {
+    return o.value();
+}
 
 using namespace ob;
 
@@ -102,12 +110,12 @@ ZTH_TEST("works", "an empty book; a non-crossing order rests") {
     ZTH_EXPECT_TRUE(r.status == Status::Rested);
     ZTH_EXPECT_TRUE(r.trades.empty());
     ZTH_EXPECT_EQ(r.resting, 10LL);
-    ZTH_EXPECT_EQ(book.best_bid()->ticks, 100LL);
+    ZTH_EXPECT_EQ(got(book.best_bid()).ticks, 100LL);
     ZTH_EXPECT_EQ(book.depth_at(Side::Buy, Price{100}), 10LL);
-    ZTH_EXPECT_EQ(*book.remaining(OrderId{1}), 10LL);
+    ZTH_EXPECT_EQ(got(book.remaining(OrderId{1})), 10LL);
     ZTH_EXPECT_EQ(book.order_count(), std::size_t{1});
     book.submit(S(2, 105, 4));
-    ZTH_EXPECT_EQ(book.best_ask()->ticks, 105LL);
+    ZTH_EXPECT_EQ(got(book.best_ask()).ticks, 105LL);
 }
 ZTH_TEST("works", "a crossing order trades at the resting order's price") {
     OrderBook book;
@@ -147,7 +155,7 @@ ZTH_TEST("works", "time priority: at the same price the order that arrived first
     book.submit(S(2, 100, 10));
     book.submit(S(3, 100, 10));
     ZTH_EXPECT_EQ(show(book.submit(B(4, 100, 15)).trades), std::string("[4x1 10@100][4x2 5@100]"));
-    ZTH_EXPECT_EQ(*book.remaining(OrderId{2}), 5LL);   // partly filled, keeps its place
+    ZTH_EXPECT_EQ(got(book.remaining(OrderId{2})), 5LL);   // partly filled, keeps its place
     ZTH_EXPECT_EQ(show(book.submit(B(5, 100, 8)).trades), std::string("[5x2 5@100][5x3 3@100]"));
 }
 ZTH_TEST("works", "partial fill of the incoming order: the rest rests at its own price") {
@@ -157,7 +165,7 @@ ZTH_TEST("works", "partial fill of the incoming order: the rest rests at its own
     ZTH_EXPECT_TRUE(r.status == Status::Rested);
     ZTH_EXPECT_EQ(show(r.trades), std::string("[2x1 4@100]"));
     ZTH_EXPECT_EQ(r.resting, 6LL);
-    ZTH_EXPECT_EQ(book.best_bid()->ticks, 101LL);
+    ZTH_EXPECT_EQ(got(book.best_bid()).ticks, 101LL);
     ZTH_EXPECT_EQ(book.depth_at(Side::Buy, Price{101}), 6LL);
     ZTH_EXPECT_FALSE(book.best_ask().has_value());
     ZTH_EXPECT_EQ(book.order_count(), std::size_t{1});
@@ -167,7 +175,7 @@ ZTH_TEST("works", "partial fill of the resting order: it stays with the remainin
     book.submit(S(1, 100, 10));
     const auto r = book.submit(B(2, 100, 3));
     ZTH_EXPECT_TRUE(r.status == Status::Filled);
-    ZTH_EXPECT_EQ(*book.remaining(OrderId{1}), 7LL);
+    ZTH_EXPECT_EQ(got(book.remaining(OrderId{1})), 7LL);
     ZTH_EXPECT_EQ(book.depth_at(Side::Sell, Price{100}), 7LL);
 }
 ZTH_TEST("works", "an order sweeps several levels and the rest rests; later orders queue behind it") {
@@ -178,7 +186,7 @@ ZTH_TEST("works", "an order sweeps several levels and the rest rests; later orde
     const auto r = book.submit(B(4, 102, 20));
     ZTH_EXPECT_EQ(show(r.trades), std::string("[4x1 5@100][4x2 5@101][4x3 5@102]"));
     ZTH_EXPECT_EQ(r.resting, 5LL);
-    ZTH_EXPECT_EQ(book.best_bid()->ticks, 102LL);
+    ZTH_EXPECT_EQ(got(book.best_bid()).ticks, 102LL);
     ZTH_EXPECT_FALSE(book.best_ask().has_value());
 }
 ZTH_TEST("works", "cancel removes a resting order; best prices and depth follow") {
@@ -189,7 +197,7 @@ ZTH_TEST("works", "cancel removes a resting order; best prices and depth follow"
     ZTH_EXPECT_TRUE(book.cancel(OrderId{1}));
     ZTH_EXPECT_EQ(book.depth_at(Side::Buy, Price{100}), 5LL);
     ZTH_EXPECT_TRUE(book.cancel(OrderId{2}));
-    ZTH_EXPECT_EQ(book.best_bid()->ticks, 99LL);      // the level at 100 is gone
+    ZTH_EXPECT_EQ(got(book.best_bid()).ticks, 99LL);      // the level at 100 is gone
     ZTH_EXPECT_EQ(book.depth_at(Side::Buy, Price{100}), 0LL);
     ZTH_EXPECT_FALSE(book.cancel(OrderId{2}));
     ZTH_EXPECT_FALSE(book.cancel(OrderId{99}));
@@ -205,7 +213,7 @@ ZTH_TEST("works", "invalid orders are rejected and change nothing: zero or negat
         ZTH_EXPECT_TRUE(r.trades.empty());
     }
     ZTH_EXPECT_EQ(book.order_count(), std::size_t{1});
-    ZTH_EXPECT_EQ(*book.remaining(OrderId{1}), 10LL);
+    ZTH_EXPECT_EQ(got(book.remaining(OrderId{1})), 10LL);
     ZTH_EXPECT_FALSE(book.best_ask().has_value());
 }
 
@@ -218,14 +226,14 @@ ZTH_TEST("robust", "an id can be reused once the order is gone (filled or cancel
     ZTH_EXPECT_TRUE(book.submit(S(7, 110, 3)).status == Status::Rested);
     book.cancel(OrderId{7});
     ZTH_EXPECT_TRUE(book.submit(S(7, 111, 3)).status == Status::Rested);
-    ZTH_EXPECT_EQ(book.best_ask()->ticks, 111LL);
+    ZTH_EXPECT_EQ(got(book.best_ask()).ticks, 111LL);
 }
 ZTH_TEST("robust", "an incoming order that fills exactly leaves no empty level and no stale index entry") {
     OrderBook book;
     book.submit(S(1, 100, 5));
     book.submit(S(2, 101, 5));
     book.submit(B(3, 101, 5));    // fills #1 exactly
-    ZTH_EXPECT_EQ(book.best_ask()->ticks, 101LL);
+    ZTH_EXPECT_EQ(got(book.best_ask()).ticks, 101LL);
     ZTH_EXPECT_FALSE(book.remaining(OrderId{1}).has_value());
     ZTH_EXPECT_FALSE(book.cancel(OrderId{1}));
     ZTH_EXPECT_EQ(book.depth_at(Side::Sell, Price{100}), 0LL);
@@ -277,15 +285,15 @@ ZTH_TEST_TIMEOUT("robust", "6000 random submits and cancels give exactly the tra
             const auto bb = naive.best(Side::Buy), ba = naive.best(Side::Sell);
             ZTH_EXPECT_EQ(book.best_bid().has_value(), bb.has_value());
             ZTH_EXPECT_EQ(book.best_ask().has_value(), ba.has_value());
-            if (bb) ZTH_EXPECT_EQ(book.best_bid()->ticks, *bb);
-            if (ba) ZTH_EXPECT_EQ(book.best_ask()->ticks, *ba);
+            if (bb) ZTH_EXPECT_EQ(got(book.best_bid()).ticks, *bb);
+            if (ba) ZTH_EXPECT_EQ(got(book.best_ask()).ticks, *ba);
             for (long long p = 94; p <= 106; ++p) {
                 ZTH_EXPECT_EQ(book.depth_at(Side::Buy, Price{p}), naive.depth(Side::Buy, p));
                 ZTH_EXPECT_EQ(book.depth_at(Side::Sell, Price{p}), naive.depth(Side::Sell, p));
             }
         }
     }
-    for (const Order& r : naive.resting) ZTH_EXPECT_EQ(*book.remaining(r.id), r.qty);
+    for (const Order& r : naive.resting) ZTH_EXPECT_EQ(got(book.remaining(r.id)), r.qty);
 }
 ZTH_TEST("robust", "large quantities: depth and fills work near the limits of int64") {
     OrderBook book;
@@ -293,7 +301,7 @@ ZTH_TEST("robust", "large quantities: depth and fills work near the limits of in
     book.submit(S(1, 100, big));
     const auto r = book.submit(B(2, 100, big - 5));
     ZTH_EXPECT_EQ(show(r.trades), "[2x1 " + std::to_string(big - 5) + "@100]");
-    ZTH_EXPECT_EQ(*book.remaining(OrderId{1}), 5LL);
+    ZTH_EXPECT_EQ(got(book.remaining(OrderId{1})), 5LL);
 }
 
 // ================================================ Fast ========================================================
