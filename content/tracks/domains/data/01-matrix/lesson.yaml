@@ -8,8 +8,8 @@ prerequisites: []
 files:
   editable: [matrix.hpp]
   readonly: [main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 10000, memoryMb: 256 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: true }
 gotchas: [view-is-not-a-copy, strides-not-shapes, transpose-is-free, bounds-check-without-overflow, blocking-needs-edge-tiles, block-size-extremes, zero-sized-matrices, accumulate-in-order]

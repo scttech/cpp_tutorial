@@ -8,8 +8,8 @@ prerequisites: [core.foundations.io-basics]
 files:
   editable: [main.cpp]
   readonly: []
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 5000, memoryMb: 128 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: false, clean: false }
 gotchas: [from-chars-accepts-nan, floating-point-printing, negative-zero]

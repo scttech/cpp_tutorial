@@ -58,6 +58,14 @@ ZTH_TEST("robust", "primes_up_to(1), (0) and negatives are empty") {
     ZTH_EXPECT_TRUE(primes_up_to(0).empty());
     ZTH_EXPECT_TRUE(primes_up_to(-10).empty());
 }
+// 46341 * 46341 is the first square that does not fit in a 32-bit int, so any n above 46340 reaches it if the code
+// squares an int. Signed overflow is undefined behaviour and usually "works" (the value wraps), so a plain answer check
+// cannot see it: this lesson builds with -fsanitize=undefined, which stops the test with a "signed integer overflow" report.
+ZTH_TEST("robust", "primes_up_to(50,000) never overflows an int (i * i does not fit once i > 46340)") {
+    auto p = primes_up_to(50'000);
+    ZTH_EXPECT_EQ(p.size(), std::size_t{5133});
+    ZTH_EXPECT_EQ(p.back(), 49999);
+}
 
 // ---- Fast: a trial-division version cannot finish in time ----------------------------------------
 ZTH_TEST("fast", "primes_up_to(5,000,000) finishes in time and finds 348513 primes") {

@@ -8,8 +8,8 @@ prerequisites: [core.classes.static-and-enums]
 files:
   editable: [geometry.hpp]
   readonly: [main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 5000, memoryMb: 128 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: false, clean: true }
 gotchas: [using-namespace-in-header, operator-outside-namespace, adl-not-found, unnamed-namespace-in-header, helper-leaks-into-global-scope, helper-in-public-namespace, non-inline-function-in-header]

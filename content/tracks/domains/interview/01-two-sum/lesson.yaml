@@ -8,8 +8,8 @@ prerequisites: []
 files:
   editable: [two_sum.hpp]
   readonly: [main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 10000, memoryMb: 256 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: false }
 gotchas: [look-up-before-you-insert, keep-the-first-position, key-type-must-hold-the-complement, count-with-multiplicity]

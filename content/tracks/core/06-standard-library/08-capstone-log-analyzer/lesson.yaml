@@ -8,8 +8,8 @@ prerequisites: [core.stdlib.time-random]
 files:
   editable: [log_analyzer.hpp]
   readonly: [main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 10000, memoryMb: 512 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: true }
 gotchas: [february-30, leap-years, timestamp-shape, crlf-line-endings, blank-lines, code-must-be-whole-number, tie-breaking, unordered-iteration-order, string-per-line, views-dangling, negative-times-floor-division, empty-log, last-line-without-newline]

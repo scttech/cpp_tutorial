@@ -8,8 +8,8 @@ prerequisites: [domain.bits.counting]
 files:
   editable: [bits.hpp]
   readonly: [main.cpp]
-flags: ["-std=c++23", "-Wall", "-Wextra"]
+flags: ["-std=c++23", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 10000, memoryMb: 256 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: true }
 gotchas: [rotate-by-zero-shifts-by-32, endianness-is-about-bytes, reinterpret-cast-to-read-bytes, uint16-shift-promotes]

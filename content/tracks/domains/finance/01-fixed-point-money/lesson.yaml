@@ -8,8 +8,8 @@ prerequisites: []
 files:
   editable: [money.hpp]
   readonly: [types.hpp, main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 10000, memoryMb: 256 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: true }
 gotchas: [floating-point-money, negative-numbers-and-truncating-division, half-even-ties, overflow-in-add-and-multiply, int64-min, divide-by-zero, percent-needs-a-wider-intermediate, remainder-cents-in-allocate, strict-parse, two-decimal-places, to-string-of-int64-min]

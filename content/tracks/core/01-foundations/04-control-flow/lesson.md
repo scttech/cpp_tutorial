@@ -126,5 +126,7 @@ Implement three functions in `main.cpp`:
 | `std::string day_type(int day)` | Use a `switch`. Days 1-5 are `"weekday"`, 6-7 are `"weekend"`, anything else is `"invalid"`. |
 | `std::vector<int> primes_up_to(int n)` | All primes `<= n` in increasing order, using the **Sieve of Eratosthenes**. Return an empty vector when `n < 2`. |
 
-**Robust** adds edge inputs (0, negative numbers, out-of-range days). **Fast** asks for the primes up to 5,000,000 in
+**Robust** adds edge inputs (0, negative numbers, out-of-range days) and one hidden hazard: this lesson is built with
+`-fsanitize=undefined`, so `primes_up_to(50000)` fails if your code overflows an `int`. Squaring an `int` above 46340
+(`i * i`) does not fit in 32 bits, and signed overflow is undefined behaviour even when it seems to work. **Fast** asks for the primes up to 5,000,000 in
 a couple of seconds, which rules out trial-dividing every number. Mark composites in a `std::vector<bool>` instead.

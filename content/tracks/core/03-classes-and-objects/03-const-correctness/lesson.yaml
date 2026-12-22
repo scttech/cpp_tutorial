@@ -8,8 +8,8 @@ prerequisites: [core.classes.encapsulation]
 files:
   editable: [grid.hpp]
   readonly: [main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 5000, memoryMb: 128 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: false, clean: true }
 gotchas: [missing-const-on-getter, no-const-overload, const-cast-to-return-mutable, pass-by-value-instead-of-const-ref, stale-cache, mutable-misuse, non-inline-function-in-header]

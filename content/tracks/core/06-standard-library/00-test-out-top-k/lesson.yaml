@@ -8,8 +8,8 @@ prerequisites: [core.generics.capstone-static-vector]
 files:
   editable: [top_k.hpp]
   readonly: [main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 5000, memoryMb: 128 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: false }
 gotchas: [map-operator-inserts, case-sensitivity, tie-break-missing, tolower-on-negative-char, string-per-word, full-sort-of-everything, k-larger-than-distinct, k-zero, non-letter-separators]

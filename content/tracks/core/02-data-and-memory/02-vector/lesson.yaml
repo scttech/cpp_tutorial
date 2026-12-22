@@ -8,8 +8,8 @@ prerequisites: [core.data-and-memory.arrays]
 files:
   editable: [main.cpp]
   readonly: [rle.hpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 5000, memoryMb: 128 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: false }
 gotchas: [iterator-invalidation, reserve-vs-resize, hidden-reallocation, int-overflow-in-square, vector-bool, index-vs-at]

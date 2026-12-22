@@ -8,8 +8,8 @@ prerequisites: [core.classes.const-correctness]
 files:
   editable: [vec2.hpp]
   readonly: [main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 5000, memoryMb: 128 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: false, clean: false }
 gotchas: [binary-operator-changes-its-operand, compound-assignment-returns-copy, scalar-times-vector-only-one-order, postfix-returns-new-value, subscript-without-const-overload, implicit-operator-bool, stream-operator-returns-void]

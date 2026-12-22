@@ -8,8 +8,8 @@ prerequisites: [core.generics.capstone-static-vector]
 files:
   editable: [containers.hpp]
   readonly: [main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
-limits: { wallMs: 8000, memoryMb: 128 }
-requires: []
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
+limits: { wallMs: 8000, memoryMb: 256 }
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: false }
 gotchas: [map-operator-index-inserts, unordered-iteration-order, vector-erase-front-is-linear, linear-search-for-membership, copying-in-a-list-instead-of-splicing, sorting-everything-for-top-k, priority-queue-is-a-max-heap, invalidated-iterators]

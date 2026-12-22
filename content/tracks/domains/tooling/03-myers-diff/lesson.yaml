@@ -8,8 +8,8 @@ prerequisites: []
 files:
   editable: [diff.hpp]
   readonly: [main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 10000, memoryMb: 256 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: true }
 gotchas: [v-array-snapshots, tie-breaking-is-not-unique, deletes-before-inserts, trim-the-common-ends, hunk-merging, omit-count-one, no-newline-at-end, patch-verifies-the-context]

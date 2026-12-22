@@ -8,8 +8,8 @@ prerequisites: [core.generics.capstone-ring-buffer]
 files:
   editable: [static_vector.hpp]
   readonly: [main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 8000, memoryMb: 128 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: true }
 gotchas: [constructing-all-elements-up-front, forgetting-to-destroy, destroying-twice, touching-a-raw-slot, moved-from-elements-still-alive, self-assignment, insert-shifts-wrong-direction, assigning-to-a-raw-slot, copy-where-in-place-was-possible, misaligned-storage, no-launder]

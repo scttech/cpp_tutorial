@@ -296,11 +296,12 @@ ZTH_TEST_TIMEOUT("fast", "the type is a plain 8-byte value: trivially copyable, 
     ZTH_EXPECT_EQ(sizeof(Money), std::size_t{8});
     ZTH_EXPECT_TRUE(std::is_trivially_copyable_v<Money>);
     zth::mem::Scope scope;
-    long long acc = 0;
+    // Only here to keep the loop from being optimised away. Unsigned, because its sum is allowed to wrap (signed overflow is undefined behaviour).
+    unsigned long long acc = 0;
     for (int i = 0; i < 300000; ++i) {
         const Money a = M(i), b = M(i * 7 + 1);
-        acc += checked_add(a, b)->cents() + checked_mul(a, 3)->cents() + a.divided(3, Rounding::HalfEven)->cents() + a.percent(825, Rounding::HalfUp)->cents();
-        acc += Money::parse("12.34")->cents() + Money::parse("-$5.5")->cents() + Money::parse("-$12345678901234.56")->cents();
+        acc += static_cast<unsigned long long>(checked_add(a, b)->cents() + checked_mul(a, 3)->cents() + a.divided(3, Rounding::HalfEven)->cents() + a.percent(825, Rounding::HalfUp)->cents());
+        acc += static_cast<unsigned long long>(Money::parse("12.34")->cents() + Money::parse("-$5.5")->cents() + Money::parse("-$12345678901234.56")->cents());
     }
     ZTH_EXPECT_ALLOCS_AT_MOST(scope, 0);
     ZTH_EXPECT_TRUE(acc != 0);

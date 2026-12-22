@@ -8,8 +8,8 @@ prerequisites: []
 files:
   editable: [urlkit.hpp]
   readonly: [types.hpp, main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 10000, memoryMb: 256 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: true }
 gotchas: [decode-only-valid-escapes, unreserved-characters, remove-dot-segments-rfc-5-2-4, merge-paths, query-only-references, default-ports, lowercase-scheme-and-host, plus-is-a-space-only-in-queries]

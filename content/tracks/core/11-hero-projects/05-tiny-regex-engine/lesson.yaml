@@ -8,8 +8,8 @@ prerequisites: [core.heroes.text-adventure]
 files:
   editable: [parser.hpp, nfa.hpp, matcher.hpp]
   readonly: [types.hpp, regex.hpp, main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 14000, memoryMb: 256 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: true }
 gotchas: [precedence-of-alternation, quantifier-on-nothing, quantifier-after-anchor, stacked-quantifiers, empty-alternatives, empty-regex, escapes-outside-and-inside-classes, bracket-first-literal, ranges-and-dash, reversed-range, dot-and-newline, negated-class-matches-newline, anchors-are-absolute, leftmost-vs-longest, empty-matches-in-find-all, epsilon-cycles, star-of-star, exponential-backtracking, restart-at-every-position, recursion-depth-in-parser]

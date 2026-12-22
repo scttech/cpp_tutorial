@@ -8,8 +8,8 @@ prerequisites: [core.performance.capstone-optimize-the-pipeline]
 files:
   editable: [parser.hpp, writer.hpp]
   readonly: [value.hpp, main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 10000, memoryMb: 256 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: true }
 gotchas: [leading-zeros, minus-without-digits, dot-without-digits, exponent-without-digits, control-characters-in-strings, surrogate-pairs, lone-surrogates, utf8-encoding-of-escapes, trailing-commas, duplicate-keys, trailing-content, depth-limit-and-stack-overflow, line-and-column-of-the-error, copying-values-instead-of-moving, quadratic-string-building, number-output-round-trip, negative-zero]

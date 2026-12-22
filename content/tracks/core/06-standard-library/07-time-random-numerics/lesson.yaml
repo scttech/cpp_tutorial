@@ -8,8 +8,8 @@ prerequisites: [core.stdlib.text]
 files:
   editable: [sim_tools.hpp]
   readonly: [main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 8000, memoryMb: 512 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: false }
 gotchas: [duration-cast-truncates, mixed-unit-arithmetic, system-clock-goes-backwards, rand-is-bad, distributions-not-portable, modulo-bias, seed-with-time, accumulate-int-overflow, float-equality, nan-comparisons, summation-error, shuffle-not-portable]

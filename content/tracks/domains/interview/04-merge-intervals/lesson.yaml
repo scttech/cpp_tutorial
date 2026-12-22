@@ -8,8 +8,8 @@ prerequisites: []
 files:
   editable: [intervals.hpp]
   readonly: [main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 10000, memoryMb: 256 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: false }
 gotchas: [touching-intervals-merge, extend-with-max-not-the-new-end, sort-by-start, insert-is-linear]

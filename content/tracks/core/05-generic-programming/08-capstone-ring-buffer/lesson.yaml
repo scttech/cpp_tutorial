@@ -8,8 +8,8 @@ prerequisites: [core.generics.reading-errors]
 files:
   editable: [ring_buffer.hpp]
   readonly: [main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
-limits: { wallMs: 8000, memoryMb: 128 }
-requires: []
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
+limits: { wallMs: 8000, memoryMb: 256 }
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: true }
 gotchas: [modulo-wraparound, full-vs-empty, push-onto-full, pop-from-empty, stale-element-after-clear, copy-where-move-was-possible, iterator-const-conversion, heap-storage-instead-of-array, n-equals-zero, default-constructible-requirement]

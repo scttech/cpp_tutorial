@@ -8,8 +8,8 @@ prerequisites: [core.stdlib.capstone-log-analyzer]
 files:
   editable: [shapes.hpp]
   readonly: [main.cpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 5000, memoryMb: 128 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: false }
 gotchas: [non-virtual-destructor, derived-destructor-not-run, clone-slices-a-subclass, forgot-the-clone-override, null-entries-in-the-vector, ties-go-to-the-first, degenerate-triangle, validation-in-the-constructor, reserve-before-push-back]

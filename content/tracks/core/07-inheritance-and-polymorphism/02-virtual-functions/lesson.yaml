@@ -8,8 +8,8 @@ prerequisites: [core.inherit.basics]
 files:
   editable: [payroll.hpp]
   readonly: [main.cpp, trace.hpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 5000, memoryMb: 128 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: false, clean: true }
 gotchas: [non-virtual-destructor, forgot-virtual, override-with-the-wrong-signature, missing-const-hides-instead-of-overrides, virtual-call-in-constructor, virtual-call-in-destructor, dynamic-cast-needs-a-virtual-function, dynamic-cast-pointer-vs-reference, typeid-is-exact, prefer-virtual-to-casting, repeating-virtual-in-derived-classes]

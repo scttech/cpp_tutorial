@@ -8,8 +8,8 @@ prerequisites: [core.foundations.hello-world]
 files:
   editable: [main.cpp]
   readonly: []
-flags: ["-std=c++20", "-Wall", "-Wextra"]
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 5000, memoryMb: 128 }
-requires: []
+requires: [sanitizers]
 tiers: { works: true, robust: false, fast: false, clean: false }
 gotchas: [uninitialized-variables, narrowing-conversions, integer-division, int-size-not-fixed]

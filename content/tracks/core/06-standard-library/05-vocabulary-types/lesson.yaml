@@ -8,8 +8,8 @@ prerequisites: [core.stdlib.lambdas]
 files:
   editable: [expr.hpp]
   readonly: [main.cpp, expr_types.hpp]
-flags: ["-std=c++20", "-Wall", "-Wextra"]
-limits: { wallMs: 5000, memoryMb: 128 }
-requires: []
+flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
+limits: { wallMs: 5000, memoryMb: 256 }
+requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: false }
 gotchas: [optional-reference-not-allowed, dereferencing-an-empty-optional, variant-valueless-by-exception, std-get-throws, visit-must-cover-every-alternative, division-by-zero-is-no-value, span-dangles, span-of-temporary, nullopt-propagation, deep-copy-vs-move-of-a-tree]
