@@ -4,6 +4,9 @@ import type * as Monaco from "monaco-editor";
 import { useEffect, useRef, useState } from "react";
 import "../monaco";
 import { activeTheme, usePrefs } from "../prefs/prefs";
+import { styleOf } from "../format/styles";
+import { attachStyleHints } from "../format/hints";
+import type { StyleHints } from "../format/hints";
 import type { ResolvedTheme } from "../prefs/prefs";
 import { Tabs, panelProps } from "./Tabs";
 import { FileTree } from "./FileTree";
@@ -32,6 +35,8 @@ interface Props {
   glyphMargin?: boolean;
   /** Safety findings to draw as squiggles (the Safety panel). */
   safety?: readonly Finding[];
+  /** May the editor underline code that differs from the chosen style (still subject to the setting)? False where a lesson grades the layout itself. */
+  styleHints?: boolean;
 }
 
 /** The model of a lesson file, as the editor names it (created when the editor has not shown the file yet). */
@@ -92,8 +97,11 @@ export function CodeEditor(p: Props) {
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => cb.current.run());
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter, () => cb.current.tests());
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF, () => cb.current.search());
+    hintsRef.current = attachStyleHints(editor, monaco, () => latest.current.styleHints !== false);
     latest.current.onEditorMount?.(editor, monaco);
   };
+  const hintsRef = useRef<StyleHints | null>(null);
+  useEffect(() => () => hintsRef.current?.dispose(), []);
 
   // Compiler diagnostics -> squiggles on the matching file's model.
   useEffect(() => {
@@ -145,6 +153,8 @@ export function CodeEditor(p: Props) {
 
   // Vim or Emacs keys: loaded on demand so the default editor does not pay for them.
   const prefs = usePrefs();
+  // The file shown, or the lock on it, changed: the style hints follow (they are never shown in a read-only editor).
+  useEffect(() => hintsRef.current?.refresh(), [p.active, p.locked, p.styleHints, p.readonlyFiles, ready]);
   const statusRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const editor = editorRef.current;
@@ -197,7 +207,9 @@ export function CodeEditor(p: Props) {
         wordWrap: prefs.wordWrap ? "on" : "off",
         scrollBeyondLastLine: false,
         automaticLayout: true,
-        tabSize: 4,
+        tabSize: styleOf(prefs.style).indent,
+        insertSpaces: true,
+        detectIndentation: false,
         renderWhitespace: "selection",
         ariaLabel: label,
         accessibilitySupport: "auto",

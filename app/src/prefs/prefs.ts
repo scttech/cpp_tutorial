@@ -1,6 +1,8 @@
 // Display and editor preferences. Kept apart from progress: they are per-browser, never exported with progress,
 // and must apply before the first paint so the page never flashes the wrong theme.
 import { useSyncExternalStore } from "react";
+import { DEFAULT_STYLE, STYLE_IDS } from "../format/styles";
+import type { StyleId } from "../format/styles";
 
 export type ThemePref = "dark" | "light" | "contrast" | "system";
 export type ResolvedTheme = "dark" | "light" | "contrast";
@@ -19,9 +21,15 @@ export interface Prefs {
   wordWrap: boolean;
   keys: KeyMode;
   layout: LayoutPref;
+  /** The code style the editor indents and formats to (a clang-format preset). */
+  style: StyleId;
+  /** Format the code before Run and Run Tests. */
+  formatOnRun: boolean;
+  /** Underline code that the chosen style would lay out differently, as you type. */
+  styleHints: boolean;
 }
 
-export const DEFAULT_PREFS: Prefs = { theme: "dark", textScale: 100, motion: "system", editorFont: 14, wordWrap: false, keys: "default", layout: "auto" };
+export const DEFAULT_PREFS: Prefs = { theme: "dark", textScale: 100, motion: "system", editorFont: 14, wordWrap: false, keys: "default", layout: "auto", style: DEFAULT_STYLE, formatOnRun: false, styleHints: true };
 export const TEXT_SCALE = { min: 90, max: 150, step: 10 } as const;
 export const EDITOR_FONT = { min: 12, max: 24 } as const;
 export const PREFS_KEY = "zth.prefs.v1";
@@ -49,6 +57,9 @@ export function sanitizePrefs(raw: unknown): Prefs {
     wordWrap: o.wordWrap === true,
     keys: KEYS.includes(o.keys as KeyMode) ? (o.keys as KeyMode) : DEFAULT_PREFS.keys,
     layout: LAYOUTS.includes(o.layout as LayoutPref) ? (o.layout as LayoutPref) : DEFAULT_PREFS.layout,
+    style: STYLE_IDS.includes(o.style as StyleId) ? (o.style as StyleId) : DEFAULT_PREFS.style,
+    formatOnRun: o.formatOnRun === true,
+    styleHints: o.styleHints !== false,
   };
 }
 

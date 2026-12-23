@@ -10,6 +10,8 @@ import type { KeyMode, LayoutPref, ThemePref } from "../prefs/prefs";
 import { applyImport, clearFlags, exportProgress, parseImport, removeFlag, resetAll, setPace, setInterviewDaily, setWeakClear, summarize, useAllProgress, useStorageKind } from "../state/store";
 import type { ImportSummary } from "../state/store";
 import type { Progress } from "../state/model";
+import { StylePreview } from "../components/StylePreview";
+import { DEFAULT_STYLE, STYLES } from "../format/styles";
 import { MODELS, MAX_TOKENS_LIMIT, clearApiKey, clearLeaks, looksLikeKey, readLeaks, saveTutorSettings, useTutorSettings } from "../tutor/settings";
 
 const STORAGE_TEXT = {
@@ -239,6 +241,26 @@ function EditorSection() {
           </label>
         ))}
       </fieldset>
+      <fieldset className="choice-set">
+        <legend>Code style</legend>
+        {STYLES.map((st) => (
+          <label key={st.id} className="radio">
+            <input type="radio" name="code-style" checked={p.style === st.id} onChange={() => savePrefs({ style: st.id })} /> {st.label}
+            {st.id === DEFAULT_STYLE && <span className="muted small"> (default)</span>} <span className="muted small">{st.summary}</span>
+          </label>
+        ))}
+      </fieldset>
+      <StylePreview style={p.style} />
+      <label className="radio">
+        <input type="checkbox" checked={p.styleHints} onChange={(e) => savePrefs({ styleHints: e.target.checked })} /> Underline code that differs from my style as I type{" "}
+        <span className="muted small">A blue wave under the lines the style would lay out differently. Press <kbd>Ctrl</kbd>+<kbd>.</kbd> on one for a quick fix. Nothing is changed unless you accept it.</span>
+      </label>
+      <label className="radio">
+        <input type="checkbox" checked={p.formatOnRun} onChange={(e) => savePrefs({ formatOnRun: e.target.checked })} /> Format my code when I press Run or Run Tests{" "}
+        <span className="muted small">
+          You can always format with the Format button or <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd>. The style sets the editor's indent width and what Format produces. It never changes a lesson's tests. A lesson that grades your layout against its own format file is not formatted for you.
+        </span>
+      </label>
       <p className="muted small">
         Keyboard users: Tab inserts a tab inside the editor. Press <kbd>Ctrl</kbd>+<kbd>M</kbd> to make Tab move focus out instead. Run is <kbd>Ctrl</kbd>+<kbd>Enter</kbd>, Run Tests is <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>.
       </p>

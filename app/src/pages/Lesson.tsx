@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CodeEditor, lessonFileOf, lessonModel } from "../components/CodeEditor";
+import { languageOf } from "../components/fileTreeModel";
+import { formatSource } from "../format/format";
+import { getPrefs } from "../prefs/prefs";
 import { Breakpoints } from "../debugger/Breakpoints";
 import { DebugPanel } from "../debugger/DebugPanel";
 import { conditionProblems } from "../debugger/trace";
@@ -246,6 +249,23 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
     [meta.id, resolving],
   );
 
+  /** A lesson that grades the layout against its own format file must not have it reformatted to the learner's style. */
+  const gradesLayout = useMemo(() => (meta.analyzers ?? []).some((a) => a.tool === "clang-format"), [meta.analyzers]);
+  /** Format every editable C++ file in the learner's chosen style (Settings > Code style). */
+  const formatAll = useCallback(async () => {
+    const style = getPrefs().style;
+    for (const name of meta.files.editable) {
+      const text = filesRef.current[name];
+      if (text === undefined || languageOf(name) !== "cpp") continue;
+      const out = await formatSource(text, name, style);
+      if (out !== text) onChange(name, out);
+    }
+  }, [meta.files.editable, onChange]);
+  const formatClick = () => {
+    setError(null);
+    formatAll().catch((e: unknown) => setError(`Could not format the code: ${e instanceof Error ? e.message : String(e)}`));
+  };
+
   const execute = useCallback(
     async (mode: "run" | "test") => {
       if (abortRef.current) return; // already running
@@ -255,6 +275,7 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
       setError(null);
       dbg.stop();
       try {
+        if (getPrefs().formatOnRun && !gradesLayout) await formatAll().catch(() => undefined); // a formatter that cannot load must not stop a run
         const testFiles = mode === "test" ? await lesson.loadTests() : {};
         const res = await runner.run(
           {
@@ -284,7 +305,7 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- dbg.stop only clears state
-    [lesson, meta, declared, stdin, resolving, activeTime],
+    [lesson, meta, declared, stdin, resolving, activeTime, formatAll, gradesLayout],
   );
 
   /** Record a run (test undefined: what Run runs; else that one test of the lesson's tests) and open the debugger. */
@@ -553,6 +574,15 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
               Cancel
             </button>
           )}
+          <button
+            className="btn"
+            type="button"
+            onClick={formatClick}
+            disabled={busy || !!session || live.active || gradesLayout}
+            title={gradesLayout ? "This lesson grades your layout against the project's own format file, so it is not reformatted for you." : "Format your code in your chosen style (Settings > Code style). Shift+Alt+F formats the file you are in."}
+          >
+            Format
+          </button>
           <button className="btn" onClick={reset} disabled={busy || !!session || live.active}>
             Reset
           </button>
@@ -634,6 +664,7 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
         {comparing && solution && <div className="editor-wrap"><CompareView mine={files} reference={solution} onClose={() => setComparing(false)} onReview={hasTutorKey ? askReview : undefined} /></div>}
         <div className="editor-wrap" hidden={comparing}>
           <CodeEditor
+            styleHints={!gradesLayout}
             files={shownFiles}
             active={shownActive}
             readonlyFiles={readonlyFiles}

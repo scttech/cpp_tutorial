@@ -204,6 +204,7 @@ h1, h2, h3, h4 { margin: 0.4em 0; }
 
 .md { line-height: 1.55; }
 .md pre { background: var(--code-bg); border: 1px solid var(--edge); border-radius: 6px; padding: 10px; overflow: auto; }
+.style-preview { background: var(--code-bg); border: 1px solid var(--edge); border-radius: 6px; padding: 10px; overflow: auto; margin: 8px 0 14px; max-height: 18em; font-size: 0.85rem; }
 .md code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
 .md :not(pre) > code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
 .hints ol { padding-left: 1.2em; }

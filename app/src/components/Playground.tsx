@@ -7,6 +7,9 @@ import "../monaco";
 import { withFriendly } from "../diagnostics/friendly";
 import { explainReport } from "../diagnostics/runtimeReports";
 import { activeTheme, usePrefs } from "../prefs/prefs";
+import { styleOf } from "../format/styles";
+import { attachStyleHints } from "../format/hints";
+import type { StyleHints } from "../format/hints";
 import { runner, RunnerError } from "../runner";
 import type { CompileDiagnostic, RunResult } from "../runner";
 import { closePlayground, getPlayground, hasMain, playgroundFlags, TEMPLATE, updatePlayground, usePlayground } from "../state/playground";
@@ -146,8 +149,13 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
     monacoRef.current = monaco;
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runRef.current());
     dbg.attach(editor, monaco);
+    hintsRef.current = attachStyleHints(editor, monaco, () => true);
     editor.focus();
   };
+  const hintsRef = useRef<StyleHints | null>(null);
+  useEffect(() => () => hintsRef.current?.dispose(), []);
+  // while a debug recording or live session holds the editor read-only, no hints
+  useEffect(() => hintsRef.current?.refresh(), [session, live.active]);
 
   // compiler diagnostics as squiggles (under our own owner, so the lesson editor's markers never touch them)
   useEffect(() => {
@@ -245,6 +253,9 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
             <button className="btn primary" type="button" onClick={() => void run()} title="Ctrl+Enter">
               ▶ Run
             </button>
+            <button className="btn" type="button" onClick={() => void editorRef.current?.getAction("editor.action.formatDocument")?.run()} title="Format the program in your chosen style (Settings > Code style). Shift+Alt+F">
+              Format
+            </button>
             {canDebug && (
               <button className="btn" type="button" onClick={() => void run("debug")} title="Record the run line by line and step through it. Click left of a line number (or press F9) for a breakpoint.">
                 ⏯ Debug
@@ -298,7 +309,9 @@ export default function Playground({ mode }: { mode: "drawer" | "page" }) {
             wordWrap: prefs.wordWrap ? "on" : "off",
             scrollBeyondLastLine: false,
             automaticLayout: true,
-            tabSize: 4,
+            tabSize: styleOf(prefs.style).indent,
+            insertSpaces: true,
+            detectIndentation: false,
             ariaLabel: `Playground code editor. Ctrl+Enter runs it.${canDebug ? " F9 sets or removes a breakpoint on the current line." : ""} Press Ctrl+M to make the Tab key move focus out of the editor.`,
             accessibilitySupport: "auto",
           }}

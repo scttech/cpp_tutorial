@@ -55,9 +55,15 @@ declared; `main.cpp` includes it so it can call your function.)
 
 ## A read-only parameter that you still need sorted
 
-`median` takes its vector as `const&`: you promise not to change the caller's data. But finding the middle value needs
-the values **in order**, and you cannot sort something that is `const`. The way out is to make your own copy *on purpose*,
-inside the function, and sort that. The copy is a deliberate choice here, unlike the silent copies of the last step.
+`median` takes its vector as `const&`. That is not just a polite request: **the compiler enforces it**. Inside the function
+the parameter is read-only, so `values.push_back(1)`, `values[0] = 5` or `std::sort(values.begin(), values.end())` all
+fail to compile ("passing `const` ... discards qualifiers"). Callers can rely on this: handing your data to a `const&`
+parameter is safe. (A `const_cast` can strip the `const` and let the code compile, but a function that does that has broken
+its promise, and it is undefined behaviour if the caller's object was really `const`. Treat `const&` as binding.)
+
+But finding the middle value needs the values **in order**, and you cannot sort something that is `const`. The way out is
+to make your own copy *on purpose*, inside the function, and sort that. The copy is a deliberate choice here, unlike the
+silent copies of the last step.
 
 ### Your task
 Implement `median` in `median.cpp`.

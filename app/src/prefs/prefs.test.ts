@@ -9,9 +9,14 @@ describe("sanitizePrefs", () => {
     expect(sanitizePrefs({ theme: "neon", keys: "nano", motion: 3, textScale: "big" })).toEqual(DEFAULT_PREFS);
   });
   it("clamps numbers and keeps valid values", () => {
-    const p = sanitizePrefs({ theme: "light", textScale: 400, editorFont: 2, keys: "vim", wordWrap: true, motion: "reduce", layout: "wide" });
-    expect(p).toEqual({ theme: "light", textScale: 150, editorFont: 12, keys: "vim", wordWrap: true, motion: "reduce", layout: "wide" });
+    const p = sanitizePrefs({ theme: "light", textScale: 400, editorFont: 2, keys: "vim", wordWrap: true, motion: "reduce", layout: "wide", style: "microsoft", formatOnRun: true, styleHints: false });
+    expect(p).toEqual({ theme: "light", textScale: 150, editorFont: 12, keys: "vim", wordWrap: true, motion: "reduce", layout: "wide", style: "microsoft", formatOnRun: true, styleHints: false });
     expect(sanitizePrefs({ layout: "huge" }).layout).toBe("auto");
+  });
+  it("defaults to the Google code style, with format-on-run off; an unknown style falls back", () => {
+    expect(DEFAULT_PREFS.style).toBe("google");
+    expect(DEFAULT_PREFS.formatOnRun).toBe(false);
+    expect(sanitizePrefs({ style: "allman-ish" }).style).toBe("google");
   });
   it("defaults to the dark theme", () => expect(DEFAULT_PREFS.theme).toBe("dark"));
 });
