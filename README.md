@@ -115,6 +115,7 @@ cd wasm-runner && npm install && npm test            # the in-browser (WASM) run
 cd tools/validate-content && npm run compat          # which lessons run in the browser? (incremental; writes content/wasm-compat.json)
 cd runner-service && npx tsc --noEmit && npm run build && npm test   # the runner's type check, the exact build the Dockerfile runs, and its unit tests
 cd runner-service && npm run test:integration        # the sandbox, limits, debugger and analysis engines for real (needs Docker and the zth-sandbox image)
+cd tools/validate-content && npm run steps           # lessons cut into steps: the markers in lesson.md, the step list and the test-name prefixes agree (no Docker; see content/AUTHORING.md)
 cd tools/validate-content && npm run safety          # every lesson's solution through the static analysis; fails on a finding not in content/safety-baseline.json
 ```
 

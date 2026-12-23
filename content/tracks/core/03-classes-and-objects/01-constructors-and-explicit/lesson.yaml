@@ -13,3 +13,9 @@ limits: { wallMs: 5000, memoryMb: 128 }
 requires: [sanitizers]
 tiers: { works: true, robust: true, fast: false, clean: false }
 gotchas: [implicit-conversion, explicit, delegating-constructor, member-init-order, uninitialized-member, constructor-that-does-not-validate, negating-the-minimum]
+steps:
+  - { id: default, title: "Default constructor", tests: "default:" }
+  - { id: explicit, title: "explicit cents", tests: "explicit:" }
+  - { id: parts, title: "Delegating + validating", tests: "parts:" }
+  - { id: text, title: "to_string", tests: "text:" }
+  - { id: plus, title: "plus", tests: "plus:" }

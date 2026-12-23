@@ -13,3 +13,7 @@ limits: { wallMs: 5000, memoryMb: 128 }
 requires: []
 tiers: { works: true, robust: true, fast: false, clean: false }
 gotchas: [unscoped-enum-leaks-names, enum-converts-to-int, missing-underlying-type, static-member-needs-inline, per-object-counter, illegal-transition-changes-state, switch-default-hides-missing-case, static-function-needs-no-object]
+steps:
+  - { id: enum, title: "enum class", tests: "enum:" }
+  - { id: counter, title: "static counter and ids", tests: "counter:" }
+  - { id: rules, title: "the state machine", tests: "rules:" }

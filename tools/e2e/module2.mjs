@@ -16,14 +16,16 @@ try {
 
   // ---------------- vector: the Fast tier counts heap allocations ----------------
   await open(page, "core.data-and-memory.vector");
-  const wasteful = (await solutionFiles("02-vector"))["main.cpp"].replace("out.reserve(total);  // one allocation instead of repeated growth", "(void)total;");
-  await setCode(page, wasteful);
+  const wasteful = (await solutionFiles("02-vector"))["decode.cpp"].replace("out.reserve(total);  // one allocation instead of repeated growth", "(void)total;");
+  await page.locator(".stepnav").getByRole("button", { name: /Whole lesson/ }).click();
+  for (const [n, x] of Object.entries(await solutionFiles("02-vector"))) await setFile(page, n, x);
+  await setFile(page, "decode.cpp", wasteful);
   let b = await runTests(page, /failed|tests passed/);
   check(!/All tests passed/.test(b), `vector: a solution without reserve does not pass everything (${b})`);
   check(/heap allocation/.test((await page.locator(".results .panel-body").first().textContent()) ?? ""), "vector: the failure message talks about heap allocations");
   check(/fast/i.test((await page.locator(".results").textContent()) ?? ""), "vector: the Fast tier is shown");
   await shot(page, "m2-vector-fast-fail");
-  await setCode(page, (await solutionFiles("02-vector"))["main.cpp"]);
+  await setFile(page, "decode.cpp", (await solutionFiles("02-vector"))["decode.cpp"]);
   b = await runTests(page, /All tests passed/);
   check(/All tests passed/.test(b), `vector: the reference solution passes all tiers: ${b}`);
 
@@ -46,8 +48,10 @@ try {
 
   // ---------------- pointers: leak / double-free detection through the UI ----------------
   await open(page, "core.data-and-memory.pointers");
-  const leaky = (await solutionFiles("06-pointers-and-the-heap"))["main.cpp"].replace("    delete cur;                                                 // ...then delete\n", "");
-  await setCode(page, leaky);
+  const leaky = (await solutionFiles("06-pointers-and-the-heap"))["remove_first.cpp"].replace("    delete cur;                                                 // ...then delete\n", "");
+  await page.locator(".stepnav").getByRole("button", { name: /Whole lesson/ }).click();
+  for (const [n, x] of Object.entries(await solutionFiles("06-pointers-and-the-heap"))) await setFile(page, n, x);
+  await setFile(page, "remove_first.cpp", leaky);
   b = await runTests(page, /failed|tests passed/);
   check(!/All tests passed/.test(b), `pointers: a remove_first that forgets to delete does not pass (${b})`);
   check(/memory leak/.test((await page.locator(".results .panel-body").first().textContent()) ?? ""), "pointers: the Clean tier reports the leak");

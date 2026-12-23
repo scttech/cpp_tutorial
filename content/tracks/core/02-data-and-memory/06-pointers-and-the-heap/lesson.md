@@ -13,7 +13,25 @@ Unlike a reference, a pointer can be null, can be re-pointed, and can be moved w
 
 - **`nullptr`** means "no object". Dereferencing it (`*none`) is undefined behavior and usually a crash (the
   "segmentation fault"). Check before you dereference anything that might be null.
-- **Pointer arithmetic**: `p + 1` is the address of the *next element*, not the next byte. A pair of pointers
+
+**Tiers:** *Works* and *Robust* test behavior (including empty lists and half a million nodes). *Fast* requires that
+`reverse`, `remove_first`, `find` and `length` allocate nothing, and that `push_front` allocates one node. *Clean* is the
+memory-safety tier: no leaks, no double frees, no wrong deleters.
+
+## How this lesson works
+
+You will write nine small functions, **one step at a time**. Each step teaches one idea and then asks for a few functions,
+which live in their **own file** (`ranges.cpp`, `list_basics.cpp`, …): the editor shows only the files of the step you
+are on. Open the steps in any order; the first one you have not finished is opened for you.
+
+**Run Tests** checks everything, but the results lead with the step you are on, so a function you have not reached yet
+(it still returns a placeholder) never gets in the way.
+
+<!-- step: ranges -->
+
+### Pointer arithmetic and ranges
+
+**Pointer arithmetic**: `p + 1` is the address of the *next element*, not the next byte. A pair of pointers
   `[first, last)` describes a range of elements: `first` is the first element and **`last` is one past the end**. That
   is exactly how the standard algorithms work. An empty range is `first == last`. The element at `last` is not part of
   the range: do not read or write it.
@@ -21,6 +39,17 @@ Unlike a reference, a pointer can be null, can be re-pointed, and can be moved w
 ```cpp
 for (int* p = first; p != last; ++p) { *p += 1; }
 ```
+
+### Your task
+
+Implement in `ranges.cpp`:
+
+| Function | Behavior |
+|---|---|
+| `int* find_max(int* first, int* last)` | Pointer to the first largest element of `[first, last)`, or `last` if it is empty. |
+| `void increment_all(int* first, int* last)` | Add 1 to each element of `[first, last)`. |
+
+<!-- step: list-basics -->
 
 ## The stack and the heap
 
@@ -74,17 +103,9 @@ below takes the head and **returns the new head**: `list = push_front(list, 7);`
 head -> [3|*] -> [2|*] -> [1|null]
 ```
 
-Two rules prevent most bugs:
+### Your task
 
-1. **Read what you need from a node before you delete it.** `delete node; node = node->next;` uses freed memory.
-2. **Unlink first, then delete.** Make sure nothing still points at a node when you free it.
-
-Also think about long lists: a loop uses a fixed amount of stack; a recursive function that handles one node and calls
-itself for the rest uses stack proportional to the list length, and 500 000 nodes will overflow it.
-
-## Your task
-
-Implement in `main.cpp` (the starter's `main` shows a stack variable next to a heap variable):
+Implement in `list_basics.cpp` (the demo `main` in `main.cpp` shows a stack variable next to a heap variable and uses these functions):
 
 | Function | Behavior |
 |---|---|
@@ -92,12 +113,53 @@ Implement in `main.cpp` (the starter's `main` shows a stack variable next to a h
 | `Node* push_back(Node* head, int value)` | New node at the end; returns the head. |
 | `std::size_t list_length(const Node* head)` | Number of nodes. |
 | `Node* list_find(Node* head, int value)` | The first node holding `value`, or `nullptr`. |
-| `Node* remove_first(Node* head, int value)` | Unlink **and delete** the first node holding `value`; returns the head. |
-| `Node* list_reverse(Node* head)` | Reverse by relinking the existing nodes; returns the new head. |
-| `void free_list(Node* head)` | Delete every node. |
-| `int* find_max(int* first, int* last)` | Pointer to the first largest element of `[first, last)`, or `last` if it is empty. |
-| `void increment_all(int* first, int* last)` | Add 1 to each element of `[first, last)`. |
 
-**Tiers:** *Works* and *Robust* test behavior (including empty lists and half a million nodes). *Fast* requires that
-`reverse`, `remove_first`, `find` and `length` allocate nothing, and that `push_front` allocates one node. *Clean* is the
-memory-safety tier: no leaks, no double frees, no wrong deleters.
+<!-- step: remove-first -->
+
+## Unlink, then delete
+
+Two rules prevent most bugs:
+
+1. **Read what you need from a node before you delete it.** `delete node; node = node->next;` uses freed memory.
+2. **Unlink first, then delete.** Make sure nothing still points at a node when you free it.
+
+Removing a node is where both rules matter: walk with a `prev` and a `cur` pointer, and remember that removing the head
+means *the head changes*.
+
+### Your task
+
+Implement in `remove_first.cpp`:
+
+| Function | Behavior |
+|---|---|
+| `Node* remove_first(Node* head, int value)` | Unlink **and delete** the first node holding `value`; returns the head. |
+
+<!-- step: reverse -->
+
+## Reversing by relinking
+
+Reversing needs no new nodes: for each node, remember the next one *before* you overwrite its link, point the link
+backwards, and step forward. Return the new head.
+
+### Your task
+
+Implement in `reverse.cpp`:
+
+| Function | Behavior |
+|---|---|
+| `Node* list_reverse(Node* head)` | Reverse by relinking the existing nodes; returns the new head. |
+
+<!-- step: free-list -->
+
+## Freeing a whole list
+
+Rule 1 matters most here: read `node->next` *before* you `delete` the node that holds it. Also think about long lists: a loop uses a fixed amount of stack; a recursive function that handles one node and calls
+itself for the rest uses stack proportional to the list length, and 500 000 nodes will overflow it.
+
+### Your task
+
+Implement in `free_list.cpp`:
+
+| Function | Behavior |
+|---|---|
+| `void free_list(Node* head)` | Delete every node. |

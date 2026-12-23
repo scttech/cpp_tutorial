@@ -11,19 +11,19 @@
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "ea89b3a8af90598c"
+      "hash": "0c3dad92a4f69bd0"
     },
     "core.classes.constructors": {
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "1a639ac296c93aec"
+      "hash": "1cddf5a7af0de679"
     },
     "core.classes.encapsulation": {
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "abdd9db2684318c2"
+      "hash": "f4818105018e0378"
     },
     "core.classes.namespaces": {
       "wasm": false,
@@ -35,12 +35,12 @@
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "804b3d53540fc98f"
+      "hash": "875176f9f7b2832a"
     },
     "core.classes.static-and-enums": {
       "wasm": true,
       "mutants": 28,
-      "hash": "2022aa9f974c70a1"
+      "hash": "b02e5321abe6bebd"
     },
     "core.classes.test-out": {
       "wasm": false,
@@ -175,18 +175,18 @@
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "e9f25f3e941c6171"
+      "hash": "2e5d748ee6a40f4b"
     },
     "core.data-and-memory.references": {
       "wasm": true,
       "mutants": 13,
-      "hash": "d18a4f424a9079f7"
+      "hash": "df9510a92e9c5c5c"
     },
     "core.data-and-memory.strings": {
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "721695b8ff06035c"
+      "hash": "3a5e50675be9d540"
     },
     "core.data-and-memory.structs": {
       "wasm": true,
@@ -202,7 +202,7 @@
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "83fef4da6042be05"
+      "hash": "6e94fddfdb9e4155"
     },
     "core.foundations.capstone-unit-converter": {
       "wasm": false,
@@ -219,7 +219,7 @@
     "core.foundations.functions": {
       "wasm": true,
       "mutants": 5,
-      "hash": "c6f95f3507a06dc5"
+      "hash": "35a4993f9e1ff4d5"
     },
     "core.foundations.headers-and-build-model": {
       "wasm": true,
@@ -273,7 +273,7 @@
     "core.generics.concepts": {
       "wasm": true,
       "mutants": 17,
-      "hash": "ff95359d1d449492"
+      "hash": "bba5db534605ef2f"
     },
     "core.generics.function-templates": {
       "wasm": true,
@@ -421,7 +421,7 @@
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "ac6da0341a50b334"
+      "hash": "ea6d5c32a16ce63b"
     },
     "core.ownership.test-out": {
       "wasm": false,
@@ -433,7 +433,7 @@
       "wasm": false,
       "reason": "needs sanitizers",
       "declared": true,
-      "hash": "c577011fe4828cc5"
+      "hash": "667d15d13552a410"
     },
     "core.performance.allocators": {
       "wasm": true,
@@ -578,7 +578,7 @@
       "wasm": false,
       "reason": "needs testing-tools",
       "declared": true,
-      "hash": "3b698b06616b07ba"
+      "hash": "8c293c00d18befbf"
     },
     "core.testing.test-out": {
       "wasm": false,

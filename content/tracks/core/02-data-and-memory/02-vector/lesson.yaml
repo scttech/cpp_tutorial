@@ -6,10 +6,17 @@ estimatedMinutes: 40
 concepts: [vector, push-back, size-vs-capacity, reserve, iterator-invalidation, erase-remove, run-length-encoding]
 prerequisites: [core.data-and-memory.arrays]
 files:
-  editable: [main.cpp]
-  readonly: [rle.hpp]
+  editable: [encode.cpp, decode.cpp, squares.cpp, make_buffer.cpp, remove_evens.cpp]
+  readonly: [rle.hpp, main.cpp]
 flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 5000, memoryMb: 128 }
 requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: false }
 gotchas: [iterator-invalidation, reserve-vs-resize, hidden-reallocation, int-overflow-in-square, vector-bool, index-vs-at]
+# One step per function, and each step shows only its own file. The tests of a step are the hidden tests whose name starts with its `tests` text (content/AUTHORING.md).
+steps:
+  - { id: encode, title: "encode: run-length", tests: "encode:", files: [encode.cpp, rle.hpp] }
+  - { id: decode, title: "decode: reserve once", tests: "decode:", files: [decode.cpp] }
+  - { id: squares, title: "squares: widen first", tests: "squares:", files: [squares.cpp] }
+  - { id: make-buffer, title: "make_buffer: reserve", tests: "make_buffer:", files: [make_buffer.cpp] }
+  - { id: remove-evens, title: "remove_evens: erase_if", tests: "remove_evens:", files: [remove_evens.cpp] }

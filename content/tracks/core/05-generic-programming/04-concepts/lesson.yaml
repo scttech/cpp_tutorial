@@ -13,3 +13,11 @@ limits: { wallMs: 5000, memoryMb: 128 }
 requires: []
 tiers: { works: true, robust: true, fast: false, clean: false }
 gotchas: [bool-is-integral, number-defined-separately-from-integer, ambiguous-overloads, unconstrained-template-accepts-anything, constraint-checks-the-declaration-not-the-body, narrow-printable, empty-sequence-mean, integer-truncation]
+# One step per piece of constraints.hpp. All tasks live in that one header, so the steps carry text and tests but no per-step files (content/AUTHORING.md).
+steps:
+  - { id: concepts, title: "The four concepts", tests: "concepts:" }
+  - { id: mean, title: "mean: requires clause", tests: "mean:" }
+  - { id: larger, title: "larger: Number auto", tests: "larger:" }
+  - { id: describe, title: "describe: subsumption", tests: "describe:" }
+  - { id: accumulator, title: "Accumulator: constrained class", tests: "accumulator:" }
+  - { id: join, title: "join: what the body needs", tests: "join:" }

@@ -70,6 +70,10 @@ jobs:
       - name: Mutant directories match mutants.json
         run: npm run mutants:check --prefix tools/validate-content
 
+      # Lessons cut into steps (lesson.yaml `steps`): the markers in lesson.md, the test-name prefixes and the step list agree.
+      - name: Lesson steps are consistent
+        run: npm run steps --prefix tools/validate-content
+
       # Re-runs only the lessons whose files, the harness or the runner changed, then insists the committed report
       # matches. If this fails: run `npm run compat` in tools/validate-content and commit content/wasm-compat.json.
       - name: Which lessons run in the browser?

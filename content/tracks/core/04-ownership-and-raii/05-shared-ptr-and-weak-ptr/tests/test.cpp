@@ -62,7 +62,7 @@ void const_queries_test() {
 }  // namespace
 
 // ---- Works ---------------------------------------------------------------------------------------
-ZTH_TEST("works", "a new node has a name, no parent and no children") {
+ZTH_TEST("works", "links: a new node has a name, no parent and no children") {
     NodeP n = mk("solo");
     ZTH_EXPECT_EQ(n->name(), std::string("solo"));
     ZTH_EXPECT_TRUE(n->parent() == nullptr);
@@ -71,7 +71,7 @@ ZTH_TEST("works", "a new node has a name, no parent and no children") {
     ZTH_EXPECT_EQ(n->path(), std::string("solo"));
     ZTH_EXPECT_EQ(n->subtree_size(), std::size_t{1});
 }
-ZTH_TEST("works", "add_child links both ways: the parent lists the child, the child knows its parent") {
+ZTH_TEST("works", "links: add_child links both ways: the parent lists the child, the child knows its parent") {
     NodeP a = mk("a"), b = mk("b");
     Node::add_child(a, b);
     ZTH_EXPECT_EQ(a->children().size(), std::size_t{1});
@@ -79,12 +79,12 @@ ZTH_TEST("works", "add_child links both ways: the parent lists the child, the ch
     ZTH_EXPECT_TRUE(b->parent() == a);
     ZTH_EXPECT_TRUE(a->parent() == nullptr);
 }
-ZTH_TEST("works", "children are kept in the order they were added") {
+ZTH_TEST("works", "links: children are kept in the order they were added") {
     NodeP r = mk("r");
     for (const char* n : {"x", "y", "z"}) Node::add_child(r, mk(n));
     ZTH_EXPECT_EQ(names(r), std::string("x,y,z"));
 }
-ZTH_TEST("works", "depth and path walk up through the parents") {
+ZTH_TEST("works", "measure: depth and path walk up through the parents") {
     Sample s;
     ZTH_EXPECT_EQ(s.root->depth(), std::size_t{0});
     ZTH_EXPECT_EQ(s.docs->depth(), std::size_t{1});
@@ -93,13 +93,13 @@ ZTH_TEST("works", "depth and path walk up through the parents") {
     ZTH_EXPECT_EQ(s.music->path(), std::string("root/music"));
     ZTH_EXPECT_EQ(s.root->path(), std::string("root"));
 }
-ZTH_TEST("works", "subtree_size counts the node and everything below it") {
+ZTH_TEST("works", "measure: subtree_size counts the node and everything below it") {
     Sample s;
     ZTH_EXPECT_EQ(s.root->subtree_size(), std::size_t{4});
     ZTH_EXPECT_EQ(s.docs->subtree_size(), std::size_t{2});
     ZTH_EXPECT_EQ(s.music->subtree_size(), std::size_t{1});
 }
-ZTH_TEST("works", "find returns the first node with that name (the root itself, or a descendant), or null") {
+ZTH_TEST("works", "find: find returns the first node with that name (the root itself, or a descendant), or null") {
     Sample s;
     ZTH_EXPECT_TRUE(Node::find(s.root, "root") == s.root);
     ZTH_EXPECT_TRUE(Node::find(s.root, "notes") == s.notes);
@@ -108,7 +108,7 @@ ZTH_TEST("works", "find returns the first node with that name (the root itself, 
     ZTH_EXPECT_TRUE(Node::find(s.root, "nothing") == nullptr);
     ZTH_EXPECT_TRUE(Node::find(nullptr, "x") == nullptr);
 }
-ZTH_TEST("works", "detach takes a node out of its parent and makes it a root") {
+ZTH_TEST("works", "detach: detach takes a node out of its parent and makes it a root") {
     Sample s;
     Node::detach(s.docs);
     ZTH_EXPECT_EQ(names(s.root), std::string("music"));
@@ -117,7 +117,7 @@ ZTH_TEST("works", "detach takes a node out of its parent and makes it a root") {
     ZTH_EXPECT_EQ(s.notes->path(), std::string("docs/notes"));  // the subtree travels with it
     ZTH_EXPECT_EQ(s.root->subtree_size(), std::size_t{2});
 }
-ZTH_TEST("works", "dropping the root frees the whole tree: no leaks, nothing freed twice") {
+ZTH_TEST("works", "links: dropping the root frees the whole tree: no leaks, nothing freed twice") {
     zth::mem::Scope scope;
     {
         Sample s;
@@ -128,13 +128,13 @@ ZTH_TEST("works", "dropping the root frees the whole tree: no leaks, nothing fre
 }
 
 // ---- Robust --------------------------------------------------------------------------------------
-ZTH_TEST("robust", "the parent owns its child (use count 2) but the child only observes its parent (use count stays 1)") {
+ZTH_TEST("robust", "links: the parent owns its child (use count 2) but the child only observes its parent (use count stays 1)") {
     NodeP a = mk("a"), b = mk("b");
     Node::add_child(a, b);
     ZTH_EXPECT_EQ(b.use_count(), 2);  // the variable b, and a's list of children
     ZTH_EXPECT_EQ(a.use_count(), 1);  // b does NOT keep a alive
 }
-ZTH_TEST("robust", "no ownership cycle: a parent and child that are both dropped are both freed") {
+ZTH_TEST("robust", "links: no ownership cycle: a parent and child that are both dropped are both freed") {
     zth::mem::Scope scope;
     {
         NodeP a = mk("a"), b = mk("b");
@@ -142,7 +142,7 @@ ZTH_TEST("robust", "no ownership cycle: a parent and child that are both dropped
     }
     ZTH_EXPECT_NO_MEMORY_BUGS(scope);
 }
-ZTH_TEST("robust", "a child can outlive its parent: parent() is then null, never dangling") {
+ZTH_TEST("robust", "links: a child can outlive its parent: parent() is then null, never dangling") {
     zth::mem::Scope scope;
     NodeP kid;
     {
@@ -157,7 +157,7 @@ ZTH_TEST("robust", "a child can outlive its parent: parent() is then null, never
     kid.reset();
     ZTH_EXPECT_NO_MEMORY_BUGS(scope);
 }
-ZTH_TEST("robust", "a grandchild we still hold keeps its own subtree alive but not its ancestors") {
+ZTH_TEST("robust", "links: a grandchild we still hold keeps its own subtree alive but not its ancestors") {
     zth::mem::Scope scope;
     NodeP keep;
     {
@@ -171,7 +171,7 @@ ZTH_TEST("robust", "a grandchild we still hold keeps its own subtree alive but n
     keep.reset();
     ZTH_EXPECT_NO_MEMORY_BUGS(scope);
 }
-ZTH_TEST("robust", "null nodes are std::invalid_argument") {
+ZTH_TEST("robust", "links: null nodes are std::invalid_argument") {
     NodeP a = mk("a");
     ZTH_EXPECT_THROWS(std::invalid_argument, Node::add_child(nullptr, a));
     ZTH_EXPECT_THROWS(std::invalid_argument, Node::add_child(a, nullptr));
@@ -179,7 +179,7 @@ ZTH_TEST("robust", "null nodes are std::invalid_argument") {
     ZTH_EXPECT_TRUE(a->children().empty());
     Node::detach(nullptr);  // harmless
 }
-ZTH_TEST("robust", "a node cannot be placed under itself or under one of its own descendants (std::invalid_argument)") {
+ZTH_TEST("robust", "links: a node cannot be placed under itself or under one of its own descendants (std::invalid_argument)") {
     Sample s;
     ZTH_EXPECT_THROWS(std::invalid_argument, Node::add_child(s.root, s.root));
     ZTH_EXPECT_THROWS(std::invalid_argument, Node::add_child(s.notes, s.root));
@@ -191,7 +191,7 @@ ZTH_TEST("robust", "a node cannot be placed under itself or under one of its own
     ZTH_EXPECT_EQ(s.root->subtree_size(), std::size_t{4});
     ZTH_EXPECT_EQ(s.notes->path(), std::string("root/docs/notes"));
 }
-ZTH_TEST("robust", "adding a node that already has a parent MOVES it: it leaves the old parent") {
+ZTH_TEST("robust", "links: adding a node that already has a parent MOVES it: it leaves the old parent") {
     Sample s;
     Node::add_child(s.music, s.notes);  // notes: from docs to music
     ZTH_EXPECT_EQ(names(s.docs), std::string(""));
@@ -201,7 +201,7 @@ ZTH_TEST("robust", "adding a node that already has a parent MOVES it: it leaves 
     ZTH_EXPECT_EQ(s.root->subtree_size(), std::size_t{4});
     ZTH_EXPECT_EQ(s.notes.use_count(), 2);  // still exactly one owner besides our variable
 }
-ZTH_TEST("robust", "re-adding a child to its own parent moves it to the end") {
+ZTH_TEST("robust", "links: re-adding a child to its own parent moves it to the end") {
     NodeP r = mk("r"), a = mk("a"), b = mk("b"), c = mk("c");
     Node::add_child(r, a);
     Node::add_child(r, b);
@@ -210,7 +210,7 @@ ZTH_TEST("robust", "re-adding a child to its own parent moves it to the end") {
     ZTH_EXPECT_EQ(names(r), std::string("b,c,a"));
     ZTH_EXPECT_EQ(r->subtree_size(), std::size_t{4});
 }
-ZTH_TEST("robust", "detach is harmless on a root and when repeated, and the node can be added somewhere else afterwards") {
+ZTH_TEST("robust", "detach: detach is harmless on a root and when repeated, and the node can be added somewhere else afterwards") {
     Sample s;
     Node::detach(s.root);  // a root: nothing to do
     ZTH_EXPECT_EQ(s.root->subtree_size(), std::size_t{4});
@@ -221,7 +221,7 @@ ZTH_TEST("robust", "detach is harmless on a root and when repeated, and the node
     ZTH_EXPECT_EQ(s.music->path(), std::string("root/docs/notes/music"));
     ZTH_EXPECT_EQ(s.music->depth(), std::size_t{3});
 }
-ZTH_TEST("robust", "detach works when the argument is a reference into the parent's own list (the element being erased)") {
+ZTH_TEST("robust", "detach: detach works when the argument is a reference into the parent's own list (the element being erased)") {
     zth::mem::Scope scope;
     {
         NodeP r = mk("r");
@@ -235,7 +235,7 @@ ZTH_TEST("robust", "detach works when the argument is a reference into the paren
     }
     ZTH_EXPECT_NO_MEMORY_BUGS(scope);
 }
-ZTH_TEST("robust", "add_child works when the child is a reference into the old parent's list (moving it between parents)") {
+ZTH_TEST("robust", "links: add_child works when the child is a reference into the old parent's list (moving it between parents)") {
     zth::mem::Scope scope;
     {
         Sample s;
@@ -252,7 +252,7 @@ ZTH_TEST("robust", "add_child works when the child is a reference into the old p
     }
     ZTH_EXPECT_NO_MEMORY_BUGS(scope);
 }
-ZTH_TEST("robust", "find shares ownership with the tree: the returned pointer keeps the node alive") {
+ZTH_TEST("robust", "find: find shares ownership with the tree: the returned pointer keeps the node alive") {
     zth::mem::Scope scope;
     NodeP found;
     {
@@ -265,7 +265,7 @@ ZTH_TEST("robust", "find shares ownership with the tree: the returned pointer ke
     found.reset();
     ZTH_EXPECT_NO_MEMORY_BUGS(scope);
 }
-ZTH_TEST("robust", "find returns the first match in depth-first order") {
+ZTH_TEST("robust", "find: find returns the first match in depth-first order") {
     NodeP r = mk("r"), a = mk("a"), b = mk("b"), dup1 = mk("dup"), dup2 = mk("dup");
     Node::add_child(r, a);
     Node::add_child(r, b);
@@ -273,7 +273,7 @@ ZTH_TEST("robust", "find returns the first match in depth-first order") {
     Node::add_child(b, dup2);
     ZTH_EXPECT_TRUE(Node::find(r, "dup") == dup1);
 }
-ZTH_TEST("robust", "a long chain and a very wide node are built and freed without trouble") {
+ZTH_TEST("robust", "measure: a long chain and a very wide node are built and freed without trouble") {
     zth::mem::Scope scope;
     {
         NodeP head = mk("n0");

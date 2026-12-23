@@ -24,7 +24,7 @@ try {
   const page = await newPage();
 
   await page.goto(`${APP}/#/`);
-  const module9 = page.locator("section.module", { hasText: "Concurrency" });
+  const module9 = page.locator("section.module").filter({ has: page.locator("h2", { hasText: "Concurrency" }) });
   await module9.waitFor();
   check((await module9.locator(".lesson-list a").count()) === 1 + LESSONS.length, "Module 9 lists the test-out, six lessons, the debug challenge and the capstone");
 
@@ -65,7 +65,7 @@ try {
   b = await runTests(fresh, /All tests passed/);
   check(/All tests passed/.test(b), `test-out: ${b}`);
   await fresh.goto(`${APP}/#/`);
-  const m9 = fresh.locator("section.module", { hasText: "Concurrency" });
+  const m9 = fresh.locator("section.module").filter({ has: fresh.locator("h2", { hasText: "Concurrency" }) });
   check(((await m9.locator("h2 .badge.ok").textContent()) ?? "").includes("tested out"), "passing the test-out completes the module (tested out)");
   await shot(fresh, "m9-testout-home");
   await fresh.close();

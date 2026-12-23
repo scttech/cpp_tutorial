@@ -29,6 +29,7 @@ try {
   // ---------------- the first lesson shows the Docker runner's friendly failure for a classic mistake ----------------
   await open(page, "core.classes.constructors");
   const mistake = (await solutionFiles("01-constructors-and-explicit"))["money.hpp"].replace("    explicit Money(long long cents)", "    Money(long long cents)");
+  await page.locator(".stepnav").getByRole("button", { name: /explicit cents/ }).click(); // the step the mistake breaks
   await setFile(page, "money.hpp", mistake);
   const b0 = await runTests(page, /failed|did not compile|tests passed/);
   check(!/All tests passed/.test(b0), `constructors: dropping 'explicit' does not pass everything (${b0})`);

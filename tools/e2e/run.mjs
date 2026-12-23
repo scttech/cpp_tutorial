@@ -84,7 +84,7 @@ try {
   await shot(page, "6-hints");
 
   // --- runner down: friendly error, no crash ---
-  await page.route("**/localhost:8080/run", (r) => r.abort());
+  await page.route(/\/run$/, (r) => r.abort());
   await page.getByRole("tab", { name: "Lesson" }).click();
   await page.getByRole("button", { name: /Run Tests/ }).click();
   await page.getByText(/Cannot reach the runner/).waitFor({ timeout: 10000 });

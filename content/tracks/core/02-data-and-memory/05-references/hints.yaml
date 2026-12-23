@@ -1,6 +1,6 @@
 ladder:
   - level: 1
-    text: "Start with swap_values and rotate3: they only need one temporary variable. For the functions that RETURN a reference, ask yourself: what object does the caller end up holding, and will it still exist after my function returns?"
+    text: "Start with the first step (swap_values and rotate3): they only need one temporary variable. For the functions that RETURN a reference, ask yourself: what object does the caller end up holding, and will it still exist after my function returns?"
   - level: 2
     text: "larger and element_or should return one of the objects they were given (a parameter, or an element of the vector), never a new variable. largest_in: find the INDEX of the maximum, then return v[index]; the return type int& makes it a reference automatically."
   - level: 3

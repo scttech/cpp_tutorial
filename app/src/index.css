@@ -629,3 +629,18 @@ kbd { border: 1px solid var(--field-edge); border-radius: 4px; padding: 0 5px; f
 .dbg-console-log { list-style: none; margin: 6px 0 0; padding: 0; max-height: 14em; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
 .dbg-console-ask { font-size: 0.85rem; color: var(--muted); }
 .dbg-console-reply { margin: 2px 0 0; white-space: pre-wrap; }
+
+/* Steps: a lesson with several tasks, shown one at a time */
+.stepnav { margin: 16px 0 12px; padding: 10px 12px; background: var(--panel2); border: 1px solid var(--edge); border-radius: 8px; }
+.stepnav-count { margin: 0 0 8px; font-size: 0.85rem; color: var(--muted); }
+.stepnav ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.stepnav .step { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); color: var(--fg); border: 1px solid var(--edge); border-radius: 999px; padding: 4px 12px 4px 6px; font: inherit; font-size: 0.9rem; cursor: pointer; }
+.stepnav .step.all { padding-left: 12px; }
+.stepnav .step:hover { border-color: var(--blue); }
+.stepnav .step.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); font-weight: 600; }
+.stepnav .step.done .step-no { color: var(--ok); border-color: var(--ok); }
+.stepnav .step-no { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5em; height: 1.5em; border: 1px solid var(--edge); border-radius: 50%; font-size: 0.8rem; color: var(--muted); }
+.step-pager { display: flex; justify-content: space-between; gap: 8px; margin: 20px 0 4px; }
+.step-pager .btn:only-child:first-child { margin-left: auto; }
+.results .other-steps li { align-items: baseline; }
+.results details.tier > summary { cursor: pointer; font-weight: 600; margin: 8px 0; }

@@ -22,7 +22,7 @@ try {
   const page = await newPage();
 
   await page.goto(`${APP}/#/`);
-  const module6 = page.locator("section.module", { hasText: "The Standard Library" });
+  const module6 = page.locator("section.module").filter({ has: page.locator("h2", { hasText: "The Standard Library" }) });
   await module6.waitFor();
   check((await module6.locator(".lesson-list a").count()) === 1 + LESSONS.length, "Module 6 lists the test-out, seven lessons and the capstone");
   check(!/More lessons are on the way/.test((await module6.textContent()) ?? ""), "the 'more lessons are on the way' note is gone");
@@ -46,7 +46,7 @@ try {
   b = await runTests(fresh, /All tests passed/);
   check(/All tests passed/.test(b), `test-out: ${b}`);
   await fresh.goto(`${APP}/#/`);
-  const m6 = fresh.locator("section.module", { hasText: "The Standard Library" });
+  const m6 = fresh.locator("section.module").filter({ has: fresh.locator("h2", { hasText: "The Standard Library" }) });
   check(((await m6.locator("h2 .badge.ok").textContent()) ?? "").includes("tested out"), "passing the test-out completes the module (tested out)");
   await shot(fresh, "m6-testout-home");
   await fresh.close();

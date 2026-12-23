@@ -1,6 +1,6 @@
 ladder:
   - level: 1
-    text: "Run the tests and sort the failures by function. Each function is independent, so you can do them one at a time. Which tier is each failure in: the basic cases, or the edge cases?"
+    text: "Work on one step at a time: each function is independent, and the results lead with the step you are on. Which tier is each failure in: the basic cases, or the edge cases?"
   - level: 2
     text: "median must not change the caller's vector, but it needs the values in order. A `const&` parameter cannot be sorted, so what do you do instead? (Think about what the parameter list is telling you, and what a copy costs.)"
   - level: 3

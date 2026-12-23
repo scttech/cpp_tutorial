@@ -21,7 +21,12 @@ template <class T> T f(T x) requires Number<T>;                         // 3. a 
 auto f(Number auto x);                                                  // 4. a constrained auto: the shortest form (each `auto` is a template parameter)
 ```
 
-## Writing your own concept
+## How this lesson works
+
+The lesson is cut into six steps, one per piece of `constraints.hpp`: the concepts first, then the five templates that use them. Each step has its own text, its own task and its own tests; the whole header stays in the editor, and the `TODO` comments say where each step's code goes. Run Tests reports on the step you are on first.
+
+<!-- step: concepts -->
+## Step 1: the four concepts
 
 A concept is built from other concepts and from **requires-expressions**: code that is *not run*, only asked "would this compile?":
 
@@ -42,11 +47,45 @@ concept Sequence = requires(const C& c) {
 };
 ```
 
-A concept checks **the declaration, not the body**. A template constrained with `Printable` is rejected for a type that cannot print, but an *unconstrained* one is accepted
-and fails inside. And the reverse: if you forget to constrain `join`, `join(std::vector<Opaque>{...})` is accepted by overload resolution as far as the signature goes,
-and only the body would fail.
+### Your task
 
-## Subsumption: the most constrained overload wins
+`constraints.hpp` starts with four concepts that say yes to everything. Write them:
+
+| | |
+|---|---|
+| `Integer<T>` | An integral type, but not `bool`. |
+| `Number<T>` | An `Integer` or a floating-point type. Define it **in terms of** `Integer` (reuse the name; the *Subsumption* step shows why). |
+| `Printable<T>` | A `const T&` can be written to a `std::ostream`. |
+| `Sequence<C>` | Has `value_type`, `begin()`, `end()` and a `size()` that converts to `std::size_t`. |
+
+The tests check each concept on many types.
+
+<!-- step: mean -->
+## Step 2: a requires clause
+
+Now use the concepts. `mean` takes any container, but only one whose *elements* are numbers. The type of the elements is `typename S::value_type`, so a constraint on the container names it: a `Sequence` plus a `requires` clause on the element type.
+
+### Your task
+
+| | |
+|---|---|
+| `mean(values)` | A `Sequence` of `Number`s (`template <Sequence S> requires Number<typename S::value_type>`). The mean as a `double`; `0.0` for an empty sequence. |
+
+The tests also check that `mean` **rejects** the wrong types (using a `requires` expression: a rejection is a compile error you cannot run).
+
+<!-- step: larger -->
+## Step 3: constrained parameters
+
+The shortest form is a constrained `auto`: each `Number auto` parameter is a template parameter of its own, so the two arguments may have different types. The result is the common type of the two, which is what `a < b ? b : a` gives.
+
+### Your task
+
+| | |
+|---|---|
+| `larger(a, b)` | Two `Number`s as `Number auto` parameters; the larger, with their common type. `larger(1, 2.5)` is `2.5`. |
+
+<!-- step: describe -->
+## Step 4: subsumption: the most constrained overload wins
 
 Several overloads may be viable. If one is *more constrained* than the others, it wins:
 
@@ -65,16 +104,32 @@ concept Number = (std::integral<T> && !std::same_as<T, bool>) || std::floating_p
 
 So: *reuse a concept by name* rather than copying its definition.
 
-## Your task
-
-`constraints.hpp` has five templates and four concepts that say yes to everything. Write the concepts (`Integer`, `Number`, `Printable`, `Sequence`) and constrain the templates:
+### Your task
 
 | | |
 |---|---|
-| `mean(values)` | A `Sequence` of `Number`s (`template <Sequence S> requires Number<typename S::value_type>`). The mean as a `double`; `0.0` for an empty sequence. |
-| `larger(a, b)` | Two `Number`s as `Number auto` parameters; the larger, with their common type. |
-| `describe(x)` | Three overloads by constraint: "something", "a number", "an integer". |
-| `Accumulator<T>` | A class template for `Number`s only: `add`, `total`, `count`, `mean` (0.0 when empty). |
-| `join(values, separator)` | A `Sequence` whose elements are `Printable`; no separator at the end. |
+| `describe(x)` | Three overloads by constraint: "something" (any type), "a number" (`Number`), "an integer" (`Integer`). |
 
-The tests check the concepts on many types, and that the constrained templates **reject** the wrong types (using a `requires` expression: a rejection is a compile error you cannot run).
+<!-- step: accumulator -->
+## Step 5: a constrained class template
+
+A class template is constrained the same way, in its header: `template <Number T> class Accumulator`. Then `Accumulator<std::string>` is rejected at the point where it is named, not somewhere inside `add`.
+
+### Your task
+
+| | |
+|---|---|
+| `Accumulator<T>` | A class template for `Number`s only: `add`, `total`, `count`, `mean` (`0.0` when empty). |
+
+<!-- step: join -->
+## Step 6: constrain what the body needs
+
+A concept checks **the declaration, not the body**. A template constrained with `Printable` is rejected for a type that cannot print, but an *unconstrained* one is accepted
+and fails inside. And the reverse: if you forget to constrain `join`, `join(std::vector<Opaque>{...})` is accepted by overload resolution as far as the signature goes,
+and only the body would fail.
+
+### Your task
+
+| | |
+|---|---|
+| `join(values, separator)` | A `Sequence` whose elements are `Printable`; no separator at the end. |

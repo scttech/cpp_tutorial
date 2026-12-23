@@ -71,6 +71,7 @@ export function createSuite({ app = "http://localhost:5173", track, timeoutMs = 
   /** Replace the contents of the visible editor (insertText bypasses auto-closing brackets). */
   async function setCode(page, text, { exact = false } = {}) {
     await page.locator(".monaco-editor .view-lines").first().click();
+    await page.locator(".monaco-editor textarea.inputarea, .monaco-editor .native-edit-context").first().focus(); // a click can land on the sticky-scroll overlay and leave the page focused
     await page.keyboard.press("Control+A");
     if (exact) {
       // pasting keeps the text byte for byte (typing would be re-indented); needed where a formatter checks the layout
@@ -121,6 +122,9 @@ export function createSuite({ app = "http://localhost:5173", track, timeoutMs = 
     const sol = await solutionFiles(dir);
     const first = await runTests(page, /did not compile|tests passed|failed|time limit/);
     check(!/All tests passed/.test(first), `${label}: the initial code does not pass (${first})`);
+    // a lesson with steps shows only the active step's files: "Whole lesson" shows them all
+    const whole = page.locator(".stepnav").getByRole("button", { name: /Whole lesson/ });
+    if (await whole.count()) { await whole.click(); await page.waitForTimeout(600); }
     for (const [name, text] of Object.entries(sol)) await setFile(page, name, text, opts);
     const b = await runTests(page, /All tests passed/);
     check(/All tests passed/.test(b), `${label}: ${b}`);

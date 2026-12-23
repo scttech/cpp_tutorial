@@ -132,7 +132,19 @@ void const_bounds_test() {
 }  // namespace
 
 // ---- Works ---------------------------------------------------------------------------------------
-ZTH_TEST("works", "a new Grid has the requested size and every cell holds the fill value") {
+template <class G>
+void const_total_sum_test() {
+    if constexpr (!c_total<G>) {
+        ::zth::fail("total() must be callable on a const Grid");
+    } else {
+        G g(2, 3, 1);
+        g.at(1, 2) = 10;
+        const G& cg = g;
+        ZTH_EXPECT_EQ(cg.total(), 15LL);
+    }
+}
+
+ZTH_TEST("works", "members: a new Grid has the requested size and every cell holds the fill value") {
     Grid g(2, 3, 7);
     ZTH_EXPECT_EQ(g.rows(), size_t{2});
     ZTH_EXPECT_EQ(g.cols(), size_t{3});
@@ -141,7 +153,7 @@ ZTH_TEST("works", "a new Grid has the requested size and every cell holds the fi
     Grid z(1, 1);
     ZTH_EXPECT_EQ(z.at(0, 0), 0);
 }
-ZTH_TEST("works", "at() on a Grid you can change returns a reference you can assign to") {
+ZTH_TEST("works", "at: at() on a Grid you can change returns a reference you can assign to") {
     Grid g(2, 2);
     g.at(1, 0) = 42;
     ZTH_EXPECT_EQ(g.at(1, 0), 42);
@@ -149,7 +161,7 @@ ZTH_TEST("works", "at() on a Grid you can change returns a reference you can ass
     g.at(1, 0) += 8;
     ZTH_EXPECT_EQ(g.at(1, 0), 50);
 }
-ZTH_TEST("works", "fill, count, total and row_text give the right answers") {
+ZTH_TEST("works", "members: fill, count, total and row_text give the right answers") {
     Grid g(2, 3, 1);
     g.at(0, 1) = -4;
     g.at(1, 2) = 10;
@@ -163,20 +175,21 @@ ZTH_TEST("works", "fill, count, total and row_text give the right answers") {
     ZTH_EXPECT_EQ(g.total(), 12LL);
     ZTH_EXPECT_EQ(g.count(2), size_t{6});
 }
-ZTH_TEST("works", "a const Grid can be read: rows, cols, at, total, count, row_text and recomputations are const member functions") {
+ZTH_TEST("works", "members: a const Grid can be read: rows, cols, at, total, count, row_text and recomputations are const member functions") {
     const_reads_test<Grid>();
 }
-ZTH_TEST("works", "the const overload of at() is read-only, the other one still writes") { const_is_read_only_test<Grid>(); }
-ZTH_TEST("works", "row_sum takes the grid by const reference and adds up one row") { row_sum_test<Grid>(); }
+ZTH_TEST("works", "at: the const overload of at() is read-only, the other one still writes") { const_is_read_only_test<Grid>(); }
+ZTH_TEST("works", "cache: total() can be asked of a const Grid and adds up every cell") { const_total_sum_test<Grid>(); }
+ZTH_TEST("works", "row-sum: row_sum takes the grid by const reference and adds up one row") { row_sum_test<Grid>(); }
 
 // ---- Robust --------------------------------------------------------------------------------------
-ZTH_TEST("robust", "a Grid needs at least one row and one column (std::invalid_argument)") {
+ZTH_TEST("robust", "members: a Grid needs at least one row and one column (std::invalid_argument)") {
     ZTH_EXPECT_THROWS(std::invalid_argument, Grid g(0, 3));
     ZTH_EXPECT_THROWS(std::invalid_argument, Grid g(3, 0));
     ZTH_EXPECT_THROWS(std::invalid_argument, Grid g(0, 0));
     ZTH_EXPECT_NO_THROW(Grid g(1, 1));
 }
-ZTH_TEST("robust", "at() outside the grid throws std::out_of_range (row AND column are checked)") {
+ZTH_TEST("robust", "at: at() outside the grid throws std::out_of_range (row AND column are checked)") {
     Grid g(2, 3);
     ZTH_EXPECT_THROWS(std::out_of_range, g.at(0, 3) = 1);
     ZTH_EXPECT_THROWS(std::out_of_range, g.at(2, 0) = 1);
@@ -184,16 +197,16 @@ ZTH_TEST("robust", "at() outside the grid throws std::out_of_range (row AND colu
     ZTH_EXPECT_NO_THROW(g.at(1, 2) = 1);
     ZTH_EXPECT_THROWS(std::out_of_range, (void)g.row_text(2));
 }
-ZTH_TEST("robust", "at() on a const Grid also checks its bounds") { const_bounds_test<Grid>(); }
-ZTH_TEST("robust", "total() is cached: asking again does not add the cells up again") {
+ZTH_TEST("robust", "at: at() on a const Grid also checks its bounds") { const_bounds_test<Grid>(); }
+ZTH_TEST("robust", "cache: total() is cached: asking again does not add the cells up again") {
     Grid g(3, 3, 2);
     ZTH_EXPECT_EQ(g.recomputations(), size_t{0});
     ZTH_EXPECT_EQ(g.total(), 18LL);
     ZTH_EXPECT_EQ(g.total(), 18LL);
     ZTH_EXPECT_EQ(g.recomputations(), size_t{1});
 }
-ZTH_TEST("robust", "total() is cached on a const Grid too (this is what `mutable` is for)") { const_total_cached_test<Grid>(); }
-ZTH_TEST("robust", "writing through at() throws the cached total away") {
+ZTH_TEST("robust", "cache: total() is cached on a const Grid too (this is what `mutable` is for)") { const_total_cached_test<Grid>(); }
+ZTH_TEST("robust", "cache: writing through at() throws the cached total away") {
     Grid g(2, 2, 1);
     ZTH_EXPECT_EQ(g.total(), 4LL);
     g.at(0, 0) = 100;
@@ -202,23 +215,30 @@ ZTH_TEST("robust", "writing through at() throws the cached total away") {
     g.at(1, 1) += 1;
     ZTH_EXPECT_EQ(g.total(), 104LL);
 }
-ZTH_TEST("robust", "fill() throws the cached total away") {
+ZTH_TEST("robust", "cache: fill() throws the cached total away") {
     Grid g(2, 2, 1);
     ZTH_EXPECT_EQ(g.total(), 4LL);
     g.fill(5);
     ZTH_EXPECT_EQ(g.total(), 20LL);
     ZTH_EXPECT_EQ(g.recomputations(), size_t{2});
 }
-ZTH_TEST("robust", "only reading (the const overload of at) keeps the cache") { const_at_keeps_cache_test<Grid>(); }
-ZTH_TEST("robust", "total() does not overflow an int") {
+ZTH_TEST("robust", "cache: only reading (the const overload of at) keeps the cache") { const_at_keeps_cache_test<Grid>(); }
+ZTH_TEST("robust", "cache: total() does not overflow an int") {
     Grid g(1, 3, 2000000000);
     ZTH_EXPECT_EQ(g.total(), 6000000000LL);
 }
-ZTH_TEST("robust", "row_text has single spaces between the numbers and nothing before or after them") {
+ZTH_TEST("robust", "members: row_text has single spaces between the numbers and nothing before or after them") {
     Grid one(1, 1, 5);
     ZTH_EXPECT_EQ(one.row_text(0), std::string("5"));
     Grid g(1, 4, -1);
     ZTH_EXPECT_EQ(g.row_text(0), std::string("-1 -1 -1 -1"));
+}
+ZTH_TEST("robust", "row-sum: one column, negative numbers and a row outside the grid") {
+    Grid g(2, 1, -3);
+    g.at(1, 0) = 4;
+    ZTH_EXPECT_EQ(row_sum(g, 0), -3LL);
+    ZTH_EXPECT_EQ(row_sum(g, 1), 4LL);
+    ZTH_EXPECT_THROWS(std::out_of_range, (void)row_sum(g, 2));
 }
 ZTH_TEST("robust", "a long random sequence of writes, fills and reads always agrees with a plain vector") {
     const size_t R = 4, C = 5;

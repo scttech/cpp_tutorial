@@ -13,3 +13,8 @@ limits: { wallMs: 5000, memoryMb: 128 }
 requires: [sanitizers]
 tiers: { works: true, robust: true, fast: false, clean: true }
 gotchas: [missing-const-on-getter, no-const-overload, const-cast-to-return-mutable, pass-by-value-instead-of-const-ref, stale-cache, mutable-misuse, non-inline-function-in-header]
+steps:
+  - { id: members, title: "const members", tests: "members:" }
+  - { id: at, title: "at(): two overloads", tests: "at:" }
+  - { id: row-sum, title: "row_sum: const&", tests: "row-sum:" }
+  - { id: cache, title: "mutable cache", tests: "cache:" }

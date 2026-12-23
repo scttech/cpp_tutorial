@@ -21,7 +21,7 @@ try {
   const page = await newPage();
 
   await page.goto(`${APP}/#/`);
-  const module7 = page.locator("section.module", { hasText: "Inheritance and Polymorphism" });
+  const module7 = page.locator("section.module").filter({ has: page.locator("h2", { hasText: "Inheritance and Polymorphism" }) });
   await module7.waitFor();
   check((await module7.locator(".lesson-list a").count()) === 1 + LESSONS.length, "Module 7 lists the test-out, six lessons and the capstone");
   check(!/More lessons are on the way/.test((await module7.textContent()) ?? ""), "the 'more lessons are on the way' note is gone");
@@ -45,7 +45,7 @@ try {
   b = await runTests(fresh, /All tests passed/);
   check(/All tests passed/.test(b), `test-out: ${b}`);
   await fresh.goto(`${APP}/#/`);
-  const m7 = fresh.locator("section.module", { hasText: "Inheritance and Polymorphism" });
+  const m7 = fresh.locator("section.module").filter({ has: fresh.locator("h2", { hasText: "Inheritance and Polymorphism" }) });
   check(((await m7.locator("h2 .badge.ok").textContent()) ?? "").includes("tested out"), "passing the test-out completes the module (tested out)");
   await shot(fresh, "m7-testout-home");
   await fresh.close();

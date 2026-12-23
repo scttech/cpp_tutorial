@@ -1,6 +1,6 @@
 ladder:
   - level: 1
-    text: "Run the starter to see how it behaves, then run the tests. The functions are independent. A good order: trim and first_word (views), tokenize, word_frequencies, join, utf8_length."
+    text: "Run the starter to see how it behaves, then run the tests. Work on one step at a time: each function is independent and lives in its own file. A good order: views, tokenize, word_frequencies, join, utf8_length."
   - level: 2
     text: "tokenize, first_word and trim are all the same pattern: an index that walks forward, first skipping whitespace, then over a word. string_view::substr(start, length) gives you a view of a piece without copying. Check each loop condition against the size so you never read past the end."
   - level: 3

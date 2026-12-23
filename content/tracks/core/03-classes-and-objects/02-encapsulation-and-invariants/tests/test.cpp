@@ -36,7 +36,7 @@ void tamper(A& a) {
 }  // namespace
 
 // ---- Works ---------------------------------------------------------------------------------------
-ZTH_TEST("works", "a new account has its owner and opening balance; the balance defaults to 0") {
+ZTH_TEST("works", "access: a new account has its owner and opening balance; the balance defaults to 0") {
     BankAccount a("Ada", 500);
     BankAccount b("Bob");
     ZTH_EXPECT_EQ(a.owner(), std::string("Ada"));
@@ -44,28 +44,28 @@ ZTH_TEST("works", "a new account has its owner and opening balance; the balance 
     ZTH_EXPECT_EQ(b.owner(), std::string("Bob"));
     ZTH_EXPECT_EQ(b.balance(), 0LL);
 }
-ZTH_TEST("works", "deposit adds to the balance") {
+ZTH_TEST("works", "money: deposit adds to the balance") {
     BankAccount a("Ada", 100);
     a.deposit(250);
     ZTH_EXPECT_EQ(a.balance(), 350LL);
 }
-ZTH_TEST("works", "withdraw subtracts and returns true") {
+ZTH_TEST("works", "money: withdraw subtracts and returns true") {
     BankAccount a("Ada", 100);
     ZTH_EXPECT_TRUE(a.withdraw(30));
     ZTH_EXPECT_EQ(a.balance(), 70LL);
 }
-ZTH_TEST("works", "withdrawing more than the balance returns false and changes nothing") {
+ZTH_TEST("works", "money: withdrawing more than the balance returns false and changes nothing") {
     BankAccount a("Ada", 100);
     ZTH_EXPECT_FALSE(a.withdraw(101));
     ZTH_EXPECT_EQ(a.balance(), 100LL);
 }
-ZTH_TEST("works", "withdrawing exactly the balance is allowed") {
+ZTH_TEST("works", "money: withdrawing exactly the balance is allowed") {
     BankAccount a("Ada", 100);
     ZTH_EXPECT_TRUE(a.withdraw(100));
     ZTH_EXPECT_EQ(a.balance(), 0LL);
     ZTH_EXPECT_FALSE(a.withdraw(1));
 }
-ZTH_TEST("works", "the history records the opening balance, deposits (+) and withdrawals (-) in order") {
+ZTH_TEST("works", "money: the history records the opening balance, deposits (+) and withdrawals (-) in order") {
     BankAccount a("Ada", 100);
     a.deposit(50);
     ZTH_EXPECT_TRUE(a.withdraw(30));
@@ -73,13 +73,13 @@ ZTH_TEST("works", "the history records the opening balance, deposits (+) and wit
     BankAccount b("Bob");  // no opening balance: nothing to record
     ZTH_EXPECT_EQ(b.history().size(), std::size_t{0});
 }
-ZTH_TEST("works", "transfer_to moves money between two accounts") {
+ZTH_TEST("works", "transfer: transfer_to moves money between two accounts") {
     BankAccount a("Ada", 100), b("Bob", 20);
     ZTH_EXPECT_TRUE(a.transfer_to(b, 40));
     ZTH_EXPECT_EQ(a.balance(), 60LL);
     ZTH_EXPECT_EQ(b.balance(), 60LL);
 }
-ZTH_TEST("works", "a transfer without enough money returns false and changes nothing") {
+ZTH_TEST("works", "transfer: a transfer without enough money returns false and changes nothing") {
     BankAccount a("Ada", 30), b("Bob", 20);
     ZTH_EXPECT_FALSE(a.transfer_to(b, 31));
     ZTH_EXPECT_EQ(a.balance(), 30LL);
@@ -87,14 +87,14 @@ ZTH_TEST("works", "a transfer without enough money returns false and changes not
 }
 
 // ---- Robust --------------------------------------------------------------------------------------
-ZTH_TEST("robust", "an empty owner or a negative opening balance is rejected with std::invalid_argument") {
+ZTH_TEST("robust", "access: an empty owner or a negative opening balance is rejected with std::invalid_argument") {
     ZTH_EXPECT_THROWS(std::invalid_argument, BankAccount a(""));
     ZTH_EXPECT_THROWS(std::invalid_argument, BankAccount a("", 100));
     ZTH_EXPECT_THROWS(std::invalid_argument, BankAccount a("Ada", -1));
     ZTH_EXPECT_NO_THROW(BankAccount a("Ada", 0));
     ZTH_EXPECT_NO_THROW(BankAccount a("A", LLONG_MAX));
 }
-ZTH_TEST("robust", "a deposit or withdrawal of zero or less throws std::invalid_argument and changes nothing") {
+ZTH_TEST("robust", "money: a deposit or withdrawal of zero or less throws std::invalid_argument and changes nothing") {
     BankAccount a("Ada", 100);
     ZTH_EXPECT_THROWS(std::invalid_argument, a.deposit(0));
     ZTH_EXPECT_THROWS(std::invalid_argument, a.deposit(-5));
@@ -103,13 +103,13 @@ ZTH_TEST("robust", "a deposit or withdrawal of zero or less throws std::invalid_
     ZTH_EXPECT_EQ(a.balance(), 100LL);
     ZTH_EXPECT_EQ(a.history(), (Hist{100}));
 }
-ZTH_TEST("robust", "a refused withdrawal leaves no trace in the history") {
+ZTH_TEST("robust", "money: a refused withdrawal leaves no trace in the history") {
     BankAccount a("Ada", 100);
     ZTH_EXPECT_FALSE(a.withdraw(500));
     ZTH_EXPECT_EQ(a.history(), (Hist{100}));
     ZTH_EXPECT_TRUE(consistent(a));
 }
-ZTH_TEST("robust", "a deposit that would overflow throws std::overflow_error and changes nothing") {
+ZTH_TEST("robust", "money: a deposit that would overflow throws std::overflow_error and changes nothing") {
     BankAccount a("Ada", LLONG_MAX - 5);
     ZTH_EXPECT_THROWS(std::overflow_error, a.deposit(10));
     ZTH_EXPECT_EQ(a.balance(), LLONG_MAX - 5);
@@ -118,7 +118,7 @@ ZTH_TEST("robust", "a deposit that would overflow throws std::overflow_error and
     ZTH_EXPECT_EQ(a.balance(), LLONG_MAX);
     ZTH_EXPECT_TRUE(consistent(a));
 }
-ZTH_TEST("robust", "the getters cannot be used to change the account") {
+ZTH_TEST("robust", "access: the getters cannot be used to change the account") {
     BankAccount a("Ada", 100);
     a.deposit(50);
     tamper(a);
@@ -126,14 +126,14 @@ ZTH_TEST("robust", "the getters cannot be used to change the account") {
     ZTH_EXPECT_EQ(a.balance(), 150LL);
     ZTH_EXPECT_EQ(a.history(), (Hist{100, 50}));
 }
-ZTH_TEST("robust", "owner(), balance() and history() are const member functions (they work on a const account)") {
+ZTH_TEST("robust", "access: owner(), balance() and history() are const member functions (they work on a const account)") {
     if (!const_getters<BankAccount>) {
         ::zth::fail("owner(), balance() and history() must be `const` member functions, so they can be called on a const BankAccount");
         return;
     }
     ZTH_EXPECT_TRUE(true);
 }
-ZTH_TEST("robust", "a transfer of zero or less throws std::invalid_argument and changes nothing") {
+ZTH_TEST("robust", "transfer: a transfer of zero or less throws std::invalid_argument and changes nothing") {
     BankAccount a("Ada", 100), b("Bob", 50);
     ZTH_EXPECT_THROWS(std::invalid_argument, (void)a.transfer_to(b, 0));
     ZTH_EXPECT_THROWS(std::invalid_argument, (void)a.transfer_to(b, -30));
@@ -142,13 +142,13 @@ ZTH_TEST("robust", "a transfer of zero or less throws std::invalid_argument and 
     ZTH_EXPECT_EQ(a.history(), (Hist{100}));
     ZTH_EXPECT_EQ(b.history(), (Hist{50}));
 }
-ZTH_TEST("robust", "a transfer is recorded as a withdrawal for one account and a deposit for the other") {
+ZTH_TEST("robust", "transfer: a transfer is recorded as a withdrawal for one account and a deposit for the other") {
     BankAccount a("Ada", 100), b("Bob");
     ZTH_EXPECT_TRUE(a.transfer_to(b, 40));
     ZTH_EXPECT_EQ(a.history(), (Hist{100, -40}));
     ZTH_EXPECT_EQ(b.history(), (Hist{40}));
 }
-ZTH_TEST("robust", "a transfer is all or nothing: if the receiver would overflow, neither account changes") {
+ZTH_TEST("robust", "transfer: a transfer is all or nothing: if the receiver would overflow, neither account changes") {
     BankAccount a("Ada", 100), b("Bob", LLONG_MAX - 1);
     ZTH_EXPECT_THROWS(std::overflow_error, (void)a.transfer_to(b, 5));
     ZTH_EXPECT_EQ(a.balance(), 100LL);
@@ -156,7 +156,7 @@ ZTH_TEST("robust", "a transfer is all or nothing: if the receiver would overflow
     ZTH_EXPECT_EQ(a.history(), (Hist{100}));
     ZTH_EXPECT_EQ(b.history(), (Hist{LLONG_MAX - 1}));
 }
-ZTH_TEST("robust", "transferring to the same account changes nothing (but still needs the funds)") {
+ZTH_TEST("robust", "transfer: transferring to the same account changes nothing (but still needs the funds)") {
     BankAccount a("Ada", 100);
     ZTH_EXPECT_TRUE(a.transfer_to(a, 30));
     ZTH_EXPECT_EQ(a.balance(), 100LL);
@@ -164,7 +164,7 @@ ZTH_TEST("robust", "transferring to the same account changes nothing (but still 
     ZTH_EXPECT_FALSE(a.transfer_to(a, 101));
     ZTH_EXPECT_EQ(a.balance(), 100LL);
 }
-ZTH_TEST("robust", "the invariants survive a long, messy sequence of operations") {
+ZTH_TEST("robust", "transfer: the invariants survive a long, messy sequence of operations") {
     BankAccount a("Ada", 1000), b("Bob", 10);
     zth::Lcg rng(12345);
     auto next = [&](long long mod) { return static_cast<long long>(rng.next() % static_cast<std::uint64_t>(mod)); };
@@ -184,7 +184,7 @@ ZTH_TEST("robust", "the invariants survive a long, messy sequence of operations"
         }
     }
 }
-ZTH_TEST("robust", "transfers neither create nor destroy money") {
+ZTH_TEST("robust", "transfer: transfers neither create nor destroy money") {
     BankAccount a("Ada", 700), b("Bob", 300);
     ZTH_EXPECT_TRUE(a.transfer_to(b, 250));
     ZTH_EXPECT_FALSE(b.transfer_to(a, 10000));

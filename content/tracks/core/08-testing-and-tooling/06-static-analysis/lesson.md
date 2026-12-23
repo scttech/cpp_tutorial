@@ -21,23 +21,70 @@ cppcheck --enable=warning,performance,portability --inline-suppr src/
 
 Static analysis finds bugs **without** a test that triggers them, but it can also be wrong, and it cannot know what your function is *supposed* to do. The compiler warnings, the analyzers, the tests and the sanitizers each catch things that the others miss.
 
-## Your task: eight findings, eight bugs
+## How this lesson works
 
-`inventory.hpp` holds eight small pieces of code. Each **compiles without a warning** and each is broken. The comment above each says what it should do. Press **Run Tests**: after the build, clang-tidy (with the read-only `tidy.yaml`) and cppcheck run over your files, and every finding appears in the **Problems** tab, with the file, the line and the check's name, for example `[bugprone-use-after-move]`. Look the name up (clang.llvm.org/extra/clang-tidy/checks): each check has a page with an example and the fix.
+`inventory.hpp` holds eight small pieces of code. Each **compiles without a warning** and each is broken. The comment above each says what it should do. You work through them in **five steps**, a few related findings at a time. Press **Run Tests**: after the build, clang-tidy (with the read-only `tidy.yaml`) and cppcheck run over your files, and every finding appears in the **Problems** tab, with the file, the line and the check's name, for example `[bugprone-use-after-move]`. Look the name up (clang.llvm.org/extra/clang-tidy/checks): each check has a page with an example and the fix. The tools report on the whole header, so findings of the other steps are there too; take them one step at a time.
 
-| piece | what the tools say | what is really wrong |
-|---|---|---|
-| `announce` | `bugprone-use-after-move`, cppcheck `accessMoved` | the string was moved into the log, then read: it is empty |
-| `total_length` | `performance-unnecessary-value-param`, `readability-container-size-empty` | the whole vector is copied on every call |
-| `longest` | `performance-for-range-copy` | every string is copied while looking |
-| `average` | `bugprone-integer-division` | `7 / 2` is `3`, even though the function returns a `double` |
-| `unit_price` | `bugprone-branch-clone` | both branches do the same: the discount applies to every order |
-| `bucket_counts` | cppcheck `arrayIndexOutOfBounds` | the loop writes one past the end; the sanitizer in the build catches it at run time too |
-| `Inventory::find` | `modernize-use-nullptr` | `NULL` is a macro for `0`; `nullptr` has its own type and cannot be mistaken for an integer |
-| `Stats` | `cppcoreguidelines-pro-type-member-init`, cppcheck `uninitMemberVar` | `Stats()` leaves `count` and `sum` uninitialized |
-
-(Do not read this table before you try: the point is to learn to read the tools' output.)
+(Do not read the "what the tools say" tables before you try: the point is to learn to read the tools' output.)
 
 - **Works** and **Robust**: the functions do what their comments say, also at the edges.
 - **Fast**: `total_length` and `longest` do not copy their arguments (the tests count heap allocations).
 - **Clean**: clang-tidy reports nothing, cppcheck reports nothing, and the file has no `NOLINT` or `cppcheck-suppress` comment.
+
+<!-- step: use-after-move -->
+## Step 1: `announce`, a value read after it was moved
+
+Moving a value out of a variable leaves the variable valid but unspecified. Reading it afterwards compiles fine and gives an empty string.
+
+### Your task
+
+| piece | what the tools say | what is really wrong |
+|---|---|---|
+| `announce` | `bugprone-use-after-move`, cppcheck `accessMoved` | the string was moved into the log, then read: it is empty |
+
+<!-- step: copies -->
+## Step 2: `total_length` and `longest`, needless copies
+
+Passing a big argument by value, or looping with `for (std::string name : names)`, copies the data every time. These are the **Fast** tier's functions: the tests count heap allocations.
+
+### Your task
+
+| piece | what the tools say | what is really wrong |
+|---|---|---|
+| `total_length` | `performance-unnecessary-value-param`, `readability-container-size-empty` | the whole vector is copied on every call |
+| `longest` | `performance-for-range-copy` | every string is copied while looking |
+
+<!-- step: logic -->
+## Step 3: `average` and `unit_price`, code that does the wrong thing
+
+Some findings point at plain logic mistakes: an integer division inside a `double` expression, and copy-and-pasted branches.
+
+### Your task
+
+| piece | what the tools say | what is really wrong |
+|---|---|---|
+| `average` | `bugprone-integer-division` | `7 / 2` is `3`, even though the function returns a `double` |
+| `unit_price` | `bugprone-branch-clone` | both branches do the same: the discount applies to every order |
+
+<!-- step: bounds -->
+## Step 4: `bucket_counts`, one past the end
+
+An array of four elements has the indices 0 to 3. cppcheck can see a loop that goes one further, and the sanitizer in the build catches it at run time.
+
+### Your task
+
+| piece | what the tools say | what is really wrong |
+|---|---|---|
+| `bucket_counts` | cppcheck `arrayIndexOutOfBounds` | the loop writes one past the end; the sanitizer in the build catches it at run time too |
+
+<!-- step: class-members -->
+## Step 5: `Inventory` and `Stats`, a null pointer and uninitialized members
+
+`NULL` is just an integer; `nullptr` has its own type. And a constructor that does not initialize the members leaves garbage in them.
+
+### Your task
+
+| piece | what the tools say | what is really wrong |
+|---|---|---|
+| `Inventory::find` | `modernize-use-nullptr` | `NULL` is a macro for `0`; `nullptr` has its own type and cannot be mistaken for an integer |
+| `Stats` | `cppcoreguidelines-pro-type-member-init`, cppcheck `uninitMemberVar` | `Stats()` leaves `count` and `sum` uninitialized |

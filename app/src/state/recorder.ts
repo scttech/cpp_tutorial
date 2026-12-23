@@ -1,4 +1,6 @@
 import type { RunResult, Tier } from "../runner/types";
+import type { StepMeta } from "../content/types";
+import { stepsPassed } from "../content/steps";
 import { bumpActivity } from "./activity";
 import { emptyLesson } from "./model";
 import type { LessonProgress, Progress } from "./model";
@@ -23,11 +25,13 @@ export interface RunInput {
   lessonId: string;
   mode: "run" | "test";
   declaredTiers: Tier[];
-  result: Pick<RunResult, "compiled" | "tests" | "signal" | "timedOut" | "diagnostics"> & Partial<Pick<RunResult, "report">>;
+  result: Pick<RunResult, "compiled" | "tests" | "signal" | "timedOut" | "diagnostics"> & Partial<Pick<RunResult, "report" | "stderr">>;
   /** Compiler errors seen since the last clean compile this session (for the "It Compiles!" badge). */
   sessionCompileErrors: number;
   /** Code lines of the learner's editable files in this run (countCodeLines). Optional: without it nothing about refactoring is tracked. */
   userLines?: number;
+  /** The lesson's steps (lesson.yaml). With them, a test run also records which steps it proves done. */
+  steps?: StepMeta[];
 }
 
 export interface RunOutcome {
@@ -77,6 +81,12 @@ export function applyRun(state: Progress, input: RunInput, now: Date): RunOutcom
     }
   }
 
+  // Steps: done once all of the step's tests passed in one run (never taken back, like a tier)
+  if (mode === "test" && input.steps && input.steps.length > 0) {
+    const passed = stepsPassed(result, input.steps);
+    if (passed.length > 0) p.stepsDone = [...new Set([...(before.stepsDone ?? []), ...passed])];
+  }
+
   // Wall of Warnings: warnings that disappeared between two successful builds of this lesson count as fixed
   const warnings = result.diagnostics.filter((d) => d.severity === "warning").length;
   let fixedWarnings = 0;
@@ -115,7 +125,12 @@ export function applyRun(state: Progress, input: RunInput, now: Date): RunOutcom
   next = { ...next, streak: touchStreak(next.streak, localDate(now)) };
 
   // Fun events (hidden badges)
-  const crashed = result.signal === "SIGSEGV" || result.tests.some((t) => t.status === "error" && /segmentation fault/i.test(t.message ?? ""));
+  // A sanitizer build catches the signal itself (it prints "SEGV on unknown address" and exits), or reports the null pointer just before the crash.
+  const crashed =
+    result.signal === "SIGSEGV" ||
+    result.tests.some((t) => t.status === "error" && /segmentation fault/i.test(t.message ?? "")) ||
+    /DEADLYSIGNAL|SEGV on unknown address/.test(result.stderr ?? "") ||
+    /null pointer/.test(result.report?.summary ?? "");
   if (crashed) next = bumpEvent(next, "segfault", nowIso);
   if (result.timedOut || result.tests.some((t) => t.status === "timeout")) next = bumpEvent(next, "timeout", nowIso);
 

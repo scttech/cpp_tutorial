@@ -12,4 +12,12 @@ flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 5000, memoryMb: 128 }
 requires: [sanitizers]
 tiers: { works: true, robust: true, fast: false, clean: false }
+# One step per group of operators; every step edits vec2.hpp (one class in one header cannot be split into files). The tests of a step are the hidden tests whose name starts with its `tests` text (content/AUTHORING.md).
+steps:
+  - { id: compound, title: "+=, -=, *=: members", tests: "compound:" }
+  - { id: binary, title: "+, -, *: non-members", tests: "binary:" }
+  - { id: unary, title: "-v, ==, dot, <<", tests: "unary:" }
+  - { id: subscript, title: "operator[]", tests: "subscript:" }
+  - { id: increment, title: "++v and v++", tests: "increment:" }
+  - { id: bool, title: "explicit operator bool", tests: "bool:" }
 gotchas: [binary-operator-changes-its-operand, compound-assignment-returns-copy, scalar-times-vector-only-one-order, postfix-returns-new-value, subscript-without-const-overload, implicit-operator-bool, stream-operator-returns-void]

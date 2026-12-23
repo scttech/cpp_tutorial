@@ -13,3 +13,8 @@ limits: { wallMs: 5000, memoryMb: 256 }
 requires: [sanitizers]
 tiers: { works: true, robust: true, fast: false, clean: true }
 gotchas: [ownership-cycle-leak, strong-back-pointer, dangling-parent, add-child-creates-a-cycle, detach-destroys-this, forgot-to-lock-weak-ptr, raw-new-instead-of-make-shared, reparenting-leaves-old-parent-link]
+steps:
+  - { id: links, title: "links: weak parent", tests: "links:" }
+  - { id: detach, title: "detach", tests: "detach:" }
+  - { id: measure, title: "depth, path, size", tests: "measure:" }
+  - { id: find, title: "find", tests: "find:" }

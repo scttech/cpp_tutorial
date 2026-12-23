@@ -3,6 +3,21 @@ import type { Gotcha } from "./gotchas";
 
 export type LessonType = "lesson" | "challenge" | "capstone" | "test-out" | "debug";
 
+/**
+ * One step of a lesson that has several tasks. The student works on one step at a time: its part of lesson.md is shown, and
+ * Run Tests reports on its tests first. Every step is still graded by the one test run, and the lesson is still one lesson
+ * (one id, one saved solution, tiers for the whole lesson). See content/AUTHORING.md.
+ */
+export interface StepMeta {
+  /** kebab-case; the `<!-- step: id -->` line in lesson.md that starts this step's text. */
+  id: string;
+  title: string;
+  /** The step's tests are the hidden tests whose name starts with this text (for example "mean:"). */
+  tests: string;
+  /** The files the editor shows on this step (the others stay in the project, hidden). Without it the step shows every file. */
+  files?: string[];
+}
+
 export interface LessonMeta {
   id: string;
   title: string;
@@ -22,6 +37,8 @@ export interface LessonMeta {
   limits?: { wallMs?: number; memoryMb?: number };
   requires?: Capability[];
   tiers: Record<Tier, boolean>;
+  /** A lesson with several tasks is cut into steps, shown one at a time. Without this the lesson is one page, as before. */
+  steps?: StepMeta[];
   gotchas?: string[];
   starterBroken?: boolean;
 }

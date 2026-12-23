@@ -90,6 +90,7 @@ try {
   await shot(page, "p3-profile");
 
   // --- persistence is IndexedDB, survives reload ---
+  await page.waitForTimeout(800); // the store saves shortly after a change
   const saved = await idbProgress(page);
   check(saved?.lessons?.[HELLO]?.status === "complete" && !!saved?.badges?.["hello-world"], "progress is stored in IndexedDB");
   check((await page.evaluate(() => localStorage.getItem("zth.progress.v1") ?? localStorage.getItem("zth.progress.v2"))) === null, "…and not in localStorage");

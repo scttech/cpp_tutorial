@@ -13,3 +13,7 @@ limits: { wallMs: 5000, memoryMb: 128 }
 requires: [sanitizers]
 tiers: { works: true, robust: true, fast: false, clean: false }
 gotchas: [public-data, getter-returns-mutable-reference, non-const-getter, partial-update-on-failure, self-transfer-aliasing, invariant-spread-over-several-members]
+steps:
+  - { id: access, title: "Private data and getters", tests: "access:" }
+  - { id: money, title: "deposit and withdraw", tests: "money:" }
+  - { id: transfer, title: "transfer_to", tests: "transfer:" }

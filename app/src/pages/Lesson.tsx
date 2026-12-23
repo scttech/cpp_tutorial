@@ -25,6 +25,8 @@ import type { TutorRequest } from "../components/TutorPanel";
 import { useTutorSettings } from "../tutor/settings";
 import { Markdown } from "../components/Markdown";
 import { ResultsPanel } from "../components/ResultsPanel";
+import { ALL_STEPS, StepNav } from "../components/StepNav";
+import { firstOpenStep, splitSteps, stepFiles, stepsPassed } from "../content/steps";
 import { SafetyPanel } from "../safety/SafetyPanel";
 import { useSafety } from "../safety/useSafety";
 import { getLesson } from "../content/loader";
@@ -72,6 +74,11 @@ function orderFiles(lesson: Lesson, files: Record<string, string>): Record<strin
   return Object.fromEntries(names.map((n) => [n, files[n] as string]));
 }
 
+/** A saved project holds only what the student wrote: never overwrite a read-only file with an older copy. */
+function editableOnly(meta: Lesson["meta"], saved: Record<string, string> | undefined): Record<string, string> {
+  return Object.fromEntries(Object.entries(saved ?? {}).filter(([n]) => meta.files.editable.includes(n)));
+}
+
 /** What the spinner says while the debugger records ("" is the program, a name is a test). */
 function recordingText(debugging: string | null): string | undefined {
   if (debugging === null) return undefined;
@@ -80,14 +87,39 @@ function recordingText(debugging: string | null): string | undefined {
 
 const clock = (ms: number): string => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
+/** Previous / next step, under a step's text. */
+function StepPager({ steps, active, onSelect }: { steps: readonly { id: string; title: string }[]; active: string; onSelect(id: string): void }) {
+  const i = steps.findIndex((s) => s.id === active);
+  const prev = steps[i - 1];
+  const next = steps[i + 1];
+  if (!prev && !next) return null;
+  return (
+    <p className="step-pager">
+      {prev && (
+        <button type="button" className="btn" onClick={() => onSelect(prev.id)}>
+          ← {prev.title}
+        </button>
+      )}
+      {next && (
+        <button type="button" className="btn" onClick={() => onSelect(next.id)}>
+          {next.title} →
+        </button>
+      )}
+    </p>
+  );
+}
+
 function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean }) {
   const { meta } = lesson;
   const progress = useProgress(meta.id);
   const readonlyFiles = meta.files.readonly ?? [];
   const [files, setFiles] = useState<Record<string, string>>(() =>
-    orderFiles(lesson, resolving ? { ...lesson.starter } : { ...lesson.starter, ...progress.lastCode }),
+    orderFiles(lesson, resolving ? { ...lesson.starter } : { ...lesson.starter, ...editableOnly(meta, progress.lastCode) }),
   );
-  const [active, setActive] = useState(meta.files.editable[0] ?? Object.keys(lesson.starter)[0] ?? "main.cpp");
+  const [active, setActive] = useState(() => {
+    const first = stepFiles(meta.steps ?? [], firstOpenStep(meta.steps ?? [], new Set(progress.stepsDone ?? [])), Object.keys(files));
+    return first.find((n) => meta.files.editable.includes(n)) ?? first[0] ?? meta.files.editable[0] ?? Object.keys(lesson.starter)[0] ?? "main.cpp";
+  });
   const [stdin, setStdin] = useState("");
   const [result, setResult] = useState<RunResult | null>(null);
   const [kind, setKind] = useState<"run" | "test" | null>(null);
@@ -114,6 +146,35 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
   const dueForResolve = !resolving && resolveEntry !== null && isResolveDue(resolveEntry, localDate(new Date()));
   // "Fast" pace (experienced programmers) opens the one-screen summary first
   const [leftTab, setLeftTab] = useState<LeftTab>(pace === "fast" && lesson.fastMd ? "fast" : "lesson");
+  // Steps (a lesson with several tasks): which one is on show, and which are done. Free order; it opens on the first one not done yet.
+  const steps = useMemo(() => meta.steps ?? [], [meta.steps]);
+  const stepText = useMemo(() => (steps.length > 0 ? splitSteps(lesson.lessonMd, steps) : null), [lesson.lessonMd, steps]);
+  const [stepSel, setStepSel] = useState<string>(() => firstOpenStep(steps, new Set(progress.stepsDone ?? [])));
+  // the editor shows the files of the step on show (everything for "Whole lesson"); the others stay in the project
+  const shownNames = useMemo(() => stepFiles(steps, stepSel, Object.keys(files)), [steps, stepSel, files]);
+  const shownFiles = useMemo(() => Object.fromEntries(shownNames.map((n) => [n, files[n] as string])), [shownNames, files]);
+  // the open file is always one that is shown: right away on a step change, so the editor never gets a file it cannot see
+  const shownActive = shownNames.includes(active) ? active : (shownNames.find((n) => meta.files.editable.includes(n)) ?? shownNames[0] ?? active);
+  useEffect(() => {
+    if (shownActive !== active) setActive(shownActive);
+  }, [shownActive, active]);
+  // choosing a step brings its text into view: the stepper goes to the top of the panel, with the step right under it
+  const stepTop = useRef<HTMLDivElement>(null);
+  const scrollToSteps = useRef(false);
+  const selectStep = (id: string) => {
+    setStepSel(id);
+    setLeftTab("lesson");
+    scrollToSteps.current = true;
+  };
+  useEffect(() => {
+    if (!scrollToSteps.current) return;
+    scrollToSteps.current = false;
+    stepTop.current?.scrollIntoView?.({ block: "start" });
+  }, [stepSel, leftTab]);
+  const doneSteps = useMemo(
+    () => new Set([...(progress.stepsDone ?? []), ...(result && kind === "test" ? stepsPassed(result, steps) : [])]),
+    [progress.stepsDone, result, kind, steps],
+  );
   const [solution, setSolution] = useState<Record<string, string> | null>(null);
   const [comparing, setComparing] = useState(false);
   const [jump, setJump] = useState<{ file: string; line: number; column: number; nonce: number } | null>(null);
@@ -212,7 +273,7 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
         setResult(shown);
         setKind(mode);
         activeTime.flush(); // so the time to the first pass includes everything up to this run
-        if (!resolving) recordRun({ lessonId: meta.id, mode, declaredTiers: declared, result: shown, userLines: countCodeLines(filesRef.current, meta.files.editable) });
+        if (!resolving) recordRun({ lessonId: meta.id, mode, declaredTiers: declared, result: shown, userLines: countCodeLines(filesRef.current, meta.files.editable), steps: meta.steps });
         else if (mode === "test" && !outcomeRef.current && passedAll(shown)) finishRef.current(true);
       } catch (e) {
         if (e instanceof DOMException && e.name === "AbortError") setError("Run cancelled.");
@@ -291,7 +352,11 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
   };
 
   const onJump = (d: CompileDiagnostic) => {
-    if (files[d.file] !== undefined) setActive(d.file);
+    if (files[d.file] !== undefined) {
+      // a message in a file the current step hides (say, main.cpp): show the file by leaving the step for "Whole lesson"
+      if (!shownNames.includes(d.file)) setStepSel(ALL_STEPS);
+      setActive(d.file);
+    }
     if (d.line > 0) setJump({ file: d.file, line: d.line, column: d.column, nonce: Date.now() });
   };
 
@@ -376,7 +441,28 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
       <aside className="left" aria-label="Lesson material">
         <Tabs<LeftTab> prefix="left" label="Lesson material" tabs={leftTabs} value={leftTab} onChange={setLeftTab} />
         <div className="left-body" {...panelProps("left", leftTab)} tabIndex={0}>
-          {leftTab === "lesson" && <Markdown>{lesson.lessonMd}</Markdown>}
+          {leftTab === "lesson" && !stepText && <Markdown>{lesson.lessonMd}</Markdown>}
+          {leftTab === "lesson" && stepText && (
+            <>
+              {stepText.intro && <Markdown>{stepText.intro}</Markdown>}
+              <div ref={stepTop}>
+                <StepNav steps={steps} active={stepSel} done={doneSteps} onSelect={selectStep} />
+              </div>
+              {stepSel === ALL_STEPS ? (
+                steps.map((s) => (
+                  <section key={s.id} aria-label={s.title}>
+                    <Markdown>{stepText.byId[s.id] ?? ""}</Markdown>
+                  </section>
+                ))
+              ) : (
+                <section aria-label={`Step: ${steps.find((s) => s.id === stepSel)?.title ?? ""}`}>
+                  {doneSteps.has(stepSel) && <p className="banner ok">You have passed this step.</p>}
+                  <Markdown>{stepText.byId[stepSel] ?? ""}</Markdown>
+                  <StepPager steps={steps} active={stepSel} onSelect={selectStep} />
+                </section>
+              )}
+            </>
+          )}
           {leftTab === "fast" && <Markdown>{lesson.fastMd || "No fast summary for this lesson yet."}</Markdown>}
           {/* always mounted (just hidden) so the conversation lasts for the whole lesson visit */}
           <div hidden={leftTab !== "tutor"}>
@@ -548,8 +634,8 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
         {comparing && solution && <div className="editor-wrap"><CompareView mine={files} reference={solution} onClose={() => setComparing(false)} onReview={hasTutorKey ? askReview : undefined} /></div>}
         <div className="editor-wrap" hidden={comparing}>
           <CodeEditor
-            files={files}
-            active={active}
+            files={shownFiles}
+            active={shownActive}
             readonlyFiles={readonlyFiles}
             diagnostics={result?.diagnostics ?? []}
             onChange={onChange}
@@ -626,6 +712,7 @@ ${d.file}:${d.line}:${d.column}: ${d.severity}: ${d.message}`,
               kind={kind}
               busy={busy}
               busyText={recordingText(debugging)}
+              stepView={steps.length > 0 ? { steps, active: stepSel, done: doneSteps, onSelect: selectStep } : undefined}
               error={error}
               declaredTiers={declared}
               onJump={onJump}

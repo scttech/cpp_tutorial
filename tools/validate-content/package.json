@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "validate": "node mutants.mjs --check && node harness-selftest.mjs && node sanitizer-selftest.mjs && node validate.mjs && node friendly-check.mjs && node runtime-check.mjs && node gotchas-check.mjs --strict --run --wasm && node warmups-check.mjs && node interview-check.mjs",
+    "validate": "node mutants.mjs --check && node steps-check.mjs && node harness-selftest.mjs && node sanitizer-selftest.mjs && node validate.mjs && node friendly-check.mjs && node runtime-check.mjs && node gotchas-check.mjs --strict --run --wasm && node warmups-check.mjs && node interview-check.mjs",
     "mutants": "node mutants.mjs",
     "mutants:check": "node mutants.mjs --check",
     "gotchas": "node gotchas-check.mjs --strict",
@@ -14,7 +14,8 @@
     "compat": "node compat-wasm.mjs",
     "compat:check": "node compat-wasm.mjs --check",
     "safety": "node safety-check.mjs",
-    "safety:update": "node safety-check.mjs --update"
+    "safety:update": "node safety-check.mjs --update",
+    "steps": "node steps-check.mjs"
   },
   "dependencies": {
     "yaml": "^2.9.1"

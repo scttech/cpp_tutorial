@@ -23,7 +23,7 @@ try {
   const page = await newPage();
 
   await page.goto(`${APP}/#/`);
-  const module5 = page.locator("section.module", { hasText: "Generic Programming" });
+  const module5 = page.locator("section.module").filter({ has: page.locator("h2", { hasText: "Generic Programming" }) });
   await module5.waitFor();
   check((await module5.locator(".lesson-list a").count()) === 1 + LESSONS.length, "Module 5 lists the test-out, six lessons, the debug challenge and the two capstones");
   check(!/More lessons are on the way/.test((await module5.textContent()) ?? ""), "the 'more lessons are on the way' note is gone");
@@ -59,7 +59,7 @@ try {
   b = await runTests(fresh, /All tests passed/);
   check(/All tests passed/.test(b), `test-out: ${b}`);
   await fresh.goto(`${APP}/#/`);
-  const m5 = fresh.locator("section.module", { hasText: "Generic Programming" });
+  const m5 = fresh.locator("section.module").filter({ has: fresh.locator("h2", { hasText: "Generic Programming" }) });
   check(((await m5.locator("h2 .badge.ok").textContent()) ?? "").includes("tested out"), "passing the test-out completes the module (tested out)");
   await shot(fresh, "m5-testout-home");
   await fresh.close();

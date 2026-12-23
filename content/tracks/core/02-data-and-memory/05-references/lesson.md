@@ -12,6 +12,18 @@ r = 20;         // x is now 20
 A reference must be initialized when it is created, and it can never be re-seated to refer to something else. (An
 assignment to `r` assigns to `x`.) There is no such thing as a null reference.
 
+## How this lesson works
+
+You will write six small functions, **one step at a time**. Each step teaches one idea and then asks for its functions, which
+live in a **file of their own** (`swap.cpp`, `larger.cpp`, …): the editor shows only the files of the step you are on. Open
+the steps in any order; the first one you have not finished is opened for you.
+
+**Run Tests** checks everything, but the results lead with the step you are on, so a function you have not reached yet
+(it still returns a placeholder) never gets in the way. The tests check *which object* you return by comparing addresses,
+so a function that returns a copy of the right value is not enough.
+
+<!-- step: swap -->
+
 ## Reference parameters
 
 By default a function gets **copies** of its arguments. A reference parameter lets it work on the caller's object:
@@ -30,6 +42,17 @@ add_one(total);                      // total is 6
 Because the reference is the same object, **two parameters can refer to the same variable**. `swap_values(x, x)` is legal.
 Code that assumes the two parameters are different objects can break: a clever "swap with XOR" trick sets a variable to
 zero when you swap it with itself.
+
+### Your task
+
+Implement both in `swap.cpp` (`refs.hpp`, read-only, declares every function of the lesson; `main.cpp` includes it).
+
+| Function | Behavior |
+|---|---|
+| `void swap_values(int&, int&)` | Exchange two variables (also when both are the same variable). |
+| `void rotate3(int& a, int& b, int& c)` | `a` gets `b`, `b` gets `c`, `c` gets the original `a`. |
+
+<!-- step: larger -->
 
 ## Returning references
 
@@ -55,6 +78,34 @@ The compiler usually warns about this. The rule: only return a reference to an o
 **temporary** argument is the same bug in disguise: `const int& m = larger(3, 4);` leaves `m` dangling once the statement ends,
 because `3` and `4` were temporaries.
 
+### Your task
+
+Implement `larger` in `larger.cpp`.
+
+| Function | Behavior |
+|---|---|
+| `const int& larger(const int& a, const int& b)` | Return a **reference** to the larger argument; `a` if equal. |
+
+<!-- step: elements -->
+
+## Returning a reference into a container
+
+The same rule applies when the object you hand back lives inside a container: a reference to an element of the vector you
+were given outlives the call, so the caller can read it or write through it (`largest_in(v) = 0;`). For `element_or`
+the result is *either* an element *or* the `fallback` argument; both existed before the call, and the caller can write
+through whichever one it gets.
+
+### Your task
+
+Implement both in `elements.cpp`. (`main.cpp`, read-only, calls `largest_in` so you can see the effect in the program output.)
+
+| Function | Behavior |
+|---|---|
+| `int& largest_in(std::vector<int>& v)` | A reference to the largest element (the first one on a tie). `v` is never empty. |
+| `int& element_or(std::vector<int>& v, std::size_t i, int& fallback)` | A reference to `v[i]` if valid, otherwise to `fallback`. |
+
+<!-- step: clamp -->
+
 ## References in range-for
 
 ```cpp
@@ -66,16 +117,10 @@ for (const auto& s : words) { ... }  // read-only, no copies of the strings
 Forgetting the `&` when you meant to modify is one of the most common reference bugs: the code compiles and silently
 does nothing.
 
-## Your task
+### Your task
+
+Implement `clamp_all` in `clamp.cpp`.
 
 | Function | Behavior |
 |---|---|
-| `void swap_values(int&, int&)` | Exchange two variables (also when both are the same variable). |
-| `void rotate3(int& a, int& b, int& c)` | `a` gets `b`, `b` gets `c`, `c` gets the original `a`. |
-| `const int& larger(const int& a, const int& b)` | Return a **reference** to the larger argument; `a` if equal. |
-| `int& largest_in(std::vector<int>& v)` | A reference to the largest element (the first one on a tie). `v` is never empty. |
 | `void clamp_all(std::vector<int>& v, int lo, int hi)` | Limit every element to `lo..hi`, in place. |
-| `int& element_or(std::vector<int>& v, std::size_t i, int& fallback)` | A reference to `v[i]` if valid, otherwise to `fallback`. |
-
-The tests check *which object* you return by comparing addresses, so a function that returns a copy of the right
-value is not enough.

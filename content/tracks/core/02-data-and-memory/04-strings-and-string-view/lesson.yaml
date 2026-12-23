@@ -6,10 +6,17 @@ estimatedMinutes: 40
 concepts: [std-string, string-view, views-vs-copies, tokenizing, ascii-vs-utf8, lifetimes]
 prerequisites: [core.data-and-memory.vector]
 files:
-  editable: [main.cpp]
-  readonly: []
+  editable: [tokenize.cpp, frequencies.cpp, views.cpp, join.cpp, utf8.cpp]
+  readonly: [text.hpp, main.cpp]
 flags: ["-std=c++20", "-Wall", "-Wextra", "-fsanitize=undefined"]
 limits: { wallMs: 5000, memoryMb: 128 }
 requires: [sanitizers]
 tiers: { works: true, robust: true, fast: true, clean: false }
+# One step per idea, and each step shows only its own files. The tests of a step are the hidden tests whose name starts with its `tests` text (content/AUTHORING.md).
+steps:
+  - { id: tokenize, title: "tokenize: splitting", tests: "tokenize:", files: [tokenize.cpp, text.hpp] }
+  - { id: frequencies, title: "word_frequencies: counting", tests: "word_frequencies:", files: [frequencies.cpp] }
+  - { id: views, title: "trim, first_word: views", tests: "view:", files: [views.cpp] }
+  - { id: join, title: "join: one allocation", tests: "join:", files: [join.cpp] }
+  - { id: utf8, title: "utf8_length: bytes vs characters", tests: "utf8_length:", files: [utf8.cpp] }
 gotchas: [dangling-string-view, string-is-bytes, isspace-needs-unsigned-char, hidden-copies, quadratic-erase-from-front]

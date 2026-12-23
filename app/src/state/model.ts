@@ -25,6 +25,8 @@ export interface LessonProgress {
   bestLines?: number; // fewest code lines of a passing version (for the Refactorer badge)
   lastWarnings?: number; // compiler warnings in the latest successful build (for the Wall of Warnings badge)
   solutionRevealed: boolean;
+  /** Steps (lesson.yaml `steps`) whose tests have all passed in one run, ever. Only grows, like bestTiers. */
+  stepsDone?: string[];
   lastCode: Record<string, string>;
   firstCompleteAt?: string; // ISO
   /** Time spent on the lesson page (open, visible and in use), in milliseconds. */
@@ -145,6 +147,7 @@ function normalizeLesson(raw: unknown): LessonProgress {
     lastCode: code,
     timeMs: num(raw.timeMs),
   };
+  if (Array.isArray(raw.stepsDone)) out.stepsDone = [...new Set(raw.stepsDone.filter((s): s is string => typeof s === "string" && s.length > 0 && s.length <= 80))].slice(0, 100);
   if (typeof raw.runsToFirstPass === "number") out.runsToFirstPass = num(raw.runsToFirstPass);
   if (typeof raw.bestLines === "number") out.bestLines = num(raw.bestLines);
   if (typeof raw.lastWarnings === "number") out.lastWarnings = num(raw.lastWarnings);

@@ -53,14 +53,14 @@ Tree sample() { return build({50, 30, 70, 20, 40, 60, 80}); }
 }  // namespace
 
 // ---- Works ---------------------------------------------------------------------------------------
-ZTH_TEST("works", "a new tree is empty") {
+ZTH_TEST("works", "build: a new tree is empty") {
     Tree t;
     ZTH_EXPECT_EQ(t.size(), std::size_t{0});
     ZTH_EXPECT_EQ(t.height(), 0);
     ZTH_EXPECT_EQ(t.to_vector(), V{});
     ZTH_EXPECT_FALSE(t.contains(1));
 }
-ZTH_TEST("works", "insert adds values and says whether the value was new") {
+ZTH_TEST("works", "build: insert adds values and says whether the value was new") {
     Tree t;
     ZTH_EXPECT_TRUE(t.insert(5));
     ZTH_EXPECT_TRUE(t.insert(3));
@@ -68,24 +68,24 @@ ZTH_TEST("works", "insert adds values and says whether the value was new") {
     ZTH_EXPECT_FALSE(t.insert(5));
     ZTH_EXPECT_EQ(t.size(), std::size_t{3});
 }
-ZTH_TEST("works", "contains finds exactly the values that were inserted") {
+ZTH_TEST("works", "build: contains finds exactly the values that were inserted") {
     Tree t = sample();
     for (int v : {50, 30, 70, 20, 40, 60, 80}) ZTH_EXPECT_TRUE(t.contains(v));
     for (int v : {0, 10, 25, 45, 55, 65, 75, 90}) ZTH_EXPECT_FALSE(t.contains(v));
 }
-ZTH_TEST("works", "to_vector lists the values in ascending order, whatever the insertion order") {
+ZTH_TEST("works", "build: to_vector lists the values in ascending order, whatever the insertion order") {
     ZTH_EXPECT_EQ(sample().to_vector(), (V{20, 30, 40, 50, 60, 70, 80}));
     ZTH_EXPECT_EQ(build({3, 1, 2}).to_vector(), (V{1, 2, 3}));
     ZTH_EXPECT_EQ(build({1, 2, 3}).to_vector(), (V{1, 2, 3}));
     ZTH_EXPECT_EQ(build({-5, 0, 5, -10}).to_vector(), (V{-10, -5, 0, 5}));
 }
-ZTH_TEST("works", "height counts levels: 0 for empty, 1 for one node, a degenerate tree is as tall as it is long") {
+ZTH_TEST("works", "measure: height counts levels: 0 for empty, 1 for one node, a degenerate tree is as tall as it is long") {
     ZTH_EXPECT_EQ(Tree().height(), 0);
     ZTH_EXPECT_EQ(build({1}).height(), 1);
     ZTH_EXPECT_EQ(sample().height(), 3);
     ZTH_EXPECT_EQ(build({1, 2, 3, 4, 5}).height(), 5);
 }
-ZTH_TEST("works", "erase removes a leaf, a node with one child, and a node with two children") {
+ZTH_TEST("works", "erase: erase removes a leaf, a node with one child, and a node with two children") {
     Tree t = sample();
     ZTH_EXPECT_TRUE(t.erase(20));  // leaf
     ZTH_EXPECT_EQ(t.to_vector(), (V{30, 40, 50, 60, 70, 80}));
@@ -95,13 +95,13 @@ ZTH_TEST("works", "erase removes a leaf, a node with one child, and a node with 
     ZTH_EXPECT_EQ(t.to_vector(), (V{40, 50, 60, 80}));
     ZTH_EXPECT_EQ(t.size(), std::size_t{4});
 }
-ZTH_TEST("works", "erase of a value that is not there returns false and changes nothing") {
+ZTH_TEST("works", "erase: erase of a value that is not there returns false and changes nothing") {
     Tree t = sample();
     ZTH_EXPECT_FALSE(t.erase(45));
     ZTH_EXPECT_FALSE(t.erase(100));
     ZTH_EXPECT_EQ(t.to_vector(), (V{20, 30, 40, 50, 60, 70, 80}));
 }
-ZTH_TEST("works", "clone is an independent copy: changing one tree does not change the other") {
+ZTH_TEST("works", "copy: clone is an independent copy: changing one tree does not change the other") {
     Tree a = sample();
     Tree b = a.clone();
     ZTH_EXPECT_EQ(b.to_vector(), a.to_vector());
@@ -125,7 +125,18 @@ ZTH_TEST("works", "the whole tree is freed: building, erasing, cloning and destr
 }
 
 // ---- Robust --------------------------------------------------------------------------------------
-ZTH_TEST("robust", "erase handles the root in every shape") {
+ZTH_TEST("robust", "build: duplicates, negatives and a degenerate order are all handled by insert, contains and to_vector") {
+    Tree t;
+    for (int v : {5, -5, 5, 0, -5, 1000, -1000, 5}) t.insert(v);
+    ZTH_EXPECT_EQ(t.to_vector(), (V{-1000, -5, 0, 5, 1000}));
+    ZTH_EXPECT_EQ(t.size(), std::size_t{5});
+    ZTH_EXPECT_TRUE(t.contains(-1000));
+    ZTH_EXPECT_FALSE(t.contains(6));
+    Tree line = build({1, 2, 3, 4, 5, 6, 7, 8});
+    ZTH_EXPECT_EQ(line.to_vector(), (V{1, 2, 3, 4, 5, 6, 7, 8}));
+    ZTH_EXPECT_TRUE(line.contains(8));
+}
+ZTH_TEST("robust", "erase: erase handles the root in every shape") {
     Tree only = build({1});
     ZTH_EXPECT_TRUE(only.erase(1));
     ZTH_EXPECT_EQ(only.size(), std::size_t{0});
@@ -141,14 +152,14 @@ ZTH_TEST("robust", "erase handles the root in every shape") {
     ZTH_EXPECT_TRUE(both.erase(50));
     ZTH_EXPECT_EQ(both.to_vector(), (V{20, 30, 40, 60, 70, 80}));
 }
-ZTH_TEST("robust", "erasing a node whose right subtree has a deep left spine keeps every value") {
+ZTH_TEST("robust", "erase: erasing a node whose right subtree has a deep left spine keeps every value") {
     Tree t = build({10, 5, 20, 15, 30, 12, 18, 11});
     ZTH_EXPECT_TRUE(t.erase(10));
     ZTH_EXPECT_EQ(t.to_vector(), (V{5, 11, 12, 15, 18, 20, 30}));
     ZTH_EXPECT_TRUE(t.erase(15));
     ZTH_EXPECT_EQ(t.to_vector(), (V{5, 11, 12, 18, 20, 30}));
 }
-ZTH_TEST("robust", "erase leaks nothing in any of its cases") {
+ZTH_TEST("robust", "erase: erase leaks nothing in any of its cases") {
     zth::mem::Scope scope;
     {
         Tree t = build({10, 5, 20, 15, 30, 12, 18, 11, 3, 7});
@@ -157,7 +168,7 @@ ZTH_TEST("robust", "erase leaks nothing in any of its cases") {
     }
     ZTH_EXPECT_NO_MEMORY_BUGS(scope);
 }
-ZTH_TEST("robust", "erasing a node with only a left child, only a right child, or none, leaks nothing") {
+ZTH_TEST("robust", "erase: erasing a node with only a left child, only a right child, or none, leaks nothing") {
     zth::mem::Scope scope;
     {
         Tree t = build({10, 5, 3, 20, 25});
@@ -168,7 +179,7 @@ ZTH_TEST("robust", "erasing a node with only a left child, only a right child, o
     }
     ZTH_EXPECT_NO_MEMORY_BUGS(scope);
 }
-ZTH_TEST("robust", "a long random sequence of inserts and erases always agrees with std::set") {
+ZTH_TEST("robust", "erase: a long random sequence of inserts and erases always agrees with std::set") {
     Tree t;
     std::set<int> model;
     zth::Lcg rng(31337);
@@ -189,7 +200,7 @@ ZTH_TEST("robust", "a long random sequence of inserts and erases always agrees w
     }
     ZTH_EXPECT_EQ(t.to_vector(), V(model.begin(), model.end()));
 }
-ZTH_TEST("robust", "clone keeps the shape (same height), and works for an empty tree and a degenerate one") {
+ZTH_TEST("robust", "copy: clone keeps the shape (same height), and works for an empty tree and a degenerate one") {
     Tree s = sample();
     ZTH_EXPECT_EQ(s.clone().height(), 3);
     Tree e;
@@ -200,7 +211,7 @@ ZTH_TEST("robust", "clone keeps the shape (same height), and works for an empty 
     Tree line = build({1, 2, 3, 4, 5, 6});
     ZTH_EXPECT_EQ(line.clone().height(), 6);
 }
-ZTH_TEST("robust", "a Tree can be moved: the new tree has the values, and the moved-from tree is a valid EMPTY tree") {
+ZTH_TEST("robust", "copy: a Tree can be moved: the new tree has the values, and the moved-from tree is a valid EMPTY tree") {
     Tree a = sample();
     Tree b = std::move(a);
     ZTH_EXPECT_EQ(b.to_vector(), (V{20, 30, 40, 50, 60, 70, 80}));
@@ -215,13 +226,13 @@ ZTH_TEST("robust", "a Tree can be moved: the new tree has the values, and the mo
     ZTH_EXPECT_EQ(c.size(), std::size_t{7});
     ZTH_EXPECT_EQ(b.size(), std::size_t{0});
 }
-ZTH_TEST("robust", "Tree follows the rule of zero: it is nothrow-movable, so a vector of trees moves them") {
+ZTH_TEST("robust", "copy: Tree follows the rule of zero: it is nothrow-movable, so a vector of trees moves them") {
     ZTH_EXPECT_TRUE((std::is_move_constructible_v<Tree>));
     ZTH_EXPECT_TRUE((std::is_nothrow_move_constructible_v<Tree>));
     ZTH_EXPECT_TRUE((std::is_nothrow_move_assignable_v<Tree>));
     ZTH_EXPECT_TRUE((std::is_nothrow_destructible_v<Tree>));
 }
-ZTH_TEST("robust", "trees in a vector, moved around, leak nothing") {
+ZTH_TEST("robust", "copy: trees in a vector, moved around, leak nothing") {
     zth::mem::Scope scope;
     {
         std::vector<Tree> forest;
@@ -236,7 +247,7 @@ ZTH_TEST("robust", "trees in a vector, moved around, leak nothing") {
     }
     ZTH_EXPECT_NO_MEMORY_BUGS(scope);
 }
-ZTH_TEST("robust", "a deep (degenerate) tree is built, copied and freed correctly") {
+ZTH_TEST("robust", "measure: a deep (degenerate) tree is built, copied and freed correctly") {
     zth::mem::Scope scope;
     {
         Tree t;

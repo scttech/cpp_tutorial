@@ -15,6 +15,17 @@ int add(int a, int b);   // declaration: "this exists"
 int add(int a, int b) { return a + b; }   // definition
 ```
 
+## How this lesson works
+
+You will write five small functions, **one step at a time**. Each step teaches one idea and then asks for one function,
+which lives in its **own file** (`mean.cpp`, `median.cpp`, …): the editor shows only the file or files of the step you are
+on. Open the steps in any order; the first one you have not finished is opened for you.
+
+**Run Tests** checks everything, but the results lead with the step you are on, so a function you have not reached yet
+(it still returns a placeholder) never gets in the way.
+
+<!-- step: mean -->
+
 ## Passing arguments: copy, reference, `const&`
 
 By default arguments are **copied**. That is cheap for an `int`, but for a `std::vector` or `std::string` it copies
@@ -30,6 +41,73 @@ Rules of thumb for parameters:
 - small, cheap types (`int`, `double`, `char`, pointers): pass by value;
 - large types you only read: `const T&`;
 - things you intend to modify for the caller: `T&` (and make that obvious in the name).
+
+### Your task
+
+Implement `mean` in `mean.cpp`, keeping the signature exactly as shown. (`stats.hpp`, read-only, is where `mean` is
+declared; `main.cpp` includes it so it can call your function.)
+
+| Function | Behavior |
+|---|---|
+| `double mean(const std::vector<double>&)` | Arithmetic mean. `0.0` for an empty vector. |
+
+<!-- step: median -->
+
+## A read-only parameter that you still need sorted
+
+`median` takes its vector as `const&`: you promise not to change the caller's data. But finding the middle value needs
+the values **in order**, and you cannot sort something that is `const`. The way out is to make your own copy *on purpose*,
+inside the function, and sort that. The copy is a deliberate choice here, unlike the silent copies of the last step.
+
+### Your task
+Implement `median` in `median.cpp`.
+
+| Function | Behavior |
+|---|---|
+| `double median(const std::vector<double>&)` | The middle value; for an even count, the average of the two middle values. `0.0` for an empty vector. **Must not modify the caller's vector** (that is why it takes `const&`: you will need a sorted *copy* inside). |
+
+<!-- step: mode -->
+
+## Counting, and breaking a tie
+
+`mode` is the most frequent value. Nothing new about functions here: it is practice with parameters and with a standard
+container (a `std::map<int, int>` from a value to how often it occurs iterates in ascending key order, which helps with
+the tie-break).
+
+### Your task
+
+Implement `mode` in `mode.cpp`.
+
+| Function | Behavior |
+|---|---|
+| `int mode(const std::vector<int>&)` | The most frequent value. On a tie, the **smallest** of the tied values. `0` for an empty vector. |
+
+<!-- step: repeat -->
+
+## Default arguments
+
+```cpp
+std::string greet(const std::string& name, const std::string& punct = "!");
+greet("Ada");        // "Ada!"
+greet("Ada", "?");   // "Ada?"
+```
+
+Defaults go on the **declaration** (usually in a header) and are filled in **at the call site**, using whatever
+declaration the caller can see. They are only allowed on trailing parameters.
+
+### Your task
+
+Implement `repeat` in `repeat.cpp`.
+
+| Function | Behavior |
+|---|---|
+| `std::string repeat(const std::string& s, int times = 2, const std::string& sep = "")` | `s` repeated `times` times with `sep` *between* copies (not after the last). `times <= 0` gives `""`. |
+
+The body goes in `repeat.cpp`. The defaults are already on the declaration in `repeat.hpp` (try changing one and run
+the tests; try repeating one in `repeat.cpp` and read the error). `main.cpp`, read-only, calls `repeat` with one, two and
+three arguments, so the defaults show in the program output as well.
+
+<!-- step: overloading -->
 
 ## Overloading
 
@@ -53,28 +131,10 @@ If you know Java or C#, this is the "method signature". C++ calls a function ins
 than a method (you will write some in module 3), but the idea is the same: name plus parameter types. For a member
 function the signature also includes `const`, so `size() const` and `size()` can be overloaded.
 
-## Default arguments
+### Your task
 
-```cpp
-std::string greet(const std::string& name, const std::string& punct = "!");
-greet("Ada");        // "Ada!"
-greet("Ada", "?");   // "Ada?"
-```
-
-Defaults go on the **declaration** (usually in a header) and are filled in **at the call site**, using whatever
-declaration the caller can see. They are only allowed on trailing parameters.
-
-## Your task
-
-Implement these in `main.cpp` and keep the signatures exactly as shown:
+Write both overloads in `kind_of.cpp`.
 
 | Function | Behavior |
 |---|---|
-| `double mean(const std::vector<double>&)` | Arithmetic mean. `0.0` for an empty vector. |
-| `double median(const std::vector<double>&)` | The middle value; for an even count, the average of the two middle values. `0.0` for an empty vector. **Must not modify the caller's vector** (that is why it takes `const&`: you will need a sorted *copy* inside). |
-| `int mode(const std::vector<int>&)` | The most frequent value. On a tie, the **smallest** of the tied values. `0` for an empty vector. |
-| `std::string repeat(const std::string& s, int times = 2, const std::string& sep = "")` | `s` repeated `times` times with `sep` *between* copies (not after the last). `times <= 0` gives `""`. |
 | `std::string kind_of(int)` and `std::string kind_of(double)` | Overloads returning `"int"` and `"double"`. |
-
-The `main` in the starter already calls `repeat` with one, two and three arguments, so your default arguments are
-exercised by the program output as well.

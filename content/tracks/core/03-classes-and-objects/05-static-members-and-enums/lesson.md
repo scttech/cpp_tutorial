@@ -3,6 +3,10 @@
 Two tools for modelling things with a fixed set of states, and for data that belongs to the *class* rather than to any
 one object.
 
+How this lesson works: it is one class in one file, `order.hpp`, built in three steps. Pick a step, do its rows of the task table, and Run Tests: it reports on that step's tests first.
+
+<!-- step: enum -->
+
 ## `enum class`: a closed set of named values
 
 The old C enum has two problems:
@@ -41,6 +45,16 @@ return "Unknown";    // for a value that is not one of the enumerators (possible
 function, the compiler warns (`-Wswitch`: "enumeration value 'Refunded' not handled in switch"). A `default:` branch
 would swallow the new value silently: the warning you wanted is gone.
 
+### Your task
+
+In `order.hpp`:
+
+| Member | Behavior |
+|---|---|
+| `enum class Status : std::uint8_t` | `Created, Paid, Shipped, Delivered, Cancelled` (in this order). `to_string(Status)` is written for you. |
+
+<!-- step: counter -->
+
 ## `static` members: one per class, not one per object
 
 A normal data member exists in **every object**. A `static` data member exists **once**, shared by all of them:
@@ -69,6 +83,17 @@ Order::created();     // 2: you ask the class, not an object
   so every id is the same. (Also remember that copies of an `Order` copy the id: giving each copy its own is a job for
   the copy constructor, in Module 4.)
 
+### Your task
+
+| Member | Behavior |
+|---|---|
+| `Order::first_id` | `static constexpr int`, `1`. |
+| `Order()` | The order is `Created`, with the next id: `first_id`, `first_id + 1`, ... from **one counter shared by all orders**. |
+| `id()` | `const`. |
+| `static int created()` | How many orders have ever been created. Only creating an order counts. |
+
+<!-- step: rules -->
+
 ## A state machine
 
 An order moves `Created -> Paid -> Shipped -> Delivered`, and may be cancelled until it ships. Writing the rules as an enum plus
@@ -82,18 +107,12 @@ Shipped   -> Delivered
 Delivered, Cancelled: final
 ```
 
-## Your task
-
-Complete `order.hpp`; `main.cpp` (read-only) is a demo.
+### Your task
 
 | Member | Behavior |
 |---|---|
-| `enum class Status : std::uint8_t` | `Created, Paid, Shipped, Delivered, Cancelled` (in this order). `to_string(Status)` is written for you. |
-| `Order::first_id` | `static constexpr int`, `1`. |
-| `Order()` | The order is `Created`, with the next id: `first_id`, `first_id + 1`, ... from **one counter shared by all orders**. |
-| `id()`, `status()` | `const`. |
+| `status()` | `const`. |
 | `pay()`, `ship()`, `deliver()`, `cancel()` | Move to `Paid`, `Shipped`, `Delivered`, `Cancelled`. Return `true` if the step was allowed, otherwise return `false` and change nothing. |
 | `static bool allowed(from, to)` | The transition table above. |
-| `static int created()` | How many orders have ever been created. Only creating an order counts. |
 
 The tests walk **every state with every step**, so a single wrong cell of the table shows up.

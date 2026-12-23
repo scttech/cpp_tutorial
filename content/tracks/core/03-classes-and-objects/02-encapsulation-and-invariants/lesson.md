@@ -29,6 +29,27 @@ private:
 (`struct` and `class` are the same except the default access: members of a `struct` are public, members of a `class` are
 private. By convention `struct` is for plain data with no invariant, `class` for types that protect one.)
 
+## How this lesson works
+
+You will complete one class, `BankAccount`, **in three steps**: protecting the data, then the operations on one account,
+then moving money between two. It stays in a single file (`account.hpp`), because the steps are parts of one class.
+Each step teaches an idea and lists the members to finish; open the steps in any order, and the first one you have not
+finished is opened for you. `main.cpp` (read-only) is a demo: press **Run**.
+
+**Run Tests** checks everything, but the results lead with the step you are on.
+
+The rules that must hold at all times, however the account is used:
+
+1. the owner is never empty
+2. the balance is never negative
+3. `balance()` equals the sum of `history()`
+4. an operation that fails (throws, or returns `false`) changes nothing: not the balance, not the history
+
+The tests check these by *using* your class in many different ways (including a long random sequence of operations), and
+by trying to tamper with an account through its getters.
+
+<!-- step: access -->
+
 ## Getters that give the invariant away
 
 A getter should let callers **look**, not **touch**. Watch the return type:
@@ -55,16 +76,41 @@ Without it, a `const BankAccount&` (what you get from `const&` parameters, and f
 function at all. Make every function that only reads **`const`**. Module 3 has a whole lesson on this; for now, remember
 that getters should always be `const`.
 
-## Three habits that keep invariants safe
+## Your task
+
+As given, the class is completely unprotected. Make the data private and finish the constructor and the getters.
+
+| Member | Behavior |
+|---|---|
+| `BankAccount(std::string owner, long long opening_balance = 0)` | `explicit`. An empty owner or a negative opening balance throws `std::invalid_argument`. A non-zero opening balance is the **first history entry**. |
+| `owner()`, `balance()`, `history()` | Read-only getters: `const` member functions returning a `const` reference or a copy. History entries are signed cents: deposits `+`, withdrawals `-`. |
+
+<!-- step: money -->
+
+## Deposits and withdrawals
+
+**2. One place changes the state.** When an invariant ties several members together (here: *the balance equals the sum
+of the history*), do not update them separately in every function. Write one private function that updates all of them
+together, and make everything else call it. Then they cannot drift apart.
+
+An operation that can fail must also leave **nothing** changed when it fails: `withdraw` checks the funds first and
+returns `false` without touching the balance or the history.
+
+## Your task
+
+| Member | Behavior |
+|---|---|
+| `deposit(cents)` | `cents` must be positive (`std::invalid_argument`). If the balance would overflow a `long long`, throw `std::overflow_error`. Record it in the history. |
+| `bool withdraw(cents)` | `cents` must be positive (`std::invalid_argument`). Not enough money: return `false`. Record it as a negative entry. |
+
+<!-- step: transfer -->
+
+## Transfers: all or nothing, and aliasing
 
 **1. Validate, then commit.** An operation that can fail must check everything *before* it changes anything; then
 "failed" really means "nothing happened". Look at a transfer between two accounts: if you take the money from the first
 account and *then* discover that the second one cannot accept it, the money is gone. Check both sides first, change
 second. (This is called the **strong exception guarantee**: all or nothing.)
-
-**2. One place changes the state.** When an invariant ties several members together (here: *the balance equals the sum
-of the history*), do not update them separately in every function. Write one private function that updates all of them
-together, and make everything else call it. Then they cannot drift apart.
 
 **3. Think about aliasing.** `a.transfer_to(a, 30)`: both "accounts" are the same object. Does your code still do the
 right thing, or does it, say, record two history entries? The same trap shows up in copy assignment (`x = x`), which you
@@ -72,22 +118,9 @@ will meet in Module 4.
 
 ## Your task
 
-Complete `account.hpp`. As given, the class is completely unprotected. `main.cpp` (read-only) is a demo: press **Run**.
-
 | Member | Behavior |
 |---|---|
-| `BankAccount(std::string owner, long long opening_balance = 0)` | `explicit`. An empty owner or a negative opening balance throws `std::invalid_argument`. A non-zero opening balance is the **first history entry**. |
-| `owner()`, `balance()`, `history()` | Read-only getters: `const` member functions returning a `const` reference or a copy. History entries are signed cents: deposits `+`, withdrawals `-`. |
-| `deposit(cents)` | `cents` must be positive (`std::invalid_argument`). If the balance would overflow a `long long`, throw `std::overflow_error`. |
-| `bool withdraw(cents)` | `cents` must be positive (`std::invalid_argument`). Not enough money: return `false`. |
 | `bool transfer_to(BankAccount& to, cents)` | `cents` must be positive. Not enough money: `false`. All or nothing: if `to` would overflow, throw `std::overflow_error` and change **neither** account. Transferring to yourself changes nothing (but needs the funds). |
 
-The rules that must hold at all times, however the account is used:
-
-1. the owner is never empty
-2. the balance is never negative
-3. `balance()` equals the sum of `history()`
-4. an operation that fails (throws, or returns `false`) changes nothing: not the balance, not the history
-
-The tests check these by *using* your class in many different ways (including a long random sequence of operations), and
-by trying to tamper with an account through its getters.
+The tests also check the rules above by *using* your class in many different ways (including a long random sequence of
+operations).

@@ -16,3 +16,10 @@ limits: { wallMs: 8000, memoryMb: 512 }
 requires: [testing-tools]
 tiers: { works: true, robust: true, fast: true, clean: true }
 gotchas: [use-after-move, integer-division-in-a-floating-point-context, identical-branches, copy-of-a-big-argument, copy-in-a-range-for, null-instead-of-nullptr, size-equals-zero, off-by-one-array-write, uninitialized-member, silencing-with-nolint, fixing-the-warning-not-the-bug]
+# One step per group of findings; the pieces share one header (the analyzers look at it), so the steps carry text and tests, not separate files.
+steps:
+  - { id: use-after-move, title: "announce: moved-from", tests: "announce:" }
+  - { id: copies, title: "copies: const&", tests: "copies:" }
+  - { id: logic, title: "average and unit_price", tests: "logic:" }
+  - { id: bounds, title: "bucket_counts: bounds", tests: "bounds:" }
+  - { id: class-members, title: "Inventory and Stats", tests: "class:" }

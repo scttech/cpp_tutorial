@@ -1,6 +1,6 @@
 ladder:
   - level: 1
-    text: "Run the starter first and read the capacity output: each growth is a heap allocation plus a copy of everything. Then run the tests and fix one function at a time; encode and decode are the heart of it."
+    text: "Run the starter first and read the capacity output: each growth is a heap allocation plus a copy of everything. Then run the tests and fix one step at a time; encode and decode are the heart of it."
   - level: 2
     text: "encode: walk the input once. If the last run already has this value, bump its count; otherwise start a new run. Look at `runs.back()`, and remember `back()` is only valid if the vector is not empty. decode: for each run, push the value `count` times."
   - level: 3

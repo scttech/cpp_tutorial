@@ -63,6 +63,37 @@ describe("applyRun: tiers and completion", () => {
   });
 });
 
+describe("applyRun: steps", () => {
+  const steps = [
+    { id: "a", title: "A", tests: "a:" },
+    { id: "b", title: "B", tests: "b:" },
+  ];
+  const named = (name: string, ok: boolean) => ({ name, status: ok ? ("pass" as const) : ("fail" as const), tier: "works" as const });
+  it("records the steps a test run proves done, and never takes one back", () => {
+    let s = applyRun(emptyProgress(), input({ steps, tests: [named("a: x", true), named("b: y", false)] }), NOON).state;
+    expect(s.lessons.l1?.stepsDone).toEqual(["a"]);
+    s = applyRun(s, input({ steps, tests: [named("a: x", false), named("b: y", true)] }), NOON).state;
+    expect(s.lessons.l1?.stepsDone).toEqual(["a", "b"]);
+  });
+  it("a plain Run, a compile failure and a timed-out run record no step", () => {
+    const tests = [named("a: x", true), named("b: y", true)];
+    expect(applyRun(emptyProgress(), input({ steps, mode: "run", tests }), NOON).state.lessons.l1?.stepsDone).toBeUndefined();
+    expect(applyRun(emptyProgress(), input({ steps, compiled: false, tests }), NOON).state.lessons.l1?.stepsDone).toBeUndefined();
+    expect(applyRun(emptyProgress(), input({ steps, tests, result: { timedOut: true } as RunInput["result"] }), NOON).state.lessons.l1?.stepsDone).toBeUndefined();
+  });
+  it("a lesson without steps records none, and steps do not change the tiers", () => {
+    const s = applyRun(emptyProgress(), input({ tests: [pass("works"), pass("robust")] }), NOON).state;
+    expect(s.lessons.l1?.stepsDone).toBeUndefined();
+    const t = applyRun(emptyProgress(), input({ steps, declaredTiers: ["works"], tests: [named("a: x", true), named("b: y", false)] }), NOON).state;
+    expect(t.lessons.l1?.bestTiers.works).toBe(false);
+  });
+  it("normalize keeps well-formed saved steps and drops the rest", () => {
+    const n = normalize({ lessons: { l1: { stepsDone: ["a", "a", 3, "", "b"] }, l2: { stepsDone: "junk" } } });
+    expect(n.lessons.l1?.stepsDone).toEqual(["a", "b"]);
+    expect(n.lessons.l2?.stepsDone).toBeUndefined();
+  });
+});
+
 describe("applyRun: streak and events", () => {
   it("starts the streak", () => {
     const s = applyRun(emptyProgress(), input({ mode: "run" }), NOON).state;
@@ -71,10 +102,14 @@ describe("applyRun: streak and events", () => {
   it("records segfault and timeout events", () => {
     let s = applyRun(emptyProgress(), input({ mode: "run", result: { signal: "SIGSEGV" } as never }), NOON).state;
     expect(s.events.segfault?.count).toBe(1);
+    s = applyRun(s, input({ mode: "run", result: { stderr: "UndefinedBehaviorSanitizer:DEADLYSIGNAL\n==10==ERROR: UndefinedBehaviorSanitizer: SEGV on unknown address 0x1000" } as never }), NOON).state;
+    expect(s.events.segfault?.count).toBe(2);
+    s = applyRun(s, input({ mode: "run", result: { report: { summary: "UndefinedBehaviorSanitizer: store to null pointer of type 'int'" } } as never }), NOON).state;
+    expect(s.events.segfault?.count).toBe(3);
     s = applyRun(s, input({ mode: "run", result: { timedOut: true } as never }), NOON).state;
     expect(s.events.timeout?.count).toBe(1);
     s = applyRun(s, input({ tests: [{ name: "x", status: "error", message: "crashed: Segmentation fault" }] }), NOON).state;
-    expect(s.events.segfault?.count).toBe(2);
+    expect(s.events.segfault?.count).toBe(4);
     s = applyRun(s, input({ tests: [{ name: "x", status: "timeout" }] }), NOON).state;
     expect(s.events.timeout?.count).toBe(2);
   });

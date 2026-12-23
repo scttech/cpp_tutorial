@@ -140,18 +140,18 @@ void const_test() {
 }  // namespace
 
 // ---- Works ---------------------------------------------------------------------------------------
-ZTH_TEST("works", "to_string gives each status its name") {
+ZTH_TEST("works", "enum: to_string gives each status its name") {
     ZTH_EXPECT_EQ(to_string(Status::Created), std::string("Created"));
     ZTH_EXPECT_EQ(to_string(Status::Paid), std::string("Paid"));
     ZTH_EXPECT_EQ(to_string(Status::Shipped), std::string("Shipped"));
     ZTH_EXPECT_EQ(to_string(Status::Delivered), std::string("Delivered"));
     ZTH_EXPECT_EQ(to_string(Status::Cancelled), std::string("Cancelled"));
 }
-ZTH_TEST("works", "a new order is Created") {
+ZTH_TEST("works", "rules: a new order is Created") {
     Order o;
     ZTH_EXPECT_TRUE(o.status() == Status::Created);
 }
-ZTH_TEST("works", "the happy path: pay, ship, deliver") {
+ZTH_TEST("works", "rules: the happy path: pay, ship, deliver") {
     Order o;
     ZTH_EXPECT_TRUE(o.pay());
     ZTH_EXPECT_TRUE(o.status() == Status::Paid);
@@ -160,7 +160,7 @@ ZTH_TEST("works", "the happy path: pay, ship, deliver") {
     ZTH_EXPECT_TRUE(o.deliver());
     ZTH_EXPECT_TRUE(o.status() == Status::Delivered);
 }
-ZTH_TEST("works", "an order can be cancelled before it ships") {
+ZTH_TEST("works", "rules: an order can be cancelled before it ships") {
     Order a;
     ZTH_EXPECT_TRUE(a.cancel());
     ZTH_EXPECT_TRUE(a.status() == Status::Cancelled);
@@ -169,7 +169,7 @@ ZTH_TEST("works", "an order can be cancelled before it ships") {
     ZTH_EXPECT_TRUE(b.cancel());
     ZTH_EXPECT_TRUE(b.status() == Status::Cancelled);
 }
-ZTH_TEST("works", "a step that is not allowed returns false and changes nothing") {
+ZTH_TEST("works", "rules: a step that is not allowed returns false and changes nothing") {
     Order o;
     ZTH_EXPECT_FALSE(o.ship());
     ZTH_EXPECT_FALSE(o.deliver());
@@ -179,18 +179,18 @@ ZTH_TEST("works", "a step that is not allowed returns false and changes nothing"
     ZTH_EXPECT_FALSE(o.deliver());
     ZTH_EXPECT_TRUE(o.status() == Status::Paid);
 }
-ZTH_TEST("works", "every order gets its own id, from one shared counter") { ids_test<Order>(); }
-ZTH_TEST("works", "Order::created() (a static function) counts the orders ever made, and steps or failed steps do not count") { created_test<Order>(); }
+ZTH_TEST("works", "counter: every order gets its own id, from one shared counter") { ids_test<Order>(); }
+ZTH_TEST("works", "counter: Order::created() (a static function) counts the orders ever made, and steps or failed steps do not count") { created_test<Order>(); }
 
 // ---- Robust --------------------------------------------------------------------------------------
-ZTH_TEST("robust", "Status is a scoped enum (no silent conversion to int) with a one-byte underlying type") {
+ZTH_TEST("robust", "enum: Status is a scoped enum (no silent conversion to int) with a one-byte underlying type") {
     ZTH_EXPECT_FALSE((std::is_convertible_v<Status, int>));
     ZTH_EXPECT_TRUE((std::is_same_v<std::underlying_type_t<Status>, std::uint8_t>));
     ZTH_EXPECT_EQ(sizeof(Status), std::size_t{1});
     ZTH_EXPECT_EQ(static_cast<int>(Status::Created), 0);
     ZTH_EXPECT_EQ(static_cast<int>(Status::Cancelled), 4);
 }
-ZTH_TEST("robust", "from every status, every step does exactly what the rules say") {
+ZTH_TEST("robust", "rules: from every status, every step does exactly what the rules say") {
     for (Status from : kAll) {
         for (int action = 0; action < 4; ++action) {
             Order o = make(from);
@@ -210,7 +210,7 @@ ZTH_TEST("robust", "from every status, every step does exactly what the rules sa
         }
     }
 }
-ZTH_TEST("robust", "Delivered and Cancelled are final") {
+ZTH_TEST("robust", "rules: Delivered and Cancelled are final") {
     for (Status end : {Status::Delivered, Status::Cancelled}) {
         Order o = make(end);
         ZTH_EXPECT_FALSE(o.pay());
@@ -220,10 +220,10 @@ ZTH_TEST("robust", "Delivered and Cancelled are final") {
         ZTH_EXPECT_TRUE(o.status() == end);
     }
 }
-ZTH_TEST("robust", "Order::allowed(from, to) is static and gives the whole transition table") { allowed_table_test<Order>(); }
-ZTH_TEST("robust", "ids keep counting up for many orders made one at a time") { many_ids_test<Order>(); }
-ZTH_TEST("robust", "id() and status() work on a const order") { const_test<Order>(); }
-ZTH_TEST("robust", "a long random sequence of steps always follows the rules") {
+ZTH_TEST("robust", "rules: Order::allowed(from, to) is static and gives the whole transition table") { allowed_table_test<Order>(); }
+ZTH_TEST("robust", "counter: ids keep counting up for many orders made one at a time") { many_ids_test<Order>(); }
+ZTH_TEST("robust", "rules: id() and status() work on a const order") { const_test<Order>(); }
+ZTH_TEST("robust", "rules: a long random sequence of steps always follows the rules") {
     zth::Lcg rng(2024);
     auto next = [&] { return rng.next(); };
     for (int round = 0; round < 200; ++round) {

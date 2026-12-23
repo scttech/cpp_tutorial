@@ -24,26 +24,26 @@ bool points_into(std::string_view part, std::string_view whole) {
 }  // namespace
 
 // ---- Works ---------------------------------------------------------------------------------------
-ZTH_TEST("works", "tokenize splits on whitespace") {
+ZTH_TEST("works", "tokenize: splits on whitespace") {
     ZTH_EXPECT_EQ(tokenize("hello world"), (Words{"hello", "world"}));
 }
-ZTH_TEST("works", "tokenize ignores repeated, leading and trailing whitespace; tabs and newlines count") {
+ZTH_TEST("works", "tokenize: ignores repeated, leading and trailing whitespace; tabs and newlines count") {
     ZTH_EXPECT_EQ(tokenize("  a  b\tc\nd \n"), (Words{"a", "b", "c", "d"}));
 }
-ZTH_TEST("works", "word_frequencies counts words, ignoring case and punctuation") {
+ZTH_TEST("works", "word_frequencies: counts words, ignoring case and punctuation") {
     ZTH_EXPECT_EQ(word_frequencies("The cat and the hat. THE END!"),
                   (Freq{{"and", 1}, {"cat", 1}, {"end", 1}, {"hat", 1}, {"the", 3}}));
 }
-ZTH_TEST("works", "trim removes whitespace at both ends") {
+ZTH_TEST("works", "view: trim removes whitespace at both ends") {
     ZTH_EXPECT_EQ(std::string(trim("  hi there \n")), "hi there");
 }
-ZTH_TEST("works", "first_word returns the first word") {
+ZTH_TEST("works", "view: first_word returns the first word") {
     ZTH_EXPECT_EQ(std::string(first_word("  alpha beta")), "alpha");
 }
-ZTH_TEST("works", "join puts the separator between the parts") {
+ZTH_TEST("works", "join: puts the separator between the parts") {
     ZTH_EXPECT_EQ(join({"a", "b", "c"}, ", "), "a, b, c");
 }
-ZTH_TEST("works", "utf8_length counts characters, not bytes") {
+ZTH_TEST("works", "utf8_length: counts characters, not bytes") {
     ZTH_EXPECT_EQ(utf8_length("caf\xc3\xa9"), std::size_t{4});
 }
 
@@ -80,19 +80,19 @@ ZTH_TEST("robust", "word_frequencies: non-ASCII bytes separate words (a string i
 ZTH_TEST("robust", "word_frequencies: mixed case counts as the same word") {
     ZTH_EXPECT_EQ(word_frequencies("Go go GO gO"), (Freq{{"go", 4}}));
 }
-ZTH_TEST("robust", "trim: nothing to trim, all whitespace, empty, inner spaces kept") {
+ZTH_TEST("robust", "view: trim: nothing to trim, all whitespace, empty, inner spaces kept") {
     ZTH_EXPECT_EQ(std::string(trim("abc")), "abc");
     ZTH_EXPECT_EQ(std::string(trim(" \t\n ")), "");
     ZTH_EXPECT_EQ(std::string(trim("")), "");
     ZTH_EXPECT_EQ(std::string(trim("\t a  b \t")), "a  b");
 }
-ZTH_TEST("robust", "trim returns a view into its argument, not into a temporary copy") {
+ZTH_TEST("robust", "view: trim returns a view into its argument, not into a temporary copy") {
     const std::string s = "   a long string that does not fit in the small string buffer   ";
     std::string_view t = trim(s);
     ZTH_EXPECT_TRUE(points_into(t, s));
     ZTH_EXPECT_EQ(t.size(), s.size() - 6);
 }
-ZTH_TEST("robust", "first_word: no words, a single word, leading whitespace of every kind") {
+ZTH_TEST("robust", "view: first_word: no words, a single word, leading whitespace of every kind") {
     ZTH_EXPECT_EQ(std::string(first_word("")), "");
     ZTH_EXPECT_EQ(std::string(first_word("   \t\n")), "");
     ZTH_EXPECT_EQ(std::string(first_word("solo")), "solo");
@@ -113,7 +113,7 @@ ZTH_TEST("robust", "utf8_length: empty, ASCII, 2-, 3- and 4-byte characters") {
 }
 
 // ---- Fast: views must not copy; join must not keep regrowing ------------------------------------
-ZTH_TEST("fast", "trim makes no heap allocation") {
+ZTH_TEST("fast", "view: trim makes no heap allocation") {
     const std::string s(500, ' ');
     std::string padded = s + "payload that is long enough to need the heap" + s;
     zth::mem::Scope m;
@@ -121,14 +121,14 @@ ZTH_TEST("fast", "trim makes no heap allocation") {
     ZTH_EXPECT_ALLOCS_AT_MOST(m, 0);
     ZTH_EXPECT_EQ(t.size(), std::size_t{44});
 }
-ZTH_TEST("fast", "first_word makes no heap allocation") {
+ZTH_TEST("fast", "view: first_word makes no heap allocation") {
     std::string s = "   extraordinarily-long-first-word second";
     zth::mem::Scope m;
     std::string_view w = first_word(s);
     ZTH_EXPECT_ALLOCS_AT_MOST(m, 0);
     ZTH_EXPECT_EQ(w.size(), std::size_t{31});
 }
-ZTH_TEST("fast", "join builds its result with a single allocation") {
+ZTH_TEST("fast", "join: builds its result with a single allocation") {
     Words parts(300, "0123456789");
     zth::mem::Scope m;
     std::string out = join(parts, ", ");

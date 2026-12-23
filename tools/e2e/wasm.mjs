@@ -27,7 +27,7 @@ try {
   await page.getByRole("link", { name: /^1. Hello, World/ }).waitFor();
   check(((await page.locator(".status, header").first().textContent()) ?? "").includes("In-browser compiler"), "the runner is named in the header");
   const locked = page.locator(".lesson-list li.locked");
-  const names = (await locked.locator("span:first-child").allTextContents()).map((t) => t.trim());
+  const names = await locked.evaluateAll((lis) => lis.map((li) => (li.textContent ?? "").trim().slice(0, 40)));
   console.log("      greyed out:", names.join(" | "));
   check(names.length === NOT_IN_BROWSER, `exactly the ${NOT_IN_BROWSER} lessons the compatibility report marks are greyed out (${names.length})`);
   check((await locked.locator(".badge", { hasText: "Server needed" }).count()) === NOT_IN_BROWSER, "each shows a 'Server needed' badge");
@@ -99,11 +99,11 @@ try {
   check(Date.now() - wall < 30000, "an infinite loop is stopped by the time limit");
 
   // ---------------- real Module 2 lessons ----------------
-  await open("core.data-and-memory.vector");
-  await setCode((await solutionFiles("02-data-and-memory/02-vector"))["main.cpp"]);
+  await open("core.data-and-memory.big-o");
+  await setCode((await solutionFiles("02-data-and-memory/03-big-o"))["main.cpp"]);
   b = await runTests(/All tests passed/);
-  check(/All tests passed/.test(b), `vector (allocation counting): ${b}`);
-  await shot("w-vector");
+  check(/All tests passed/.test(b), `big-o (read counting): ${b}`);
+  await shot("w-big-o");
 
   await open("core.data-and-memory.find-the-bug");
   const bug = await solutionFiles("02-data-and-memory/08-find-the-bug");
@@ -114,7 +114,7 @@ try {
 
   // progress is recorded just like with the Docker runner
   await page.goto(`${APP}/#/`);
-  const row = page.locator(".lesson-list li", { hasText: "std::vector" });
+  const row = page.locator(".lesson-list li", { hasText: "Big O: counting steps" });
   check(((await row.textContent()) ?? "").includes("complete"), "completed lessons are marked on the course map");
 } catch (e) {
   t.crashed(e);

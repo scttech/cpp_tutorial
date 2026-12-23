@@ -122,6 +122,12 @@ void alias_test() {
         ZTH_EXPECT_EQ(a, V(6, -10));
         a -= a;
         ZTH_EXPECT_EQ(a, V(0, 0));
+    })
+}
+
+template <class V>
+void binary_alias_test() {
+    NEED(has_plus<V>&& has_minus<V>, "`a + b` and `a - b` must work and return a new Vec2", {
         V b(2, 7);
         b = b - b;
         ZTH_EXPECT_EQ(b, V(0, 0));
@@ -226,13 +232,44 @@ void print_test() {
 }
 
 template <class V>
-void const_everything_test() {
-    NEED(has_plus<V>&& has_minus<V>&& has_times_right<V>&& has_times_left<V>&& has_negate<V>&& has_eq<V>&& has_const_subscript<V>&& has_dot<V>&& has_print<V>&& has_bool<V>,
-         "every read-only operation must work on const vectors (mark member operators const; take parameters by const reference)", {
+void binary_const_test() {
+    NEED(has_plus<V>&& has_minus<V>&& has_times_right<V>&& has_times_left<V>,
+         "`+`, `-` and `*` must work on const vectors (take parameters by const reference or by value)", {
+        const V a(1, 2), b(3, 4);
+        ZTH_EXPECT_EQ(a + b, V(4, 6));
+        ZTH_EXPECT_EQ(a - b, V(-2, -2));
+        ZTH_EXPECT_EQ(a * 2, V(2, 4));
+        ZTH_EXPECT_EQ(2 * a, V(2, 4));
+    })
+}
+
+template <class V>
+void unary_const_test() {
+    NEED(has_negate<V>&& has_eq<V>&& has_dot<V>&& has_print<V>,
+         "`-v`, `==`, `dot` and `<<` must work on const vectors (mark member operators const; take parameters by const reference)", {
         const V a(1, 2), b(3, 4);
         std::ostringstream os;
-        os << (a + b) << (a - b) << (a * 2) << (2 * a) << (-a) << dot(a, b) << (a == b) << a[1] << static_cast<bool>(a);
-        ZTH_EXPECT_EQ(os.str(), std::string("(4, 6)(-2, -2)(2, 4)(2, 4)(-1, -2)11021"));
+        os << (-a) << dot(a, b) << (a == b);
+        ZTH_EXPECT_EQ(os.str(), std::string("(-1, -2)110"));
+    })
+}
+
+template <class V>
+void prefix_basic_test() {
+    NEED(has_prefix<V>, "`++v` must exist and return `Vec2&`", {
+        V a(1, 2);
+        ++a;
+        ZTH_EXPECT_EQ(a, V(2, 3));
+        ++a;
+        ZTH_EXPECT_EQ(a, V(3, 4));
+    })
+}
+
+template <class V>
+void bool_basic_test() {
+    NEED(has_bool<V>, "`explicit operator bool() const`", {
+        ZTH_EXPECT_FALSE(static_cast<bool>(V(0, 0)));
+        ZTH_EXPECT_TRUE(static_cast<bool>(V(1, 1)));
     })
 }
 
@@ -264,7 +301,7 @@ void property_test() {
 }  // namespace
 
 // ---- Works ---------------------------------------------------------------------------------------
-ZTH_TEST("works", "a Vec2 holds x and y (a default one is (0, 0))") {
+ZTH_TEST("works", "compound: a Vec2 holds x and y (a default one is (0, 0))") {
     const Vec2 a(3, -4);
     ZTH_EXPECT_EQ(a.x(), 3);
     ZTH_EXPECT_EQ(a.y(), -4);
@@ -272,18 +309,20 @@ ZTH_TEST("works", "a Vec2 holds x and y (a default one is (0, 0))") {
     ZTH_EXPECT_EQ(z.x(), 0);
     ZTH_EXPECT_EQ(z.y(), 0);
 }
-ZTH_TEST("works", "a + b and a - b make a new vector and change neither operand") { plus_minus_test<Vec2>(); }
-ZTH_TEST("works", "v * 3 and 3 * v both scale the vector") { scalar_test<Vec2>(); }
-ZTH_TEST("works", "unary minus negates both parts without changing the vector") { negate_test<Vec2>(); }
-ZTH_TEST("works", "== and != compare both parts") { equality_test<Vec2>(); }
-ZTH_TEST("works", "+=, -= and *= change the vector and return it (so they chain)") { compound_test<Vec2>(); }
-ZTH_TEST("works", "v[0] is x and v[1] is y, for reading and (on a non-const vector) writing") { subscript_test<Vec2>(); }
-ZTH_TEST("works", "dot(a, b) is the dot product") { dot_test<Vec2>(); }
-ZTH_TEST("works", "operator<< prints (x, y) and can be chained") { print_test<Vec2>(); }
+ZTH_TEST("works", "binary: a + b and a - b make a new vector and change neither operand") { plus_minus_test<Vec2>(); }
+ZTH_TEST("works", "binary: v * 3 and 3 * v both scale the vector") { scalar_test<Vec2>(); }
+ZTH_TEST("works", "unary: unary minus negates both parts without changing the vector") { negate_test<Vec2>(); }
+ZTH_TEST("works", "unary: == and != compare both parts") { equality_test<Vec2>(); }
+ZTH_TEST("works", "compound: +=, -= and *= change the vector and return it (so they chain)") { compound_test<Vec2>(); }
+ZTH_TEST("works", "subscript: v[0] is x and v[1] is y, for reading and (on a non-const vector) writing") { subscript_test<Vec2>(); }
+ZTH_TEST("works", "unary: dot(a, b) is the dot product") { dot_test<Vec2>(); }
+ZTH_TEST("works", "unary: operator<< prints (x, y) and can be chained") { print_test<Vec2>(); }
+ZTH_TEST("works", "increment: ++v adds 1 to both parts") { prefix_basic_test<Vec2>(); }
+ZTH_TEST("works", "bool: if (v) is false only for (0, 0)") { bool_basic_test<Vec2>(); }
 
 // ---- Robust --------------------------------------------------------------------------------------
-ZTH_TEST("robust", "v[i] with an index other than 0 or 1 throws std::out_of_range (const and non-const)") { subscript_bounds_test<Vec2>(); }
-ZTH_TEST("robust", "a default-constructed Vec2 is (0, 0) even when the memory held garbage before") {
+ZTH_TEST("robust", "subscript: v[i] with an index other than 0 or 1 throws std::out_of_range (const and non-const)") { subscript_bounds_test<Vec2>(); }
+ZTH_TEST("robust", "compound: a default-constructed Vec2 is (0, 0) even when the memory held garbage before") {
     alignas(Vec2) unsigned char buf[sizeof(Vec2)];
     std::memset(buf, 0xAB, sizeof buf);
     Vec2* v = new (buf) Vec2;  // default-initialization: only the class itself can give x_ and y_ a value
@@ -292,9 +331,11 @@ ZTH_TEST("robust", "a default-constructed Vec2 is (0, 0) even when the memory he
     ZTH_EXPECT_EQ(x, 0);
     ZTH_EXPECT_EQ(y, 0);
 }
-ZTH_TEST("robust", "explicit operator bool: true unless (0, 0), and not usable as an implicit conversion") { bool_test<Vec2>(); }
-ZTH_TEST("robust", "operator bool is explicit (no accidental `int n = v`)") { explicit_bool_test<Vec2>(); }
-ZTH_TEST("robust", "++v returns the changed vector itself, v++ returns a copy of the OLD value") { increment_test<Vec2>(); }
-ZTH_TEST("robust", "a += a, a -= a and a = a + a still work when both sides are the same object") { alias_test<Vec2>(); }
-ZTH_TEST("robust", "every read-only operator works on const vectors") { const_everything_test<Vec2>(); }
+ZTH_TEST("robust", "bool: explicit operator bool: true unless (0, 0), and not usable as an implicit conversion") { bool_test<Vec2>(); }
+ZTH_TEST("robust", "bool: operator bool is explicit (no accidental `int n = v`)") { explicit_bool_test<Vec2>(); }
+ZTH_TEST("robust", "increment: ++v returns the changed vector itself, v++ returns a copy of the OLD value") { increment_test<Vec2>(); }
+ZTH_TEST("robust", "compound: a += a and a -= a still work when both sides are the same object") { alias_test<Vec2>(); }
+ZTH_TEST("robust", "binary: a - a and a + a still work when both sides are the same object") { binary_alias_test<Vec2>(); }
+ZTH_TEST("robust", "binary: +, - and * work on const vectors") { binary_const_test<Vec2>(); }
+ZTH_TEST("robust", "unary: -v, ==, dot and << work on const vectors") { unary_const_test<Vec2>(); }
 ZTH_TEST("robust", "algebraic properties hold for many random vectors") { property_test<Vec2>(); }
