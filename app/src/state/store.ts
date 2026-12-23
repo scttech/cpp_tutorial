@@ -7,7 +7,8 @@ import { emptyLesson, emptyProgress, MAX_INTERVIEW_NOTE, normalize } from "./mod
 import type { LessonProgress, Progress } from "./model";
 import { cardById } from "../warmup/bank";
 import { unitOf } from "../warmup/weak";
-import { applyResolve } from "./resolves";
+import { getPrefs } from "../prefs/prefs";
+import { applyResolve, resolveConfig } from "./resolves";
 import { makePlan } from "./plan";
 import { applyTime } from "./time";
 import { addFlag } from "./flags";
@@ -202,12 +203,12 @@ export function addLessonTime(lessonId: string, ms: number, now = new Date()): v
 export function ensureDailyPlan(nextLessonId: string | null, now = new Date()): void {
   const today = localDate(now);
   if (state.plan?.date === today) return;
-  commit({ ...state, plan: makePlan(state, today, nextLessonId) });
+  commit({ ...state, plan: makePlan(state, today, nextLessonId, resolveConfig(getPrefs())) });
 }
 
 /** Record a finished re-solve of a completed lesson (it never touches the saved solution). */
 export function recordResolve(lessonId: string, outcome: ResolveOutcome, now = new Date()): void {
-  const after = applyResolve(state, lessonId, outcome, now);
+  const after = applyResolve(state, lessonId, outcome, now, resolveConfig(getPrefs()));
   const earned = newlyEarned(badgeDefs, after, catalog);
   commit(awardBadges(after, earned, now.toISOString()));
   for (const e of earned) {

@@ -43,7 +43,7 @@
   question: "What makes a C++ class abstract?"
   choices: ["The keyword `abstract`", "Having only private members", "Having at least one pure virtual function (`= 0`)", "Having no constructor"]
   answer: 2
-  explain: "A class with a pure virtual function (`virtual void f() = 0;`) cannot be instantiated; derived classes must override it to become concrete. C++ has no `abstract` or `interface` keyword: an interface is a class of pure virtual functions."
+  explain: "A class with a pure virtual function (`virtual void f() = 0;`) cannot be instantiated; derived classes must override it to become concrete. C++ has no `abstract` or `interface` keyword: an interface is a class of pure virtual functions. If you chose `abstract`, you are probably thinking of Java, C#, Kotlin, PHP or TypeScript, which mark a class `abstract`. Java, C#, Kotlin, PHP and TypeScript also have an `interface` keyword, and Swift uses `protocol` instead."
   worked: |
     1. `struct Shape { virtual double area() const = 0; virtual ~Shape() = default; };`
     2. `= 0` makes `area` **pure virtual**: `Shape` provides no usable version.

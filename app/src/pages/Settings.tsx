@@ -5,8 +5,8 @@ import { downloadProgress, loadBackup } from "../state/backup";
 import { flagsToMarkdown } from "../state/flags";
 import type { Flag } from "../state/flags";
 import { cardById } from "../warmup/bank";
-import { EDITOR_FONT, TEXT_SCALE, resetPrefs, savePrefs, usePrefs } from "../prefs/prefs";
-import type { KeyMode, LayoutPref, ThemePref } from "../prefs/prefs";
+import { DEFAULT_PREFS, EDITOR_FONT, RESOLVE_MAX_CHOICES, TEXT_SCALE, resetPrefs, savePrefs, usePrefs } from "../prefs/prefs";
+import type { KeyMode, LayoutPref, ResolveSchedule, ThemePref } from "../prefs/prefs";
 import { applyImport, clearFlags, exportProgress, parseImport, removeFlag, resetAll, setPace, setInterviewDaily, setWeakClear, summarize, useAllProgress, useStorageKind } from "../state/store";
 import type { ImportSummary } from "../state/store";
 import type { Progress } from "../state/model";
@@ -273,6 +273,43 @@ function EditorSection() {
   );
 }
 
+const SCHEDULE_CHOICES: { id: ResolveSchedule; label: string; hint: string }[] = [
+  { id: "frequent", label: "Frequent", hint: "after 3, 7, 14, then every 30 days" },
+  { id: "standard", label: "Standard", hint: "after 7, 21, 60, then every 120 days" },
+  { id: "relaxed", label: "Relaxed", hint: "after 14, 45, 120, then every 240 days" },
+  { id: "off", label: "Never remind me", hint: "the Re-solve button stays on every finished lesson" },
+];
+
+function ResolveSection() {
+  const p = usePrefs();
+  return (
+    <section aria-labelledby="resolve-h">
+      <h2 id="resolve-h">Re-solving</h2>
+      <p className="muted">A lesson you have passed comes back so you can solve it again from the starter code. A hint or a peek at the solution sends it back to the first interval.</p>
+      <fieldset className="choice-set">
+        <legend>How soon a passed lesson comes back</legend>
+        {SCHEDULE_CHOICES.map((c) => (
+          <label key={c.id} className="radio">
+            <input type="radio" name="resolve-schedule" checked={p.resolveSchedule === c.id} onChange={() => savePrefs({ resolveSchedule: c.id })} /> {c.label}
+            {c.id === DEFAULT_PREFS.resolveSchedule && <span className="muted small"> (default)</span>} <span className="muted small">{c.hint}</span>
+          </label>
+        ))}
+      </fieldset>
+      <label>
+        Lessons shown as due at once
+        <select value={p.resolveMax} onChange={(e) => savePrefs({ resolveMax: Number(e.target.value) })} disabled={p.resolveSchedule === "off"}>
+          {RESOLVE_MAX_CHOICES.map((n) => (
+            <option key={n} value={n}>
+              {n === 0 ? "All of them" : `At most ${n}`}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="muted small">The most overdue come first and the rest wait their turn. Today's plan adds one re-solve a day. Lessons already scheduled keep their dates until you next re-solve them.</p>
+    </section>
+  );
+}
+
 export function Settings() {
   const state = useAllProgress();
   const storage = useStorageKind();
@@ -329,6 +366,8 @@ export function Settings() {
           <input type="radio" name="pace" checked={state.settings.pace === "fast"} onChange={() => setPace("fast")} /> Fast: the short summary first
         </label>
       </section>
+
+      <ResolveSection />
 
       <section>
         <h2>Weak spots</h2>

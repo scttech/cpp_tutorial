@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CodeEditor, lessonFileOf, lessonModel } from "../components/CodeEditor";
 import { languageOf } from "../components/fileTreeModel";
 import { formatSource } from "../format/format";
-import { getPrefs } from "../prefs/prefs";
+import { getPrefs, usePrefs } from "../prefs/prefs";
 import { Breakpoints } from "../debugger/Breakpoints";
 import { DebugPanel } from "../debugger/DebugPanel";
 import { conditionProblems } from "../debugger/trace";
@@ -39,7 +39,7 @@ import { RunnerError, runner } from "../runner";
 import type { CompileDiagnostic, RunResult, Tier } from "../runner";
 import { countCodeLines } from "../state/recorder";
 import { getState, update, recordResolve, recordRun, revealHint, revealSolution, useAllProgress, useProgress } from "../state/store";
-import { describeInterval, isClean, isResolveDue, passedAll, resolveFor } from "../state/resolves";
+import { describeInterval, dueResolves, isClean, passedAll, resolveConfig } from "../state/resolves";
 import type { ResolveOutcome } from "../state/resolves";
 import { localDate } from "../state/streak";
 import { useActiveTime } from "../state/useActiveTime";
@@ -145,8 +145,8 @@ function LessonView({ lesson, resolving }: { lesson: Lesson; resolving: boolean 
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [resolving, outcome]);
-  const resolveEntry = resolveFor(all, meta.id);
-  const dueForResolve = !resolving && resolveEntry !== null && isResolveDue(resolveEntry, localDate(new Date()));
+  const prefs = usePrefs();
+  const dueForResolve = !resolving && dueResolves(all, localDate(new Date()), resolveConfig(prefs)).some((d) => d.lessonId === meta.id);
   // "Fast" pace (experienced programmers) opens the one-screen summary first
   const [leftTab, setLeftTab] = useState<LeftTab>(pace === "fast" && lesson.fastMd ? "fast" : "lesson");
   // Steps (a lesson with several tasks): which one is on show, and which are done. Free order; it opens on the first one not done yet.

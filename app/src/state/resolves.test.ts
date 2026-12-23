@@ -123,3 +123,26 @@ describe("normalize", () => {
     expect(normalize({}).resolves).toEqual({});
   });
 });
+
+describe("the schedule and the limit are configurable", () => {
+  const standard = { schedule: "standard", max: 0 } as const;
+  it("uses the chosen intervals for the first due date and for each box", () => {
+    expect(resolveFor(progress(), "a", standard)).toMatchObject({ due: "2026-05-08" });
+    expect(resolveFor(progress(), "a", { schedule: "relaxed", max: 0 })).toMatchObject({ due: "2026-05-15" });
+    let p = progress();
+    const dues: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      p = applyResolve(p, "a", clean, day(10), standard);
+      dues.push(p.resolves.a!.due);
+    }
+    expect(dues).toEqual(["2026-05-31", "2026-07-09", "2026-09-07", "2026-09-07"]);
+    p = applyResolve(p, "a", { passed: true, hintsUsed: 1, solutionRevealed: false, ms: 1 }, day(20), standard);
+    expect(p.resolves.a).toMatchObject({ box: 1, due: "2026-05-27" });
+  });
+  it("lists nothing when off, and at most `max` of the most overdue", () => {
+    expect(dueResolves(progress(), "2026-06-30", { schedule: "off", max: 0 })).toEqual([]);
+    expect(dueResolves(progress(), "2026-05-20", { schedule: "frequent", max: 1 }).map((d) => d.lessonId)).toEqual(["a"]);
+    expect(dueResolves(progress(), "2026-05-20", { schedule: "frequent", max: 0 })).toHaveLength(2);
+    expect(dueResolves(progress(), "2026-05-08", standard).map((d) => d.lessonId)).toEqual(["a"]);
+  });
+});

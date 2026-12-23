@@ -15,7 +15,8 @@ import type { LessonProgress, Progress } from "../state/model";
 import { ensureDailyPlan, exportProgress, useAllProgress } from "../state/store";
 import { planComplete, planItems } from "../state/plan";
 import { weakSpotsFor } from "../warmup/weakView";
-import { dueResolves } from "../state/resolves";
+import { dueResolves, resolveConfig } from "../state/resolves";
+import { usePrefs } from "../prefs/prefs";
 import { afterSnooze, backupStatus, downloadProgress, loadBackup, saveBackup } from "../state/backup";
 
 /** Why this lesson cannot run with the current runner, or null if it can. */
@@ -351,7 +352,8 @@ export function Home() {
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const index = useMemo(() => indexLessons(modules), []);
-  const dueIds = useMemo(() => new Set(dueResolves(progress, localDate(new Date())).map((d) => d.lessonId)), [progress]);
+  const prefs = usePrefs();
+  const dueIds = useMemo(() => new Set(dueResolves(progress, localDate(new Date()), resolveConfig(prefs)).map((d) => d.lessonId)), [progress, prefs]);
   const searching = query.trim() !== "" || Object.values(filters).some(Boolean);
   const results: Hit[] | null = useMemo(() => {
     if (!searching) return null;

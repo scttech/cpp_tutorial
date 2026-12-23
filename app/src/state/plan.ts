@@ -2,6 +2,7 @@ import { SESSION_SIZE } from "../warmup/session";
 import { activityOn } from "./activity";
 import type { Progress } from "./model";
 import { dueResolves } from "./resolves";
+import type { ResolveConfig } from "./resolves";
 import { localDate } from "./streak";
 
 // Today's plan: a short, mixed day. Review first (a warm-up set, a lesson to re-solve), then one new lesson. The choice of lesson is made
@@ -30,8 +31,8 @@ export interface PlanItem {
 export const PLAN_WARMUPS = SESSION_SIZE;
 
 /** What to put in a new day's plan (pure: the caller says which lesson is next). */
-export function makePlan(p: Progress, today: string, nextLessonId: string | null): DailyPlan {
-  const due = dueResolves(p, today)[0];
+export function makePlan(p: Progress, today: string, nextLessonId: string | null, cfg?: ResolveConfig): DailyPlan {
+  const due = dueResolves(p, today, cfg)[0];
   return { date: today, ...(nextLessonId ? { lessonId: nextLessonId } : {}), ...(due ? { resolveId: due.lessonId } : {}) };
 }
 

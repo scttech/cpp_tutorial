@@ -27,9 +27,31 @@ export interface Prefs {
   formatOnRun: boolean;
   /** Underline code that the chosen style would lay out differently, as you type. */
   styleHints: boolean;
+  /** How soon a passed lesson comes back for a re-solve (see state/resolves.ts). */
+  resolveSchedule: ResolveSchedule;
+  /** The most lessons shown as due for a re-solve at once; 0 means no limit. */
+  resolveMax: number;
 }
 
-export const DEFAULT_PREFS: Prefs = { theme: "dark", textScale: 100, motion: "system", editorFont: 14, wordWrap: false, keys: "default", layout: "auto", style: DEFAULT_STYLE, formatOnRun: false, styleHints: true };
+/** "frequent" is 3, 7, 14, 30 days; "standard" 7, 21, 60, 120; "relaxed" 14, 45, 120, 240; "off" never marks a lesson due. */
+export type ResolveSchedule = "frequent" | "standard" | "relaxed" | "off";
+export const RESOLVE_SCHEDULES: ResolveSchedule[] = ["frequent", "standard", "relaxed", "off"];
+export const RESOLVE_MAX_CHOICES = [1, 3, 5, 0] as const;
+
+export const DEFAULT_PREFS: Prefs = {
+  theme: "dark",
+  textScale: 100,
+  motion: "system",
+  editorFont: 14,
+  wordWrap: false,
+  keys: "default",
+  layout: "auto",
+  style: DEFAULT_STYLE,
+  formatOnRun: false,
+  styleHints: true,
+  resolveSchedule: "standard",
+  resolveMax: 3,
+};
 export const TEXT_SCALE = { min: 90, max: 150, step: 10 } as const;
 export const EDITOR_FONT = { min: 12, max: 24 } as const;
 export const PREFS_KEY = "zth.prefs.v1";
@@ -60,6 +82,8 @@ export function sanitizePrefs(raw: unknown): Prefs {
     style: STYLE_IDS.includes(o.style as StyleId) ? (o.style as StyleId) : DEFAULT_PREFS.style,
     formatOnRun: o.formatOnRun === true,
     styleHints: o.styleHints !== false,
+    resolveSchedule: RESOLVE_SCHEDULES.includes(o.resolveSchedule as ResolveSchedule) ? (o.resolveSchedule as ResolveSchedule) : DEFAULT_PREFS.resolveSchedule,
+    resolveMax: (RESOLVE_MAX_CHOICES as readonly unknown[]).includes(o.resolveMax) ? (o.resolveMax as number) : DEFAULT_PREFS.resolveMax,
   };
 }
 
